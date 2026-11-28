@@ -510,7 +510,66 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   }
   @media (prefers-reduced-motion:reduce){ body.ia2.chatting #chatSheet{transition:none;} }
   /* ===================== World: the map is home (.107, TD-00157) ===================== */
-  #ia2Dock, #ia2Home{display:none !important;}
+  /* ===================== Home v3 (.110) ===================== */
+  #worldO, #wMenu{display:none !important;}
+  body:not(.world-on) .world{visibility:hidden; pointer-events:none;}
+  body.world-on #ia2Home{display:none !important;}
+  body.world-on .w-bar{left:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 92px);}
+  body.world-on .w-card{bottom:calc(env(safe-area-inset-bottom,0px) + 184px);}
+  body.world-on .w-days{bottom:calc(env(safe-area-inset-bottom,0px) + 182px);}
+  body.world-on .maplibregl-ctrl-bottom-right, body.world-on .maplibregl-ctrl-bottom-left{bottom:calc(env(safe-area-inset-bottom,0px) + 178px);}
+  .h2-head{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding:4px 4px 12px;}
+  .h2-date{font-size:var(--fs-caption); color:var(--c-text-2);} .h2-greet{margin:2px 0 0; font-size:var(--fs-title); font-weight:var(--fw-strong); letter-spacing:-.01em; color:var(--c-text);}
+  .h2-btns{display:flex; gap:8px;}
+  .h2-ib{all:unset; box-sizing:border-box; cursor:pointer; width:var(--tap); height:var(--tap); border-radius:14px; display:grid; place-items:center; background:var(--c-surface); border:1px solid var(--c-border); color:var(--c-text);}
+  .h2-ib b{font-size:var(--fs-caption); color:var(--c-accent);}
+  .h2-readings{display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:8px; margin-bottom:12px;}
+  .h2-rd{all:unset; box-sizing:border-box; cursor:pointer; min-width:0; background:var(--c-surface); border:1px solid var(--c-border); border-radius:var(--r-card); padding:12px 12px 10px; display:flex; flex-direction:column; gap:3px;}
+  .h2-rd b{font-size:21px; line-height:1.1; font-weight:var(--fw-strong); font-variant-numeric:tabular-nums; color:var(--c-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .h2-rd.money b{color:var(--c-accent);} .h2-rd b.neg{color:var(--c-alert);}
+  .h2-rd span{font-size:12px; line-height:1.3; color:var(--c-text-2); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
+  .h2-rd.stale span{color:var(--c-warn);}
+  .h2-meter{display:block; height:4px; border-radius:2px; background:var(--c-surface-2); overflow:hidden; margin-top:5px;} .h2-meter i{display:block; height:100%; border-radius:2px; background:var(--c-ok);}
+  .h2-meter.warn i{background:var(--c-warn);} .h2-meter.neg i{background:var(--c-alert);}
+  .h2-card{background:var(--c-surface); border:1px solid var(--c-border); border-radius:18px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; margin-bottom:12px;}
+  .h2-h{margin:0 0 2px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12px; font-weight:var(--fw-strong); letter-spacing:.06em; text-transform:uppercase; color:var(--c-text-2);}
+  .h2-h em{font-style:normal; text-transform:none; letter-spacing:0; font-weight:var(--fw-regular); color:var(--c-accent); cursor:pointer;}
+  .h2-clear{flex-direction:row; align-items:center; gap:10px; color:var(--c-text-2); font-size:var(--fs-body);} .h2-ok{width:24px; height:24px; border-radius:12px; display:grid; place-items:center; background:var(--c-surface-2); color:var(--c-ok); font-weight:700;}
+  .h2-chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .h2-chip{all:unset; box-sizing:border-box; cursor:pointer; min-height:36px; padding:0 13px; border-radius:18px; display:inline-flex; align-items:center; gap:5px; background:var(--c-surface-2); border:1px solid var(--c-border); color:var(--c-text); font-size:var(--fs-caption);}
+  .h2-chip b{font-variant-numeric:tabular-nums;}
+  .h2-go{all:unset; box-sizing:border-box; cursor:pointer; margin-top:4px; min-height:var(--tap); border-radius:22px; display:flex; align-items:center; justify-content:center; background:var(--c-accent); color:#0B0C0A; font-weight:var(--fw-strong); font-size:var(--fs-body);}
+  .h2-row{all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:66px 1fr auto; gap:8px; align-items:center; min-height:40px; padding:6px 0; border-top:1px solid var(--c-border); font-size:var(--fs-body); color:var(--c-text);}
+  .h2-card > .h2-row:first-of-type{border-top:0;}
+  .h2-row > span:nth-child(2){min-width:0;} .h2-row.blk > span:nth-child(2){border-left:3px solid #B48CFF; padding-left:8px;} .h2-row.ev > span:nth-child(2){border-left:3px solid #5B8CFF; padding-left:8px;}
+  .h2-row.now > span:nth-child(2){border-left-color:var(--c-accent);} .h2-row.now .h2-x{color:var(--c-accent);}
+  .h2-t{font:12px/1.2 var(--font-num, ui-monospace, monospace); color:var(--c-text-2); font-variant-numeric:tabular-nums;}
+  .h2-x{font-size:12px; color:var(--c-text-2); white-space:nowrap;}
+  .h2-row.late .h2-t{color:var(--c-alert);}
+  .h2-over{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 8px 8px 12px; border-radius:12px; background:rgba(239,122,82,.1); border:1px solid rgba(239,122,82,.38); font-size:var(--fs-caption); color:var(--c-text);}
+  .h2-over button{all:unset; cursor:pointer; min-height:34px; padding:0 14px; border-radius:17px; display:inline-flex; align-items:center; background:var(--c-alert); color:#0B0C0A; font-weight:var(--fw-strong); font-size:var(--fs-caption);}
+  .h2-sub{margin-top:6px; font-size:12px; font-weight:var(--fw-strong); color:#B48CFF; letter-spacing:.04em; text-transform:uppercase;}
+  .h2-more{all:unset; cursor:pointer; font-size:var(--fs-caption); color:var(--c-accent); min-height:32px; display:flex; align-items:center;}
+  .h2-empty{margin:2px 0; font-size:var(--fs-caption); color:var(--c-text-2);}
+  .h2-hs{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -14px; padding:2px 14px 4px; scroll-snap-type:x proximity;} .h2-hs::-webkit-scrollbar{display:none;}
+  .h2-bill{all:unset; box-sizing:border-box; cursor:pointer; flex:0 0 124px; scroll-snap-align:start; border-radius:14px; padding:10px 11px; display:flex; flex-direction:column; gap:2px; background:var(--c-surface-2); border:1px solid transparent;}
+  .h2-bill b{font-size:var(--fs-heading); font-variant-numeric:tabular-nums; color:var(--c-text);} .h2-bill span{font-size:12px; color:var(--c-text-2); line-height:1.3;}
+  .h2-bill .h2-when{color:var(--c-text);} .h2-bill.soon{border-color:var(--c-warn);} .h2-bill.soon .h2-when{color:var(--c-warn);}
+  .h2-nudge{all:unset; cursor:pointer; margin-top:4px; font-size:var(--fs-caption); color:var(--c-warn); line-height:1.4;}
+  .h2-map{all:unset; box-sizing:border-box; cursor:pointer; display:grid; place-items:center; height:104px; border-radius:14px; border:1px solid var(--c-border); background:radial-gradient(140px 70px at 35% 60%, rgba(94,230,196,.12), transparent 70%), #10130F; overflow:hidden;}
+  .h2-mini{width:100%; height:100%;}
+  .h2-stops{display:flex; flex-direction:column; gap:2px;} .h2-stop{display:grid; grid-template-columns:66px 1fr auto; gap:8px; font-size:var(--fs-caption); color:var(--c-text); padding:3px 0;} .h2-stop i{font-style:normal; color:var(--c-text-2);}
+  .h2-warn{margin:2px 0 0; font-size:var(--fs-caption); color:var(--c-warn);}
+  .h2-hl{all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:28px 1fr; gap:4px 8px; align-items:center; padding:8px 0; border-top:1px solid var(--c-border);}
+  .h2-card > .h2-hl:first-of-type{border-top:0;}
+  .h2-hl-ico{font-size:18px; grid-row:span 3;} .h2-hl-t{font-size:var(--fs-body); color:var(--c-text);} .h2-hl-t b{font-weight:var(--fw-strong);}
+  .h2-bar{position:relative; height:6px; border-radius:3px; background:var(--c-surface-2);} .h2-bar i{position:absolute; left:0; top:0; bottom:0; border-radius:3px;} .h2-bar s{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--c-text); opacity:.8;}
+  .h2-hl-v{font-size:12px; color:var(--c-text-2); font-variant-numeric:tabular-nums;}
+  .h2-tog{display:flex; gap:12px; align-items:flex-start; padding:6px 0 10px;} .h2-tog input, .h2-ed input{width:20px; height:20px; accent-color:var(--c-accent); margin:2px 0 0;}
+  .h2-tog span{display:flex; flex-direction:column; gap:2px;} .h2-tog i{font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2);}
+  .h2-ed{display:flex; justify-content:space-between; align-items:center; min-height:var(--tap); border-top:1px solid var(--c-border);} .h2-ed label{display:flex; gap:10px; align-items:center; font-size:var(--fs-body);}
+  .h2-ed button{all:unset; cursor:pointer; width:40px; height:40px; display:inline-grid; place-items:center; border-radius:10px; color:var(--c-text); font-size:18px;} .h2-ed button:disabled{opacity:.3; cursor:default;}
+  .h2-rd:focus-visible, .h2-chip:focus-visible, .h2-go:focus-visible, .h2-row:focus-visible, .h2-bill:focus-visible, .h2-map:focus-visible, .h2-hl:focus-visible, .h2-ib:focus-visible, .h2-over button:focus-visible, .h2-ed button:focus-visible, .h2-more:focus-visible, .h2-nudge:focus-visible{outline:2px solid var(--c-accent); outline-offset:2px;}
   .world{position:fixed; inset:0; z-index:0; background:#0B0C0A; overflow:hidden;}
   body.sheet-open .world{visibility:hidden;}
   #wMap.w-map{position:absolute !important; inset:0; width:100%; height:100%;}
@@ -2729,7 +2788,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-11-20.109';
+const APP_BUILD = '2026-11-28.110';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -6212,7 +6271,7 @@ function chatContext(){
     if(dayView.open) where = 'the day page for ' + dayView.d;
     else if(spendView.open) where = 'Money › spending map';
     else if(calView.open) where = 'the ' + calView.metric + ' calendar';
-    else if(!sheetArea){ where = 'the map of ' + (WORLD.day === localToday() ? 'today' : WORLD.day); if(WORLD.sel) rec = { code: WORLD.sel.code, kind: WORLD.sel.kind, title: WORLD.sel.title }; }
+    else if(!sheetArea && document.body.classList.contains('world-on')){ where = 'the map of ' + (WORLD.day === localToday() ? 'today' : WORLD.day); if(WORLD.sel) rec = { code: WORLD.sel.code, kind: WORLD.sel.kind, title: WORLD.sel.title }; }
     else if(sheetArea){ const up = parentRoute(h); where = parts.length >= 3 ? routeLabel(up) : routeLabel(h);
       const area = AREAS2[ROUTE_ALIAS[parts[0]] || parts[0]]; if(area && !where.includes(area.label) && where !== area.label) where = area.label + ' › ' + where;
       const id = parts[2];
@@ -6232,7 +6291,7 @@ function renderChatCtx(){
   const c = chatContext(), el = document.getElementById('chatCtx'), inp = document.getElementById('askInput');
   const label = c.rec && c.rec.title ? c.rec.title : c.where;
   if(el) el.textContent = c.where === 'Home' && !c.rec ? '' : '· ' + label;
-  if(inp && !document.querySelector('#chatThread > .msg:not(.intro)')) inp.placeholder = c.rec ? `Ask about this ${c.rec.kind}, or tell me to change it` : /^the map/.test(c.where) ? 'Ask about your day, or tell me to change something' : `Ask about ${c.where.split(' › ')[0]}`;
+  if(inp && !document.querySelector('#chatThread > .msg:not(.intro)')) inp.placeholder = c.rec ? `Ask about this ${c.rec.kind}, or tell me to change it` : c.where === 'Home' ? 'Ask, or: move $20 dining to groceries' : /^the map/.test(c.where) ? 'Ask about your day, or tell me to change something' : `Ask about ${c.where.split(' › ')[0]}`;
 }
 function openChatSheet(){
   const b = document.body; if(!b.classList.contains('chatting')){ b.classList.remove('chat-full'); b.classList.add('chatting'); }
@@ -6381,19 +6440,21 @@ Object.assign(OTTO_ICONS, {
   inbox:'<path d="M4 13l2.5-7h11L20 13v5H4z"/><path d="M4 13h4.5l1.5 2h4l1.5-2H20"/>'
 });
 const AREAS2 = {
-  today:{ label:'Home', icon:'today' }, todos:{ label:'Plan', icon:'plan' }, money:{ label:'Money', icon:'money' }, health:{ label:'Body', icon:'body' },
+  today:{ label:'Home', icon:'home' }, todos:{ label:'Plan', icon:'plan' }, money:{ label:'Money', icon:'money' }, health:{ label:'Body', icon:'body' },
   food:{ label:'Kitchen', icon:'kitchen' }, assets:{ label:'Places', icon:'places' },
   closet:{ label:'Closet', icon:'closet', life:'closet' }, car:{ label:'Car', icon:'car', life:'car' }, documents:{ label:'Documents', icon:'docs', life:'documents' },
   people:{ label:'People', icon:'people', life:'people' }, subscriptions:{ label:'Subscriptions', icon:'subs', life:'subscriptions' },
   trips:{ label:'Trips', icon:'trips', life:'trips' }, school:{ label:'School', icon:'school', life:'school' }, apartments:{ label:'Apartments', icon:'apartments', life:'apartments' },
-  drone:{ label:'Drone', icon:'drone', life:'drone' }, all:{ label:'More', icon:'all' }
+  drone:{ label:'Drone', icon:'drone', life:'drone' }, map:{ label:'Map', icon:'map' }, all:{ label:'More', icon:'all' }
 };
 const ico2 = (k, size=22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OTTO_ICONS[k] || ''}</svg>`;
-function dockPins(){ try{ const v = JSON.parse(localStorage.getItem('otto.dock') || 'null'); if(Array.isArray(v) && v.length <= 3 && v.every(k=>AREAS2[k] && k!=='today' && k!=='all')) return v; }catch(e){} return ['money','health','todos']; }
+function dockPins(){ try{ const v = JSON.parse(localStorage.getItem('otto.dock') || 'null'); if(Array.isArray(v) && v.length <= 3 && v.every(k=>AREAS2[k] && k!=='today' && k!=='all')) return v; }catch(e){} return ['money','todos','map']; }
 let ia2Active = 'today', ia2Collapsed = false;
 function openArea(k){
   const d = AREAS2[k]; if(!d) return;
   ia2Active = k; ia2Collapsed = false;
+  document.body.classList.toggle('world-on', k === 'map');
+  if(k === 'map'){ if(typeof closeSheet === 'function' && sheetArea) closeSheet(); renderIa2Dock(); if(WORLD.map){ requestAnimationFrame(()=>WORLD.map.resize()); } else initWorld(); return; }
   if(k === 'today'){ if(typeof closeSheet === 'function') closeSheet(); renderIa2Dock(); return; }
   if(k === 'all'){ lifeArea = null; openSheet('life'); renderIa2Dock(); return; }
   if(d.life){ lifeArea = d.life; lifeSection = 0; lifeAdding = null; lifeOpenRow = null; openSheet('life'); renderIa2Dock(); return; }
@@ -6559,6 +6620,7 @@ let ia2HomeRaf = 0;
 function renderIa2Home(){ if(scrub.on){ scrub.pending = true; return; } if(ia2HomeRaf) return; ia2HomeRaf = requestAnimationFrame(()=>{ ia2HomeRaf = 0; renderIa2HomeNow(); }); }
 function renderIa2HomeNow(){
   const el = document.getElementById('ia2Home'); if(!el) return;
+  if(window.OTTO_HOME_V3 !== false){ renderHome2(el); try{ if(!homeCachedAt) saveHomeCache(); }catch(e){} return; }
   const today = localToday(), now = new Date(), h = now.getHours();
   const m = homeMoney(), S = lastBudgetData && lastBudgetData.summary;
   // smart top card: morning plan · day so far · evening wrap-up
@@ -6683,7 +6745,7 @@ function renderLauncher(){
     ${idle.length ? `<details class="lt-idle"><summary><span>Not started</span><em>${idle.length} · ${idle.map(k=>AREAS2[k].label).join(', ')}</em></summary><div class="lt-grid">${idle.map(tile).join('')}</div></details>` : ''}`;
 }
 function renderEditDock(){
-  const pins = dockPins(), opts = ['todos','money','health','food','assets','closet','car','documents','people','subscriptions','apartments','school','trips','drone'];
+  const pins = dockPins(), opts = ['todos','money','map','health','food','assets','closet','car','documents','people','subscriptions','apartments','school','trips','drone'];
   return `
     <div class="lf-sum">Home stays first and More stays last. Pin up to 3 in between (${pins.length} of 3 used).</div>
     <div class="ed-preview">${['today',...pins,'all'].map(k=>`<span>${ico2(AREAS2[k].icon,20)}<b>${AREAS2[k].label}</b></span>`).join('')}</div>
@@ -9946,7 +10008,7 @@ document.addEventListener('input', e=>{ if(e.target.id !== 'wT') return; worldSt
 document.addEventListener('keydown', e=>{ if(e.key === 'Escape'){ if(WORLD.menu){ worldToggleMenu(false); document.getElementById('worldO')?.focus(); } else if(!sheetArea && !document.body.classList.contains('chatting') && !document.getElementById('wCard')?.hidden) worldCloseCard(); } });
 (function worldDaySwipe(){ let x0 = null; document.addEventListener('touchstart', e=>{ const t = e.target.closest('.w-barrow'); x0 = t ? e.touches[0].clientX : null; }, { passive:true });
   document.addEventListener('touchend', e=>{ if(x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) < 50) return; const d = isoAddDays(WORLD.day, dx > 0 ? -1 : 1); if(d <= localToday()) worldShowDay(d, { fit:true }); }); })();
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && WORLD.ready && WORLD.day === localToday() && !sheetArea){ WORLD.all = null; worldShowDay(WORLD.day, { fit:false, quiet:true }); } });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && WORLD.ready && WORLD.day === localToday() && !sheetArea && document.body.classList.contains('world-on')){ WORLD.all = null; worldShowDay(WORLD.day, { fit:false, quiet:true }); } });
 
 // ---- World layers, part 2 (.108): worn paths, fog of war, money hexes, zones, days colored by steps ----
 ['worn','zones'].forEach(k=>{ if(WORLD.prefs[k] == null) WORLD.prefs[k] = true; }); ['fog','hexes'].forEach(k=>{ if(WORLD.prefs[k] == null) WORLD.prefs[k] = false; });
@@ -10272,6 +10334,193 @@ document.addEventListener('click', e=>{
   const td = e.target.closest('[data-wtripday]'); if(td){ const d = td.dataset.wtripday; worldGlobe(false); worldShowDay(d, { fit:true }); return; }
 });
 
+// ===================== Home v3 (.110, "Otto, Connected" step 1) =====================
+// Built from how real apps do their first screen: Copilot Money (Free to Spend, To Review, Upcoming), Oura (scores up top,
+// day timeline, changes through the day), Things 3 (Today with a This Evening split), Apple Health (Highlights against your
+// own normal) and Monarch / Apple Health (hide and reorder). Read in seconds, act in one tap.
+const H2_KEYS = ['review','today','upcoming','day','highlights'];
+const H2_ORDER = { am:['today','review','upcoming','highlights','day'], mid:['review','upcoming','highlights','today','day'], pm:['day','today','highlights','review','upcoming'] };
+const H2_LABEL = { review:'To review', today:'Today', upcoming:'Upcoming', day:'Your day so far', highlights:'Highlights' };
+let h2Editing = false, h2Hist = null, h2HistP = null;
+function h2Cfg(){
+  try{ const c = JSON.parse(localStorage.getItem('otto.home2') || 'null');
+    if(c && Array.isArray(c.hidden)) return { auto: c.auto !== false, order: Array.isArray(c.order) ? c.order.filter(k=>H2_KEYS.includes(k)) : null, hidden: c.hidden.filter(k=>H2_KEYS.includes(k)) }; }catch(e){}
+  return { auto:true, order:null, hidden:[] };
+}
+function h2Save(c){ try{ localStorage.setItem('otto.home2', JSON.stringify(c)); }catch(e){} }
+function h2Part(){ const h = new Date().getHours(); return h < 11 ? 'am' : h < 17 ? 'mid' : 'pm'; }
+function h2Order(c){ const base = c.auto || !c.order ? H2_ORDER[h2Part()] : c.order.concat(H2_KEYS.filter(k=>!c.order.includes(k))); return base.filter(k=>!c.hidden.includes(k)); }
+const h2Min = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h*60 + (m || 0); };
+const h2Clock = m => { const h = Math.floor(m/60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
+const h2Days = d => Math.round((new Date(d + 'T12:00') - new Date(localToday() + 'T12:00'))/864e5);
+// 8 weeks of spending for Highlights (one light request, cached for the session)
+function h2LoadHist(){
+  if(h2Hist || h2HistP) return h2HistP; const since = isoAddDays(localToday(), -62);
+  h2HistP = fetch(`${SUPABASE_URL}/rest/v1/transactions?select=transaction_date,amount_cents,category_id,exclude_from_budget&removed_at=is.null&amount_cents=lt.0&transaction_date=gte.${since}&limit=5000`, { headers: authHeaders() })
+    .then(r=>r.ok ? r.json() : []).then(rows=>{ h2Hist = rows; renderIa2Home(); }).catch(()=>{ h2Hist = []; });
+  return h2HistP;
+}
+// ---- readings: three numbers you can read in seconds ----
+function h2NextUp(){
+  const today = localToday(), now = new Date(), nowMin = now.getHours()*60 + now.getMinutes(), plan = dayPlanCache[today] || [];
+  const blocks = plan.map(p=>{ const a = h2Min(p.start_time); let b = p.end_time ? h2Min(p.end_time) : a + 30; if(b <= a) b += 1440; return { a, b, title:p.title, kind:p.kind, code:p.todo_code }; }).sort((x, y)=>x.a - y.a);
+  const cur = blocks.find(x=>x.a <= nowMin && x.b > nowMin && x.kind !== 'sleep'), nxt = blocks.find(x=>x.a > nowMin);
+  if(cur && (!nxt || nxt.a - nowMin > 20)) return { big:'Now', sub: `${cur.title} · till ${h2Clock(cur.b)}` };
+  if(nxt) return { big: h2Clock(nxt.a), sub: nxt.title };
+  const ev = (calEvents||[]).filter(e=>isoOf(e.starts_at) === today && !e.all_day && Date.parse(e.starts_at) > Date.now()).sort((x, y)=>x.starts_at.localeCompare(y.starts_at))[0];
+  if(ev) return { big: clockTime(ev.starts_at), sub: ev.title };
+  return { big:'Free', sub:'nothing else planned today' };
+}
+function h2Readings(){
+  const m = homeMoney(), S = lastBudgetData && lastBudgetData.summary, today = localToday(), h = new Date().getHours();
+  let money1 = `<button type="button" class="h2-rd" data-h2go="#/money"><b>…</b><span>budget loading</span></button>`;
+  if(m){ const days = S && S.week_end ? h2Days(S.week_end) + 1 : null, HP = m.planned > 0 && S && S.week_start ? weekPace(m.planned, m.spent, S.week_start) : null;
+    const pct = m.planned > 0 ? Math.min(100, Math.round(100*m.spent/m.planned)) : 0, cls = m.left < 0 || (HP && HP.over) ? 'neg' : HP && HP.hot ? 'warn' : 'ok';
+    money1 = `<button type="button" class="h2-rd money" data-h2go="#/money" aria-label="${m.left >= 0 ? money(m.left) + ' left' : money(-m.left) + ' over'} this week. Open Money."><b class="${m.left < 0 ? 'neg' : ''}">${m.left >= 0 ? money(m.left) : '−' + money(-m.left)}</b>
+      <span>${m.left >= 0 ? 'left' : 'over'} this week<br>of ${money(m.planned)}${days != null ? ` · ${days} day${days === 1 ? '' : 's'}` : ''}</span><i class="h2-meter ${cls}" aria-hidden="true"><i style="width:${pct}%"></i></i></button>`; }
+  let steps = `<button type="button" class="h2-rd" data-h2go="#/body"><b>—</b><span>steps<br>not synced</span></button>`;
+  const daily = lastHealthData && lastHealthData.daily;
+  if(daily && daily.length){
+    const by = {}; daily.forEach(r=>{ if(r.steps != null) by[r.activity_date] = Math.max(by[r.activity_date] || 0, Number(r.steps)); });
+    const last = Object.keys(by).sort().pop(), Sx = healthSummary(daily, lastHealthData.workouts || []), usual = Sx && Sx.avg30;
+    if(last && last < isoAddDays(today, -1)) steps = `<button type="button" class="h2-rd stale" data-h2go="#/body"><b>—</b><span>no steps since<br>${shortDate(last)}</span></button>`;
+    else { const t = by[today], useY = (t == null || t < 300) && h < 11 && by[isoAddDays(today, -1)] != null, v = useY ? by[isoAddDays(today, -1)] : (t || 0);
+      steps = `<button type="button" class="h2-rd" data-h2go="#/body"><b>${v.toLocaleString()}</b><span>steps ${useY ? 'yesterday' : 'today'}<br>${usual ? 'usual ' + Math.round(usual).toLocaleString() : ''}</span></button>`; }
+  }
+  const n = h2NextUp();
+  const next = `<button type="button" class="h2-rd" data-h2go="#/plan/today"><b>${esc(n.big)}</b><span>${esc(n.sub)}</span></button>`;
+  return `<div class="h2-readings">${money1}${steps}${next}</div>`;
+}
+// ---- To review (Copilot's To Review): everything waiting on a decision, cleared in one deck ----
+function h2Review(){
+  const today = localToday(), q = (clarifications || []).length, ns = (nextSteps || []).length;
+  const unsorted = (allTxns || []).filter(t=>t.category_id == null && Number(t.amount_cents) < 0 && !t.exclude_from_budget && !t.pending && t.transaction_date >= isoAddDays(today, -30)).length;
+  if(!q && !ns && !unsorted) return `<section class="h2-card h2-clear" aria-label="To review"><span class="h2-ok" aria-hidden="true">✓</span>Nothing to review. Otto is caught up.</section>`;
+  const mins = Math.max(1, Math.round((q*10 + ns*8 + unsorted*6)/60));
+  const chip = (n, label, go) => n ? `<button type="button" class="h2-chip" data-h2go="${go}"><b>${n}</b> ${label}</button>` : '';
+  return `<section class="h2-card" aria-labelledby="h2rv"><h3 id="h2rv" class="h2-h">To review <em>about ${mins} min</em></h3>
+    <div class="h2-chips">${chip(q, q === 1 ? 'Otto question' : 'Otto questions', 'inbox')}${chip(ns, ns === 1 ? 'next step' : 'next steps', '#/plan/today')}${chip(unsorted, unsorted === 1 ? 'charge to sort' : 'charges to sort', '#/money/txns')}</div>
+    ${q ? `<button type="button" class="h2-go" data-h2go="inbox">Start with Otto's questions</button>` : ''}</section>`;
+}
+// ---- Today (Things 3): plan blocks and today's tasks, a This Evening split, and one Re-plan for what slipped ----
+function h2Today(){
+  const today = localToday(), now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
+  const overdue = (allTodos || []).filter(t=>t.status === 'open' && t.due_date && t.due_date < today && !t.someday).sort((a, b)=>({ high:0, medium:1, low:2 }[a.priority] ?? 3) - ({ high:0, medium:1, low:2 }[b.priority] ?? 3) || a.due_date.localeCompare(b.due_date));
+  const plan = (dayPlanCache[today] || []).map(p=>{ const a = h2Min(p.start_time); let b = p.end_time ? h2Min(p.end_time) : a + 30; if(b <= a) b += 1440; return { a, b, title:p.title, kind:p.kind, code:p.todo_code }; });
+  const inPlan = new Set(plan.map(p=>p.code).filter(Boolean));
+  const tasks = (allTodos || []).filter(t=>t.status === 'open' && t.due_date === today && !inPlan.has(t.code)).map(t=>({ a:null, title:t.title, code:t.code, pri:t.priority }));
+  const events = (calEvents || []).filter(e=>isoOf(e.starts_at) === today).map(e=>({ a: e.all_day ? -1 : new Date(e.starts_at).getHours()*60 + new Date(e.starts_at).getMinutes(), title:e.title, ev:true }));
+  const live = plan.filter(p=>p.b > nowMin || p.a >= nowMin).concat(events.filter(e=>e.a < 0 || e.a >= nowMin - 30)).sort((x, y)=>x.a - y.a);
+  const day = live.filter(x=>x.a < 17*60), eve = live.filter(x=>x.a >= 17*60);
+  const row = x => x.code && x.a == null
+    ? `<button type="button" class="h2-row task" data-h2go="#/plan/today/${esc(x.code)}"><span class="h2-t">Task</span><span>${esc(x.title)}</span><span class="h2-x">${x.pri === 'high' ? 'high' : ''}</span></button>`
+    : `<button type="button" class="h2-row ${x.ev ? 'ev' : 'blk'} ${x.a <= nowMin && x.b > nowMin ? 'now' : ''}" data-h2go="${x.code ? '#/plan/today/' + esc(x.code) : '#/plan/today'}"><span class="h2-t">${x.a < 0 ? 'All day' : h2Clock(x.a)}</span><span>${esc(x.title)}</span><span class="h2-x">${x.b ? (x.a <= nowMin && x.b > nowMin ? 'now' : x.b > 1440 ? 'till ' + h2Clock(x.b - 1440) : wDur(x.b - x.a)) : ''}</span></button>`;
+  const first = overdue.length ? shortDate(overdue.map(t=>t.due_date).sort()[0]) : '', lastD = overdue.length ? shortDate(overdue.map(t=>t.due_date).sort().pop()) : '';
+  const MAX = 6, list = day.concat(tasks), shown = list.slice(0, MAX), more = list.length - shown.length;
+  return `<section class="h2-card" aria-labelledby="h2td"><h3 id="h2td" class="h2-h">Today <em data-h2go="#/plan/today">open Plan ›</em></h3>
+    ${overdue.length ? `<div class="h2-over"><span><b>${overdue.length} overdue</b>${first ? ` from ${first}${lastD !== first ? '–' + lastD : ''}` : ''}</span><button type="button" data-h2replan>Re-plan</button></div>
+      ${overdue.slice(0, 2).map(t=>`<button type="button" class="h2-row late" data-h2go="#/plan/today/${esc(t.code)}"><span class="h2-t">${shortDate(t.due_date)}</span><span>${esc(t.title)}</span><span class="h2-x">${t.priority === 'high' ? 'high' : ''}</span></button>`).join('')}` : ''}
+    ${shown.map(row).join('') || (overdue.length ? '' : `<p class="h2-empty">Nothing planned for the rest of today.</p>`)}
+    ${more > 0 ? `<button type="button" class="h2-more" data-h2go="#/plan/today">${more} more in Plan</button>` : ''}
+    ${eve.length ? `<div class="h2-sub">This evening</div>${eve.slice(0, 3).map(row).join('')}` : ''}</section>`;
+}
+// ---- Upcoming (Copilot): bills and subscriptions in the next 30 days, sideways ----
+function h2Upcoming(){
+  const today = localToday(), end = isoAddDays(today, 30), bills = (lastBudgetData && lastBudgetData.bills) || [];
+  const items = bills.filter(b=>Number(b.amount_cents) > 0).map(b=>({ d: billNext(b), name:b.name, amt:Number(b.amount_cents), auto:b.autopay })).filter(x=>x.d && x.d >= today && x.d <= end);
+  (lifeRows.subscriptions || []).filter(s=>s.status !== 'cancelled' && s.next_charge_on && s.next_charge_on >= today && s.next_charge_on <= end && !bills.some(b=>String(b.name).toLowerCase().includes(String(s.name).toLowerCase().split(' ')[0])))
+    .forEach(s=>items.push({ d:s.next_charge_on, name:s.name, amt:Number(s.amount_cents) || 0, auto:true }));
+  items.sort((a, b)=>a.d.localeCompare(b.d));
+  const untracked = bills.filter(b=>!(Number(b.amount_cents) > 0)).length, total = items.reduce((a, x)=>a + x.amt, 0);
+  const when = d => { const n = h2Days(d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `${new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday:'short' })} · in ${n} days` : new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }); };
+  return `<section class="h2-card" aria-labelledby="h2up"><h3 id="h2up" class="h2-h">Upcoming <em>next 30 days${total ? ' · ' + money(total).replace(/\.00$/, '') : ''}</em></h3>
+    ${items.length ? `<div class="h2-hs" role="list">${items.map(x=>`<button type="button" role="listitem" class="h2-bill ${h2Days(x.d) <= 3 && !x.auto ? 'soon' : ''}" data-h2go="#/money/recurring"><span class="h2-when">${when(x.d)}</span><b>${money(x.amt)}</b><span>${esc(x.name)}${x.auto ? ' · autopay' : ''}</span></button>`).join('')}</div>` : `<p class="h2-empty">Nothing due in the next 30 days.</p>`}
+    ${untracked ? `<button type="button" class="h2-nudge" data-h2go="#/money/recurring">${untracked} bill${untracked === 1 ? ' has' : 's have'} no amount yet, so ${untracked === 1 ? 'it' : 'they'} never show as due. Add ${untracked === 1 ? 'it' : 'them'} ›</button>` : ''}</section>`;
+}
+// ---- Your day so far (Oura's timeline): today's route and stops; the full 3D map is the Map tab ----
+function h2Day(){
+  const today = localToday(), pts = (mapData.points || []).filter(p=>p.lat != null && isoOf(p.recorded_at) === today).sort((a, b)=>a.recorded_at.localeCompare(b.recorded_at));
+  const visits = (mapData.visits || []).filter(v=>v.status !== 'declined' && v.arrived_at && (isoOf(v.arrived_at) === today || (v.left_at ? isoOf(v.left_at) === today : v.is_open))).sort((a, b)=>a.arrived_at.localeCompare(b.arrived_at));
+  const fx = lastFix(), staleH = fx.at ? (Date.now() - Date.parse(fx.at))/36e5 : null;
+  let svg = '';
+  const geo = pts.map(p=>[Number(p.lon), Number(p.lat)]).concat(visits.filter(v=>v.lat != null).map(v=>[Number(v.lon), Number(v.lat)]));
+  if(geo.length){ const W = 300, H = 96, P = 12, lons = geo.map(g=>g[0]), lats = geo.map(g=>g[1]), k = Math.cos((Math.min(...lats) + Math.max(...lats))/2*Math.PI/180);
+    const sx = (Math.max(...lons) - Math.min(...lons))*k || 1e-3, sy = (Math.max(...lats) - Math.min(...lats)) || 1e-3, s = Math.min((W - 2*P)/sx, (H - 2*P)/sy);
+    const X = lon => P + ((lon - Math.min(...lons))*k)*s + ((W - 2*P) - sx*s)/2, Y = lat => H - P - (lat - Math.min(...lats))*s - ((H - 2*P) - sy*s)/2;
+    const path = pts.map((p, i)=>`${i ? 'L' : 'M'}${X(Number(p.lon)).toFixed(1)} ${Y(Number(p.lat)).toFixed(1)}`).join(' ');
+    svg = `<svg viewBox="0 0 ${W} ${H}" class="h2-mini" aria-hidden="true">${path ? `<path d="${path}" fill="none" stroke="var(--c-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>` : ''}${visits.filter(v=>v.lat != null).map(v=>`<circle cx="${X(Number(v.lon)).toFixed(1)}" cy="${Y(Number(v.lat)).toFixed(1)}" r="5" fill="#3FBFA2" stroke="#0B0C0A" stroke-width="2"/>`).join('')}</svg>`; }
+  const vlist = visits.slice(-4).map(v=>`<span class="h2-stop"><span class="h2-t">${clockTime(v.arrived_at)}</span>${esc(v.place || 'Stop')}${v.minutes ? `<i>${fmtMinutes(v.minutes)}</i>` : ''}</span>`).join('');
+  const warn = staleH == null ? 'No location yet. Turn on OwnTracks (Move mode) to fill this in.' : staleH > 3 ? `Location last came in ${fx.at && isoOf(fx.at) === today ? 'at ' + clockTime(fx.at) : sinceWhen(Date.parse(fx.at))}. Open OwnTracks to restart it.` : '';
+  return `<section class="h2-card" aria-labelledby="h2dy"><h3 id="h2dy" class="h2-h">Your day so far <em data-h2go="#/map">open map ›</em></h3>
+    <button type="button" class="h2-map" data-h2go="#/map" aria-label="Open the map of today">${svg || '<span class="h2-empty">No route yet today.</span>'}</button>
+    ${vlist ? `<div class="h2-stops">${vlist}</div>` : ''}${warn ? `<p class="h2-warn">${esc(warn)}</p>` : ''}</section>`;
+}
+// ---- Highlights (Apple Health): a few plain comparisons against your own normal ----
+const H2_ICON = { 'Groceries':'🛒', 'Dining out':'🍽️', 'Gas and transport':'🚗', 'Personal and fun':'🎮', 'Bills':'🧾', 'Cash':'💵', 'Shopping':'🛍️', 'Health':'💊' };
+let h2CatP = null;
+function h2HighlightsList(){
+  const out = [], today = localToday();
+  if(!(allCategories || []).length && !h2CatP) h2CatP = fetchCategories().then(c=>{ allCategories = c; renderIa2Home(); }).catch(()=>{});
+  if(h2Hist && h2Hist.length){
+    const wk = isoAddDays(today, -6), cur = {}, prev = {};
+    h2Hist.forEach(t=>{ if(t.exclude_from_budget) return; const d = t.transaction_date, c = t.category_id == null ? 'none' : t.category_id, a = -Number(t.amount_cents); if(d >= wk) cur[c] = (cur[c] || 0) + a; else prev[c] = (prev[c] || 0) + a; });
+    Object.keys(Object.assign({}, cur, prev)).forEach(c=>{ const w = cur[c] || 0, avg = (prev[c] || 0)/8, diff = w - avg; if(Math.max(w, avg) < 2500 || Math.abs(diff) < 2000) return;
+      const name = c === 'none' ? 'Not sorted' : ((allCategories || []).find(x=>String(x.id) === String(c)) || {}).name || 'Other', r = avg ? w/avg : null;
+      const say = r == null ? `<b>${money(w)}</b> new this week` : r >= 2 ? `ran <b>${r.toFixed(1)}×</b> your usual week` : r > 1 ? `is <b>${Math.round((r - 1)*100)}% over</b> your usual` : `is <b>${Math.round((1 - r)*100)}% under</b> your usual`;
+      out.push({ score: Math.abs(diff), ico: H2_ICON[name] || '💳', text: `${esc(name)} ${say}`, a:w, b:avg, color: r != null && r < 1 ? '#B48CFF' : r != null && r < 1.3 ? '#E8AC45' : '#5EE6C4', detail: `${money(w)} last 7 days vs ${money(Math.round(avg))} a usual week`, go:'#/money/txns' }); });
+  }
+  const daily = lastHealthData && lastHealthData.daily;
+  if(daily && daily.length){ const by = {}; daily.forEach(r=>{ if(r.steps != null) by[r.activity_date] = Math.max(by[r.activity_date] || 0, Number(r.steps)); });
+    const avgOf = (a, b) => { const v = []; for(let i = a; i <= b; i++){ const x = by[isoAddDays(today, -i)]; if(x != null) v.push(x); } return v.length >= 3 ? v.reduce((s, x)=>s + x, 0)/v.length : null; };
+    const w = avgOf(1, 7), u = avgOf(8, 37);
+    if(w != null && u){ const r = w/u; if(Math.abs(r - 1) >= .15) out.push({ score: Math.abs(w - u)*2, ico:'👟', text: `Steps are <b>${Math.round(Math.abs(r - 1)*100)}% ${r > 1 ? 'above' : 'below'}</b> your usual`, a:w, b:u, color: r > 1 ? '#5EE6C4' : '#B48CFF', detail: `${Math.round(w).toLocaleString()} a day this week vs ${Math.round(u).toLocaleString()} usual`, go:'#/body' }); } }
+  return out.sort((a, b)=>b.score - a.score);
+}
+let h2ShowAllHl = false;
+function h2Highlights(){
+  const list = h2HighlightsList(); if(!h2Hist) return `<section class="h2-card" aria-labelledby="h2hl"><h3 id="h2hl" class="h2-h">Highlights</h3><p class="h2-empty">Comparing this week with your usual…</p></section>`;
+  if(!list.length) return `<section class="h2-card" aria-labelledby="h2hl"><h3 id="h2hl" class="h2-h">Highlights</h3><p class="h2-empty">This week looks like a normal week.</p></section>`;
+  const shown = h2ShowAllHl ? list : list.slice(0, 3);
+  return `<section class="h2-card" aria-labelledby="h2hl"><h3 id="h2hl" class="h2-h">Highlights ${list.length > 3 ? `<em data-h2allhl>${h2ShowAllHl ? 'show fewer' : `show all ${list.length}`}</em>` : ''}</h3>
+    ${shown.map(x=>{ const mx = Math.max(x.a, x.b) || 1; return `<button type="button" class="h2-hl" data-h2go="${x.go}"><span class="h2-hl-ico" aria-hidden="true">${x.ico}</span><span class="h2-hl-t">${x.text}</span>
+      <span class="h2-bar" aria-hidden="true"><i style="width:${Math.round(100*x.a/mx)}%; background:${x.color}"></i><s style="left:calc(${Math.round(100*x.b/mx)}% - 1px)"></s></span><span class="h2-hl-v">${x.detail}</span></button>`; }).join('')}</section>`;
+}
+// ---- edit (Monarch / Apple Health): hide, reorder, or let Otto order by time of day ----
+function h2Editor(c){
+  const order = c.order ? c.order.concat(H2_KEYS.filter(k=>!c.order.includes(k))) : H2_ORDER[h2Part()].slice();
+  return `<section class="h2-card" aria-labelledby="h2ed"><h3 id="h2ed" class="h2-h">Edit Home</h3>
+    <label class="h2-tog"><input type="checkbox" id="h2Auto" ${c.auto ? 'checked' : ''}><span><b>Order by time of day</b><i>Morning leads with Today, midday with decisions and money, evening with your day so far.</i></span></label>
+    <div class="h2-edlist">${order.map((k, i)=>`<div class="h2-ed"><label><input type="checkbox" data-h2show="${k}" ${c.hidden.includes(k) ? '' : 'checked'}> ${H2_LABEL[k]}</label>
+      <span><button type="button" data-h2mv="${k}:-1" aria-label="Move ${H2_LABEL[k]} up" ${c.auto || i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-h2mv="${k}:1" aria-label="Move ${H2_LABEL[k]} down" ${c.auto || i === order.length - 1 ? 'disabled' : ''}>↓</button></span></div>`).join('')}</div></section>`;
+}
+function renderHome2(el){
+  const today = localToday(), now = new Date(), h = now.getHours();
+  if(!h2Hist) h2LoadHist();
+  if(!dayPlanCache[today]) loadDayPlan(today).then(()=>renderIa2Home()).catch(()=>{});
+  if(nextSteps == null) loadNextSteps().then(()=>renderIa2Home()).catch(()=>{});
+  const c = h2Cfg(), parts = { review:h2Review, today:h2Today, upcoming:h2Upcoming, day:h2Day, highlights:h2Highlights };
+  const greet = h < 5 ? 'Late night' : h < 11 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  el.innerHTML = `<header class="h2-head"><div><span class="h2-date">${now.toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' })}${homeCachedAt ? ' · updating' : ''}</span><h2 class="h2-greet">${greet}</h2></div>
+      <span class="h2-btns"><button type="button" class="h2-ib" data-h2edit aria-pressed="${h2Editing}" aria-label="${h2Editing ? 'Done editing Home' : 'Edit Home'}">${h2Editing ? '<b>Done</b>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>'}</button><button type="button" class="h2-ib" data-acct aria-label="Account and sync"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg></button></span></header>
+    ${h2Readings()}
+    ${h2Editing ? h2Editor(c) : h2Order(c).map(k=>{ try{ return parts[k](); }catch(e){ console.error('home', k, e); return ''; } }).join('')}`;
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest('#ia2Home')) return;
+  const g = e.target.closest('[data-h2go]'); if(g){ hapticPulse(); const to = g.dataset.h2go; if(to === 'inbox') openInboxDeck(); else navigateTo(to); return; }
+  if(e.target.closest('[data-h2replan]')){ const today = localToday(); const od = (allTodos || []).filter(t=>t.status === 'open' && t.due_date && t.due_date < today && !t.someday).sort((a, b)=>({ high:0, medium:1, low:2 }[a.priority] ?? 3) - ({ high:0, medium:1, low:2 }[b.priority] ?? 3));
+    if(od.length) openInboxDeck(od.map(t=>({ kind:'todo', ref_id:t.code, title:t.title })), ()=>renderIa2Home()); return; }
+  if(e.target.closest('[data-h2edit]')){ h2Editing = !h2Editing; renderIa2Home(); return; }
+  if(e.target.closest('[data-h2allhl]')){ h2ShowAllHl = !h2ShowAllHl; renderIa2Home(); return; }
+  const mv = e.target.closest('[data-h2mv]'); if(mv){ const [k, d] = mv.dataset.h2mv.split(':'), c = h2Cfg(); const o = c.order ? c.order.concat(H2_KEYS.filter(x=>!c.order.includes(x))) : H2_ORDER[h2Part()].slice();
+    const i = o.indexOf(k), j = i + Number(d); if(j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; c.order = o; h2Save(c); renderIa2Home(); return; }
+});
+document.addEventListener('change', e=>{
+  if(!e.target.closest('#ia2Home')) return; const c = h2Cfg();
+  if(e.target.id === 'h2Auto'){ c.auto = e.target.checked; if(!c.auto && !c.order) c.order = H2_ORDER[h2Part()].slice(); h2Save(c); renderIa2Home(); return; }
+  const s = e.target.closest('[data-h2show]'); if(s){ const k = s.dataset.h2show; c.hidden = s.checked ? c.hidden.filter(x=>x !== k) : c.hidden.concat(k); h2Save(c); renderIa2Home(); }
+});
+
 // ---------- routes (#/money, #/car/2): reload lands where you were; edge-swipe and ‹ go back ----------
 let navDepth = 0, routing = false, popSkip = false, routeReady = false;
 const BOOT_HASH = location.hash;   // read before boot code redraws Home and rewrites the address
@@ -10290,7 +10539,7 @@ function currentRoute(){
   if(dayView.open) return '#/day/' + dayView.d;
   if(spendView.open) return '#/spend';
   if(calView.open) return '#/cal/' + calView.metric + '/' + calView.level + '/' + (calView.level === 'year' ? calView.y : calView.level === 'month' ? calView.m : calView.w);
-  if(!sheetArea) return WORLD.day && WORLD.day !== localToday() ? '#/map/' + WORLD.day : '#/today';
+  if(!sheetArea) return document.body.classList.contains('world-on') ? (WORLD.day && WORLD.day !== localToday() ? '#/map/' + WORLD.day : '#/map') : '#/today';
   if(sheetArea === 'life'){
     const k = lifeArea && LIFE[lifeArea] ? lifeKeyFor(lifeArea) : null; if(!k) return '#/more';
     if(lifeArea === 'documents'){ const t = DOC_TABS[docs.tab] || 'search'; return '#/documents' + (docs.open != null && docs.unlocked ? `/${t}/${docs.open}` : t !== 'search' ? '/' + t : ''); }
@@ -10321,7 +10570,7 @@ function parentRoute(h){
   return '#/today';
 }
 function routeLabel(h){
-  const [k, a] = routeParts(h); if(!k || k === 'today' || k === 'home' || k === 'map') return 'Map';
+  const [k, a] = routeParts(h); if(!k || k === 'today' || k === 'home') return 'Home'; if(k === 'map') return 'Map';
   if(k === 'all' || k === 'more' || k === 'life') return 'More';
   if(k === 'money') return a ? (MONEY_SEGS[a] || 'Money') : 'Money';
   if(k === 'cal'){ const [, m, lv, at] = routeParts(h); return lv === 'year' ? at : lv === 'month' ? new Date(at + '-15T12:00').toLocaleDateString(undefined, { month:'long' }) : 'Calendar'; }
@@ -10359,8 +10608,8 @@ function applyRoute(hash){
     if(calView.open) closeCal();
     if(k === 'spend'){ openSpendMap(true); return; }
     if(spendView.open) closeSpendMap();
-    if(k === 'map' && /^\d{4}-\d{2}-\d{2}$/.test(sec || '')){ openArea('today'); if(WORLD.day !== sec){ WORLD.day = sec; if(WORLD.ready) worldShowDay(sec, { fit:true, quiet:true }); } return; }
-    if(!k || k === 'today' || !(AREAS2[k] || AREAS[k])){ openArea('today'); if(WORLD.day && WORLD.day !== localToday()){ WORLD.day = localToday(); if(WORLD.ready) worldShowDay(WORLD.day, { fit:true, quiet:true }); } return; }
+    if(k === 'map'){ const d = /^\d{4}-\d{2}-\d{2}$/.test(sec || '') ? sec : localToday(); if(WORLD.day !== d){ WORLD.day = d; if(WORLD.ready) worldShowDay(d, { fit:true, quiet:true }); } openArea('map'); return; }
+    if(!k || k === 'today' || !(AREAS2[k] || AREAS[k])){ openArea('today'); return; }
     if(k === 'all'){ if(!(sheetArea === 'life' && !lifeArea)) openArea('all'); return; }
     if(AREAS2[k] && AREAS2[k].life){
       if(!(sheetArea === 'life' && lifeArea === AREAS2[k].life)) openArea(k);
@@ -10414,7 +10663,6 @@ function showApp(){
   try{ if(paintFromCache()) setTimeout(()=>{ if(homeCachedAt){ homeCachedAt = null; window.__freshData = true; try{ renderIa2Home(); }catch(e){} } }, 15000); }catch(e){}
   try{ applyBg(); }catch(e){ console.error('background', e); }
   bootApp();
-  initWorld();
   try{ const h = BOOT_HASH && BOOT_HASH !== '#/today' ? BOOT_HASH : '#/today'; history.replaceState({ otto:0 }, '', h); if(h !== '#/today') applyRoute(h); }catch(e){ console.error('route', e); }
   routeReady = true; try{ history.replaceState({ otto:0 }, '', currentRoute()); }catch(e){}
 }

@@ -19,7 +19,7 @@ fs.mkdirSync(shots, { recursive:true });
 
 function ensureDeps(){
   const lf = path.join(cache, 'leaflet-1.9.4/package/dist/leaflet.js'), axe = path.join(cache, 'axe-core-4.10.2/package/axe.min.js');
-  if(!fs.existsSync(lf) || !fs.existsSync(axe)) execFileSync('sh', [path.join(here, 'setup.sh')], { stdio:'inherit' });
+  if(!fs.existsSync(lf) || !fs.existsSync(axe) || !fs.existsSync(path.join(cache, 'maplibre-gl-5.24.0/package/dist/maplibre-gl.js'))) execFileSync('sh', [path.join(here, 'setup.sh')], { stdio:'inherit' });
   return { lfDir: path.dirname(lf), axe: fs.readFileSync(axe, 'utf8') };
 }
 
@@ -72,6 +72,9 @@ export async function launch({ dsf = 1, fixtures = null, today = null, reducedMo
   await page.route('**/*', async r=>{
     const u = r.request().url();
     if(u.startsWith('http://localhost:8765') || u.startsWith('data:')) return r.continue();
+    if(u.includes('unpkg.com/maplibre-gl')){ const f = path.join(cache, 'maplibre-gl-5.24.0/package/dist', u.split('/dist/')[1].split('?')[0]); return fs.existsSync(f) ? r.fulfill({ path:f, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript' }) : r.abort(); }
+    if(/tiles\.openfreemap\.org\/styles\//.test(u)) return r.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources:{}, layers:[{ id:'background', type:'background', paint:{ 'background-color':'#111' } }] }) });
+    if(/openfreemap|elevation-tiles|open-meteo|nominatim/.test(u)) return r.fulfill({ status:404, body:'' });
     if(u.includes('unpkg.com/leaflet')){ const f = path.join(lfDir, u.split('/dist/')[1].split('?')[0]); return r.fulfill({ path:f, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript' }); }
     if(!u.includes('supabase.co')) return r.abort();
     if(u.includes('/functions/v1/')) return r.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ text:'Briefing.' }) });

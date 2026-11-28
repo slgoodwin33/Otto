@@ -5,7 +5,7 @@ Frontend: one file, `index.html` (vanilla JS + Leaflet), served by GitHub Pages 
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **2026-11-20.109** (`const APP_BUILD` in index.html). Bump it on every change: `YYYY-MM-DD.N`.
+Current build: **2026-11-28.110** (`const APP_BUILD` in index.html). Bump it on every change: `YYYY-MM-DD.N`.
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.
@@ -38,15 +38,15 @@ All 9 are in the repo (`supabase/functions/<name>/`), saved from the deployed ve
 Secrets live in Supabase (Edge Function secrets and table `app_secrets`). `verify_jwt` is true for user-facing functions, false for ingest webhooks (they check their own keys).
 
 ## App structure (index.html)
-- **Map-first (since .107, TD-00157):** home is a full-screen 3D map of one day (`WORLD`, `initWorld`, `worldShowDay`): MapLibre GL `5.24.0` from unpkg, OpenFreeMap `styles/dark` recolored (no key), AWS terrarium terrain, 3D buildings. Layers: route by speed with replay, stop pillars (height = time), purchase pins (size = amount), sun-driven lighting. Time scrubber + day arrows/swipe at the bottom; tap a feature → card (place / purchase / trip). Routes `#/today` and `#/map/YYYY-MM-DD`. The old Home widgets and dock are hidden (code still there).
-- The lime **O** (bottom-left, `#worldO`) opens the menu: Ask Otto, Money, Body, Plan, More (+ Map when an area is open). Areas open as full sheets over the map with `‹ Map`.
+- **Home (since .110, "Otto, Connected" step 1)** = `renderHome2` in `#ia2Home` (old widget grid kept behind `OTTO_HOME_V3 = false`): readings (left this week · steps · next up), To review (Otto questions, next steps, unsorted charges → swipe deck), Today (plan blocks + today's tasks, This evening split, overdue + Re-plan deck), Upcoming (bills/subscriptions 30 days), Your day so far (route sketch + stops, location-stale warning), Highlights (this week vs your 8-week normal). Section order follows time of day unless edited (localStorage `otto.home2`). Patterns borrowed from Copilot Money, Oura, Things 3, Apple Health, Monarch.
+- Dock = **Home · Money · Plan · Map · More** + the green Otto ring (chat). **Map** tab = the 3D day map (`WORLD`, built .107–.109: MapLibre 5.24.0 from unpkg, OpenFreeMap dark, AWS terrain; route by speed, stop pillars, purchase pins, scrubber, sun light, weather, trips globe). Shown via `body.world-on`; routes `#/map`, `#/map/YYYY-MM-DD`; lazy-initialized on first open.
 - **More** launcher (`#/more`, old `#/all` / `#/life` redirect) → every area as a full tab with section tabs, plus Settings (Account).
 - **Routes** (.103): `#/area/section/record`; Back = one level up the address (`parentRoute`), `navigateTo(hash)` for links. Areas are declared in the `LIFE` config (`tabs: [{ title, section } | { title, render }]`).
 - Areas: Money (Week+pace, Transactions, Recurring, Accounts), Plan, Body (tabs from Health cards + Mood), Kitchen (stock, can-make, receipts), Places (map + one tabbed sheet: Timeline · Insights · Weather · Layers), Documents vault (passkey/Face ID lock, private bucket, full-text search), Closet (flat-lay outfit, background removal, laundry), Car (zone diagram, VIN/recalls), Apartments, People, Subscriptions, Trips, School, Drone.
 - Theme tokens on `html.ia2, body.ia2` (CSS variables). Brand = neon lime `#D7FF3D` on near-black `#0B0C0A` (build .73, Samuel's theme; was sage `#8BBCA1`).
 
 ## Testing (required before shipping)
-- `tests/` holds the Playwright harness used so far: `setup.sh` (Leaflet + tile + fixtures), `fixtures_gen.py` (**fixtures must mirror the exact columns real queries select**), `shoot_*.py` (iPhone 390×844, safe areas 47/34 px), `*_test.mjs` (Edge Function tests with `sb_stub.js`).
+- `tests/harness.mjs` is the repo-relative harness (`launch()` serves index.html, routes Supabase REST to `tests/fixtures.json`, stubs MapLibre/OpenFreeMap from `tests/.cache`); per-feature tests: `node tests/home_test.mjs`, `node tests/components_test.mjs`. Older sandbox scripts: `setup.sh` (Leaflet + tile + fixtures), `fixtures_gen.py` (**fixtures must mirror the exact columns real queries select**), `shoot_*.py` (iPhone 390×844, safe areas 47/34 px), `*_test.mjs` (Edge Function tests with `sb_stub.js`).
 - Serve from `http://localhost:8765` (passkeys need a secure origin, not `file://`). Run axe-core WCAG 2.2 AA scans on changed screens; target zero violations.
 - Screenshot every changed screen at iPhone size and look at it.
 - Paths inside the scripts point at the old chat sandbox (`/mnt/user-data/...`, `/home/claude/paper`) — update them to repo-relative paths as part of E3 (tests + CI).
