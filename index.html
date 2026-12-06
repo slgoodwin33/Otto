@@ -569,6 +569,12 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .h2-tog span{display:flex; flex-direction:column; gap:2px;} .h2-tog i{font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2);}
   .h2-ed{display:flex; justify-content:space-between; align-items:center; min-height:var(--tap); border-top:1px solid var(--c-border);} .h2-ed label{display:flex; gap:10px; align-items:center; font-size:var(--fs-body);}
   .h2-ed button{all:unset; cursor:pointer; width:40px; height:40px; display:inline-grid; place-items:center; border-radius:10px; color:var(--c-text); font-size:18px;} .h2-ed button:disabled{opacity:.3; cursor:default;}
+  .plan-item.open{flex-wrap:wrap;} .ag-btn{all:unset; box-sizing:border-box; cursor:pointer; flex:1; min-width:0; display:flex; flex-direction:column;} .ag-btn:focus-visible{outline:2px solid var(--c-accent); outline-offset:2px; border-radius:6px;} .ag-open{flex-basis:100%; padding:4px 0 6px 34px; display:flex; flex-direction:column; gap:8px;}
+  .lnk{flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px;}
+  .lnk-h{width:100%; font-size:11px; font-weight:var(--fw-strong); letter-spacing:.07em; text-transform:uppercase; color:var(--c-text-2);}
+  .lnk-i{all:unset; box-sizing:border-box; max-width:100%; display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:5px 12px 5px 8px; border-radius:12px; background:var(--c-surface-2); border:1px solid var(--c-border); color:var(--c-text); font-size:var(--fs-caption); line-height:1.25;}
+  button.lnk-i{cursor:pointer;} button.lnk-i:focus-visible{outline:2px solid var(--c-accent); outline-offset:2px;} .lnk-i.quiet{color:var(--c-text-2); border-style:dashed;}
+  .lnk-ico{font-size:14px;} .lnk-t{display:flex; flex-direction:column; min-width:0;} .lnk-t i{font-style:normal; font-size:11.5px; color:var(--c-text-2);}
   .h2-hlink{all:unset; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:var(--fw-regular); font-size:var(--fs-caption); color:var(--c-accent); min-height:32px; display:inline-flex; align-items:center;} .h2-hlink:focus-visible{outline:2px solid var(--c-accent); outline-offset:2px; border-radius:6px;}
   .h2-src .h2-hlink{color:var(--c-text-2); text-decoration:underline; text-underline-offset:2px;}
   .h2-src{border-color:rgba(232,172,69,.45); background:linear-gradient(0deg, rgba(232,172,69,.06), rgba(232,172,69,.06)), var(--c-surface);}
@@ -2800,7 +2806,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.112';
+const APP_BUILD = '2026-12-06.113';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -4936,6 +4942,7 @@ function todoRowHtml(t){
       ${!done ? `<div class="chiprow"><span class="lbl">When</span>${quickDates().map(([l,v])=>`<button class="chip ${(t.due_date||null)===v?'active':''}" type="button" data-setdue="${v||''}">${l}</button>`).join('')}</div>
       <div class="chiprow"><span class="lbl">Priority</span>${['high','medium','low'].map(p=>`<button class="chip ${t.priority===p?'active':''}" type="button" data-setprio="${p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')}</div>` : ''}
       ${t.notes ? `<div class="trow-notes">${codeNotes(t.notes)}</div>` : ''}
+      ${linkStrip(taskLinks(t))}
       <div class="chiprow">${done ? `<button class="link-btn" type="button" data-reopen="1">Reopen</button>` : `<button class="link-btn" type="button" data-cancel="1" style="color:var(--text-faint)">Cancel this task</button>`}</div>
     </div>` : '';
   return `<div class="swipe" data-code="${esc(t.code)}">
@@ -5012,15 +5019,26 @@ function planLinkedItems(date){
     else if(warn === date) out.push({ kind:'doc', sort:'08:40', time:'In 30 days', title: `${d.name || 'Document'} expires ${shortDate(d.expires_on)}`, sub:'Time to renew', area:'documents' }); });
   return out;
 }
+// .113: a task in Today's agenda opens in place: notes, what it's linked to, and the usual date moves
+function agendaTaskOpen(code){
+  const t = (allTodos||[]).find(x=>x.code === code); if(!t) return '';
+  return `<div class="ag-open">${t.notes ? `<div class="trow-notes">${codeNotes(t.notes)}</div>` : ''}${linkStrip(taskLinks(t))}
+    <div class="chiprow"><span class="lbl">Move</span>${quickDates().filter(([l, v])=>v !== localToday()).slice(0, 3).map(([l, v])=>`<button class="chip" type="button" data-agdue="${esc(code)}|${v || ''}">${l}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click', e=>{
+  const mv = e.target.closest('[data-agdue]'); if(mv){ e.stopPropagation(); const [code, v] = mv.dataset.agdue.split('|'); expandedCode = null; patchTodo(code, v ? { due_date:v, someday:false } : { due_date:null }); return; }
+  const a = e.target.closest('[data-agtask]'); if(!a) return;
+  expandedCode = expandedCode === a.dataset.agtask ? null : a.dataset.agtask; renderPlanAgenda();
+});
 function renderPlanAgenda(){
   const el = document.getElementById('planAgenda'); if(!el) return; planLinksEnsure(); renderPlanNextSteps(); renderPlanDay();
   const date = planSelectedDate || localToday(), items = planItemsFor(date);
   const label = date === localToday() ? 'Today' : date === isoAddDays(localToday(), 1) ? 'Tomorrow' : new Date(date+'T12:00').toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric'});
   el.innerHTML = `<div class="section-title">${esc(label)}<span>${items.length ? `${items.length} item${items.length===1?'':'s'}` : ''}</span></div>` + (items.length ? `<div class="gcard plan-items">${items.map(it=>`
-    <div class="plan-item ${it.kind}${it.late?' late':''}" ${it.proj ? `data-openproj="${esc(it.proj)}" role="button" tabindex="0"` : it.area ? `data-area="${it.area}"` : it.kind==='meal' ? 'data-area="food"' : it.kind==='bill' ? 'data-area="money"' : ''}>
+    <div class="plan-item ${it.kind}${it.late?' late':''}${it.kind === 'todo' && expandedCode === it.code ? ' open' : ''}" ${it.proj ? `data-openproj="${esc(it.proj)}" role="button" tabindex="0"` : it.area ? `data-area="${it.area}"` : it.kind==='meal' ? 'data-area="food"' : it.kind==='bill' ? 'data-area="money"' : ''}>
       ${it.kind === 'todo' ? `<button type="button" class="quick-complete" data-code="${esc(it.code)}" aria-label="Mark done"></button>` : `<span class="plan-kind" style="background:${PLAN_KIND[it.kind][1]}"></span>`}
-      <div class="grow-main"><div class="grow-title">${esc(it.title)}</div>${it.sub ? `<div class="grow-sub">${esc(it.sub)}</div>` : ''}</div>
-      <div class="plan-time">${esc(it.time)}</div></div>`).join('')}</div>` : `<div class="map-help">Nothing planned${calEvents.length ? '' : '. Calendar events will show here once the iCloud calendar is connected'}.</div>`);
+      ${it.kind === 'todo' && it.code ? `<button type="button" class="grow-main ag-btn" data-agtask="${esc(it.code)}" aria-expanded="${expandedCode === it.code}">` : '<div class="grow-main">'}<div class="grow-title">${esc(it.title)}</div>${it.sub ? `<div class="grow-sub">${esc(it.sub)}</div>` : ''}${it.kind === 'todo' && it.code ? '</button>' : '</div>'}
+      <div class="plan-time">${esc(it.time)}</div>${it.kind === 'todo' && expandedCode === it.code ? agendaTaskOpen(it.code) : ''}</div>`).join('')}</div>` : `<div class="map-help">Nothing planned${calEvents.length ? '' : '. Calendar events will show here once the iCloud calendar is connected'}.</div>`);
 }
 document.addEventListener('click', e=>{
   const it = e.target.closest('.plan-item[data-area]'); if(it && !e.target.closest('button')){ const a = it.dataset.area; if(AREAS2[a]) openArea(a); else openSheet(a); }
@@ -7156,7 +7174,8 @@ function peoplePre(){
     <div class="yoy">${rows.map(r=>`<div class="yoy-row pp-row"><span>${esc(r.p.name)}</span><i><i style="width:${Math.max(3, Math.round(100*r.mins/mx))}%"></i></i><b>${r.mins ? fmtMinutes(r.mins) : '—'}</b></div>`).join('')}</div>
     <div class="wdg-sub">From your visits in Places. ${rows[0].mins ? `Most time: ${esc(rows[0].p.name)} (${esc(rows[0].pl.name)}).` : ''}</div></div>`;
 }
-function personActions(p){
+function personActions(p){ return personActions0(p) + linkStrip(personLinks(p)); }
+function personActions0(p){
   const locs = lifeRows.locations || [];
   return `<label class="pp-place">Their place<select data-person-place="${p.id}" aria-label="${esc(p.name)}'s place"><option value="">None</option>${locs.map(l=>`<option value="${l.id}" ${l.id === p.location_id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
 }
@@ -8275,7 +8294,7 @@ function renderTxns(){
         ${open ? `<div class="txn-pick"><div style="flex-basis:100%;font-size:0.78rem;color:var(--text-faint)">${esc(t.description || '')}</div>${(t.merchant || t.description) ? `<label class="rule-toggle"><input type="checkbox" id="alwaysRule" ${alwaysRule?'checked':''}> Always for “${esc(t.merchant || t.description)}”</label>` : ''}${cats.filter(c=>c.category_type!=='income' || inflow).map(c=>`<button class="chip ${c.id===t.category_id?'active':''}" type="button" data-setcat="${c.id}">${esc(c.name)}</button>`).join('')}<button class="chip ${t.exclude_from_budget?'active':''}" type="button" data-setcat="transfer">Transfer (not spending)</button>
           <div class="txn-tags-edit" role="group" aria-label="Tags">${txnTagIds(t).map(id=>{ const g = allTags.find(x=>x.id === id); return g ? `<button type="button" class="chip active" data-untag="${g.id}" aria-label="Remove tag ${esc(g.name)}">#${esc(g.name)} ✕</button>` : ''; }).join('')}
             <label class="sr-only" for="tagIn${t.id}">Add a tag</label><input id="tagIn${t.id}" class="txn-tag-in" data-tagin="${t.id}" placeholder="#add a tag" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="41">
-            ${allTags.filter(g=>!txnTagIds(t).includes(g.id)).slice(0, 4).map(g=>`<button type="button" class="chip" data-addtag="${esc(g.name)}">+ #${esc(g.name)}</button>`).join('')}</div></div>` : ''}
+            ${allTags.filter(g=>!txnTagIds(t).includes(g.id)).slice(0, 4).map(g=>`<button type="button" class="chip" data-addtag="${esc(g.name)}">+ #${esc(g.name)}</button>`).join('')}</div></div>${linkStrip(txnLinks(t))}` : ''}
       </div>`;
     }).join('')}</div>`;
   }).join('');
@@ -10627,6 +10646,83 @@ document.addEventListener('change', e=>{
   const s = e.target.closest('[data-h2show]'); if(s){ const k = s.dataset.h2show; c.hidden = s.checked ? c.hidden.filter(x=>x !== k) : c.hidden.concat(k); h2Save(c); renderIa2Home(); }
 });
 
+// ===================== Linked (.113, Otto, Connected step 3) =====================
+// Every record shows what it connects to and taps through: a charge → its receipt, grocery trip, the stop where you
+// bought it, the saved place, the bill it paid, how often you shop there; a task → today's plan block, its next steps,
+// the people and places it mentions; a person → their place, visits, and open tasks that mention them.
+let LINK = null, LINKP = null;
+function loadLinks(){
+  if(LINK || LINKP) return LINKP;
+  const get = async q => { try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: authHeaders() }); return r.ok ? await r.json() : []; }catch(e){ return []; } };
+  LINKP = (async()=>{ const [receipts, trips, locs, people, visits] = await Promise.all([
+      get('receipts?select=id,code,store,receipt_date,total_cents,kind,transaction_id&limit=2000'),
+      get('grocery_trips?select=id,code,store,trip_date,total_cents,transaction_id&limit=1000'),
+      get('locations?select=id,code,name,lat,lng&limit=500'),
+      get('people?select=id,code,name,relationship,location_id&limit=500'),
+      get(`v_visits?select=id,location_id,place,arrived_at,left_at,minutes,status,lat,lon&arrived_at=gte.${encodeURIComponent(new Date(Date.now() - 120*864e5).toISOString())}&order=arrived_at.desc&limit=3000`) ]);
+    LINK = { receipts, trips, locs, people, visits: visits.filter(v=>v.status !== 'declined') }; linkRerender(); })();
+  return LINKP;
+}
+function linkRerender(){
+  try{ if(expandedTxnId != null) renderTxns(); }catch(e){}
+  try{ if(expandedCode){ renderAll(allTodos); renderPlanAgenda(); } }catch(e){}
+  try{ if(lifeOpenRow && /^people:/.test(lifeOpenRow)) renderLife(); }catch(e){}
+}
+const lnkWords = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(' ').filter(w=>w.length > 2);
+function linkStrip(items){
+  if(!LINK){ loadLinks(); return `<div class="lnk" aria-label="Linked"><span class="lnk-h">Linked</span><span class="lnk-i quiet">Looking for connections…</span></div>`; }
+  if(!items.length) return '';
+  return `<div class="lnk" aria-label="Linked"><span class="lnk-h">Linked</span>${items.map(x=>{ const inner = `<span class="lnk-ico" aria-hidden="true">${x.ico}</span><span class="lnk-t">${esc(x.label)}${x.sub ? `<i>${esc(x.sub)}</i>` : ''}</span>`;
+    return x.go ? `<button type="button" class="lnk-i" data-lnkgo="${esc(x.go)}">${inner}</button>` : x.q ? `<button type="button" class="lnk-i" data-lnkq="${esc(x.q)}">${inner}</button>` : `<span class="lnk-i">${inner}</span>`; }).join('')}</div>`;
+}
+function txnLinks(t){
+  if(!LINK) return []; const out = [], d = t.authorized_date || t.transaction_date, name = t.merchant || t.description || '';
+  const rc = LINK.receipts.find(r=>r.transaction_id === t.id); if(rc) out.push({ ico:'🧾', label:`Receipt ${rc.code}`, sub:`${rc.kind || 'receipt'} · ${money(rc.total_cents)}`, go:'#/kitchen' });
+  const gt = LINK.trips.find(r=>r.transaction_id === t.id); if(gt) out.push({ ico:'🛒', label:`Grocery trip ${gt.code}`, sub: gt.store || '', go:'#/kitchen' });
+  const at = t.location_lat != null ? { lat:Number(t.location_lat), lon:Number(t.location_lon) } : null;
+  const dayStops = LINK.visits.filter(v=>v.arrived_at && isoOf(v.arrived_at) === d);
+  let stop = at ? dayStops.filter(v=>v.lat != null).map(v=>({ v, k: haversineKm(at, { lat:Number(v.lat), lon:Number(v.lon) }) })).filter(x=>x.k < .25).sort((a, b)=>a.k - b.k).map(x=>x.v)[0] : null;
+  if(!stop){ const w = lnkWords(name)[0]; if(w) stop = dayStops.find(v=>lnkWords(v.place).includes(w)); }
+  if(stop) out.push({ ico:'📍', label:`Stop at ${stop.place || 'a stop'}`, sub:`${clockTime(stop.arrived_at)}${stop.minutes ? ' · ' + fmtMinutes(stop.minutes) : ''}`, go:`#/map/${d}` });
+  const loc = at ? LINK.locs.filter(l=>l.lat != null).find(l=>haversineKm(at, { lat:Number(l.lat), lon:Number(l.lng) }) < .15) : null;
+  if(loc && !(stop && stop.location_id === loc.id)) out.push({ ico:'⭐', label:loc.name, sub:'saved place', go:`#/map/${d}` });
+  const bill = ((lastBudgetData && lastBudgetData.bills) || []).find(b=>b.match_text && String(t.description || '').toLowerCase().includes(String(b.match_text).toLowerCase()));
+  if(bill && Number(t.amount_cents) < 0){ const st = billSt(bill); out.push({ ico:'🧾', label:`Bill: ${bill.name}`, sub: st && st.status === 'paid' ? `✓ paid ${shortDate(st.paid_on)}` : (st && st.next_due_on ? `next due ${shortDate(st.next_due_on)}` : 'recurring'), go:'#/money/recurring' }); }
+  if(name){ const since = isoAddDays(localToday(), -90), same = (allTxns || []).filter(x=>(x.merchant || x.description) === name && Number(x.amount_cents) < 0 && (x.authorized_date || x.transaction_date) >= since);
+    if(same.length > 1){ const tot = same.reduce((a, x)=>a - Number(x.amount_cents), 0); out.push({ ico:'🔁', label:`${same.length} times in 90 days`, sub:`${money(tot)} at ${name}`, q:'@' + (t.merchant || name).split(' ')[0] }); } }
+  return out;
+}
+function mentions(text){
+  if(!LINK) return { people:[], places:[] }; const s = ' ' + String(text || '').toLowerCase() + ' ';
+  const hit = n => { const w = String(n || '').toLowerCase().trim(); return w.length > 2 && new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:'s)?[^a-z]`).test(s); };
+  const firsts = {}; LINK.people.forEach(p=>{ const f = String(p.name || '').split(' ')[0].toLowerCase(); firsts[f] = (firsts[f] || 0) + 1; });
+  const pHit = p => { const f = String(p.name || '').split(' ')[0]; return hit(p.name) || (firsts[f.toLowerCase()] === 1 && hit(f)); };
+  return { people: LINK.people.filter(pHit), places: LINK.locs.filter(l=>hit(l.name) || hit(String(l.name || '').replace(/'s (house|place|apartment)$/i, ''))) };
+}
+function taskLinks(t){
+  if(!LINK) return []; const out = [], today = localToday();
+  const blk = (dayPlanCache[today] || []).find(p=>p.todo_code === t.code);
+  if(blk) out.push({ ico:'🗓️', label:'On today’s plan', sub:`${h2Clock(h2Min(blk.start_time))}${blk.end_time ? '–' + h2Clock(h2Min(blk.end_time)) : ''}`, go:'#/plan/today' });
+  (nextSteps || []).filter(x=>x.task_code === t.code).slice(0, 2).forEach(x=>out.push({ ico:'➡️', label:x.step, sub:'next step', go:'#/plan/today' }));
+  const m = mentions(t.title + ' ' + (t.notes || ''));
+  m.people.forEach(p=>out.push({ ico:'💛', label:p.name, sub: p.relationship || 'person', go:'#/people' }));
+  m.places.forEach(l=>{ const last = LINK.visits.find(v=>v.location_id === l.id); out.push({ ico:'📍', label:l.name, sub: last ? `last there ${shortDate(isoOf(last.arrived_at))}` : 'saved place', go: last ? `#/map/${isoOf(last.arrived_at)}` : '#/map' }); });
+  return out;
+}
+function personLinks(p){
+  if(!LINK) return []; const out = [], since = isoAddDays(localToday(), -30), loc = p.location_id && LINK.locs.find(l=>l.id === p.location_id);
+  if(loc){ const vs = LINK.visits.filter(v=>v.location_id === loc.id), recent = vs.filter(v=>isoOf(v.arrived_at) >= since);
+    out.push({ ico:'📍', label:loc.name, sub: vs.length ? `${recent.length} visit${recent.length === 1 ? '' : 's'} in 30 days · last ${shortDate(isoOf(vs[0].arrived_at))}` : 'no visits yet', go: vs.length ? `#/map/${isoOf(vs[0].arrived_at)}` : '#/map' }); }
+  const first = String(p.name || '').split(' ')[0];
+  (allTodos || []).filter(t=>t.status === 'open' && mentions(t.title + ' ' + (t.notes || '')).people.some(x=>x.id === p.id || String(x.name).split(' ')[0] === first)).slice(0, 4)
+    .forEach(t=>out.push({ ico:'✅', label:t.title, sub: t.due_date ? (t.due_date < localToday() ? `was due ${shortDate(t.due_date)}` : `due ${shortDate(t.due_date)}`) : 'task', go:`#/plan/today/${t.code}` }));
+  return out;
+}
+document.addEventListener('click', e=>{
+  const g = e.target.closest('[data-lnkgo]'); if(g){ e.stopPropagation(); hapticPulse(); navigateTo(g.dataset.lnkgo); return; }
+  const q = e.target.closest('[data-lnkq]'); if(q){ e.stopPropagation(); const i = document.getElementById('txnSearch'); if(i){ i.value = q.dataset.lnkq; i.dispatchEvent(new Event('input', { bubbles:true })); i.scrollIntoView({ block:'center' }); } }
+}, true);
+
 // ---------- routes (#/money, #/car/2): reload lands where you were; edge-swipe and ‹ go back ----------
 let navDepth = 0, routing = false, popSkip = false, routeReady = false;
 const BOOT_HASH = location.hash;   // read before boot code redraws Home and rewrites the address
@@ -10730,7 +10826,7 @@ function applyRoute(hash){
     if(k === 'todos'){ const t = PLAN_TABS[sec] ? sec : 'today'; expandedCode = null; projOpen = null; setPlanTab(t); if(t === 'projects' && typeof renderProjects === 'function') renderProjects();
       if(rec && rec.startsWith('PR-')) openRecordWhenReady(()=> (allProjects||[]).some(x=>x.code === rec), ()=>{ projOpen = rec; setPlanTab('projects'); projOpen = rec; renderProjects(); });
       else if(rec) openRecordWhenReady(()=> (allTodos||[]).some(x=>x.code === rec), ()=>{ expandedCode = rec; renderList(allTodos);
-        if(!document.querySelector(`#todoList .swipe[data-code="${rec}"]`)){ setPlanTab('backlog'); expandedCode = rec; renderList(allTodos); history.replaceState({ ...(history.state||{}) }, '', currentRoute()); }
+        if(!document.querySelector(`#todoList .swipe[data-code="${rec}"]`) && !(t === 'today' && (renderPlanAgenda(), document.querySelector(`#planAgenda [data-agtask="${rec}"]`)))){ setPlanTab('backlog'); expandedCode = rec; renderList(allTodos); history.replaceState({ ...(history.state||{}) }, '', currentRoute()); }
         setTimeout(()=>document.querySelector(`#todoList .swipe[data-code="${rec}"]`)?.scrollIntoView({ block:'center' }), 60); });
       return; }
     if(k === 'money'){ setMoneySeg(MONEY_SEGS[sec] ? sec : 'week'); return; }
