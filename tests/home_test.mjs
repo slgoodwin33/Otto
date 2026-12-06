@@ -47,7 +47,7 @@ await T.shot('home_top');
 await page.evaluate(()=>window.scrollTo(0, 99999)); await page.waitForTimeout(300); await T.shot('home_bottom'); await page.evaluate(()=>window.scrollTo(0, 0));
 out('axe home:', JSON.stringify(await T.axe('#ia2Home')));
 // Re-plan opens the deck with the overdue task
-await page.click('[data-h2replan]'); await page.waitForTimeout(600);
+await page.click('section[aria-labelledby="h2td"] [data-h2replan]'); await page.waitForTimeout(500); await page.click('[data-cfm="deck"]'); await page.waitForTimeout(600);
 out('replan deck:', await txt('.deck-title')); await T.shot('home_replan');
 await page.keyboard.press('Escape'); await page.evaluate(()=>{ try{ closeInboxDeck && closeInboxDeck(); }catch(e){} document.querySelector('[data-deck-close]')?.click(); }); await page.waitForTimeout(400);
 // Edit: hide Highlights, turn off time-of-day order, move Upcoming up

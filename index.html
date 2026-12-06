@@ -702,6 +702,8 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .cfm button{display:block; width:100%; min-height:var(--tap); border-radius:var(--r-row); font:inherit; font-size:var(--fs-body); font-weight:var(--fw-strong); cursor:pointer; margin-top:8px;}
   .cfm-ok{background:var(--c-surface-2); color:var(--c-text); border:1px solid var(--c-border);} .cfm-ok.danger{color:var(--c-alert);}
   .cfm-no{background:transparent; color:var(--c-text-2); border:0;}
+  .cfm .cfm-primary{background:var(--c-accent); color:#0B0C0A; border-color:var(--c-accent);}
+  .cfm button small{display:block; font-size:var(--fs-caption); font-weight:var(--fw-regular); opacity:.8; margin-top:2px;} .cfm .cfm-ok{padding-block:8px; height:auto;}
   @media (prefers-reduced-motion:reduce){ .cfm, .cfm-scrim{transition:none;} }
 
   /* ---------- Area dock (slides out of the grid button) ---------- */
@@ -2788,7 +2790,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-11-28.110';
+const APP_BUILD = '2026-12-06.111';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -8812,6 +8814,13 @@ async function renderDeck(first){
     body = `<div class="deck-kind">Task</div><div class="deck-title">${esc(t ? t.title : it.title)}</div><div class="deck-sub">${t && t.due_date ? `due ${dayLong(t.due_date)}` : 'no date'}${t && t.created_at ? ` · added ${timeAgo(t.created_at)}` : ''}</div>
       <div class="deck-acts"><button type="button" data-deck-todo="today">Do today</button><button type="button" data-deck-todo="someday">Someday</button><button type="button" data-deck-todo="done">Done</button><button type="button" data-deck-todo="drop">Drop it</button></div>`;
     right = 'Do today'; left = 'Someday'; hint = 'Swipe right for today · left for someday';
+  } else if(it.kind === 'nextstep'){
+    const x = (nextSteps||[]).find(r=>String(r.id) === String(it.ref_id)); deck.cur = { x };
+    body = `<div class="deck-kind">Next step</div><div class="deck-title">${esc(x ? x.step : it.title)}</div>
+      <div class="deck-sub">${x && (x.task_title || x.project_title) ? 'for ' + esc(x.task_title || x.project_title) : 'suggested by Otto'}${x && x.due_date ? ` · due ${dayLong(x.due_date)}` : ''}</div>
+      ${x && x.why ? `<p class="deck-note">${esc(x.why)}</p>` : ''}
+      <div class="deck-acts"><button type="button" data-deck-ns="done">Done</button><button type="button" data-deck-ns="dismissed">Not needed</button></div>`;
+    right = 'Done'; hint = 'Swipe right when it\u2019s done · left for later';
   } else {
     body = `<div class="deck-kind">${esc(it.kind)}</div><div class="deck-title">${esc(it.title || '')}</div><p class="deck-note">Otto needs a few words on this one.</p><button type="button" class="save-btn" data-deck-chat>Answer with Otto</button>`;
   }
@@ -8869,6 +8878,13 @@ async function deckDecide(dir, how){
       await deckFly(dir || 1); await patchTodo(t.code, body);
       msg = { today:'Moved to today', someday:'Parked for someday', done:'Marked done', drop:'Dropped' }[pick] + ` · ${t.title}`;
       undo = async()=>{ await patchTodo(t.code, prev); };
+    } else if(it.kind === 'nextstep' && cur.x){
+      const x = cur.x, st = how === 'dismissed' ? 'dismissed' : 'done';
+      const patchNs = body => fetch(`${SUPABASE_URL}/rest/v1/next_steps?id=eq.${x.id}`, { method:'PATCH', headers: authHeaders({ 'Content-Type':'application/json', Prefer:'return=minimal' }), body: JSON.stringify(body) });
+      await deckFly(1); await ensureValidSession(); const r = await patchNs({ status: st, resolved_at: new Date().toISOString() }); if(!r.ok) throw new Error(`Supabase returned ${r.status}`);
+      nextSteps = (nextSteps||[]).filter(y=>y !== x); try{ renderPlanNextSteps(); }catch(e){}
+      msg = `${st === 'done' ? 'Done' : 'Not needed'} · ${x.step}`;
+      undo = async()=>{ const u = await patchNs({ status:'suggested', resolved_at:null }); if(!u.ok) throw new Error(`Supabase returned ${u.status}`); (nextSteps = nextSteps || []).push(x); try{ renderPlanNextSteps(); }catch(e){} };
     } else { deck.i++; renderDeck(); return; }
   } catch(err){ showNotice(`Couldn't save: ${err.message}`); renderDeck(); return; }
   hapticPulse();
@@ -8895,6 +8911,7 @@ document.addEventListener('click', e=>{
       clarifications = clarifications.filter(x=>!(x.kind==='place' && String(x.ref_id)===String(it.ref_id))); deck.items.splice(deck.i, 1);
       showNotice('Not a stop · tap to undo', async()=>{ await patchRow('visits', v.id, { status:'suggested' }); deck.items.splice(deck.i, 0, it); clarifications.push(it); renderDeck(); }); renderDeck(); }); return; }
   const td = e.target.closest('[data-deck-todo]'); if(td){ const k = td.dataset.deckTodo; deckDecide(k === 'someday' ? -1 : 1, k); return; }
+  const nsb = e.target.closest('[data-deck-ns]'); if(nsb){ deckDecide(1, nsb.dataset.deckNs); return; }
 });
 document.addEventListener('keydown', e=>{ const d = document.getElementById('inboxDeck'); if(!d || d.hidden) return;
   if(e.key === 'Escape') closeInboxDeck();
@@ -10342,6 +10359,59 @@ const H2_KEYS = ['review','today','upcoming','day','highlights'];
 const H2_ORDER = { am:['today','review','upcoming','highlights','day'], mid:['review','upcoming','highlights','today','day'], pm:['day','today','highlights','review','upcoming'] };
 const H2_LABEL = { review:'To review', today:'Today', upcoming:'Upcoming', day:'Your day so far', highlights:'Highlights' };
 let h2Editing = false, h2Hist = null, h2HistP = null;
+// .111 (Otto, Connected step 2): one review queue = Otto's questions (charges, stops, overdue tasks, meals, check-in) + suggested next steps
+const RQ_ORDER = { transaction:0, place:1, nextstep:2, todo:3, meal:4, checkin:5 };
+const RQ_SECS = { transaction:10, place:15, nextstep:8, todo:6, meal:8, checkin:20 };
+const RQ_NAME = { transaction:['charge to sort','charges to sort'], place:['stop to name','stops to name'], nextstep:['next step','next steps'], todo:['overdue task','overdue tasks'], meal:['meal to log','meals to log'], checkin:['check-in','check-ins'] };
+function reviewQueue(kind){
+  const P = { high:0, medium:1, low:2 }, pr = code => P[((allTodos||[]).find(t=>t.code === code) || {}).priority] ?? 3;
+  const seen = new Set(), q = [];
+  (clarifications||[]).forEach(c=>{ const k = c.kind + ':' + c.ref_id; if(!seen.has(k)){ seen.add(k); q.push(c); } });
+  (nextSteps||[]).forEach(x=>q.push({ kind:'nextstep', ref_id:String(x.id), title:x.step, detail: x.task_title || x.project_title || '' }));
+  q.sort((a, b)=>(RQ_ORDER[a.kind] ?? 9) - (RQ_ORDER[b.kind] ?? 9) || (a.kind === 'todo' && b.kind === 'todo' ? pr(a.ref_id) - pr(b.ref_id) || String(a.occurred_on || '').localeCompare(String(b.occurred_on || '')) : 0));
+  return kind ? q.filter(x=>x.kind === kind) : q;
+}
+// bulk Re-plan for slipped tasks: spread them over the coming days (high priority first), all to today, or one by one
+function choiceSheet({ title, body = '', options }){
+  return new Promise(res=>{
+    const prev = document.activeElement, el = document.createElement('div'); el.className = 'cfm-wrap';
+    el.innerHTML = `<div class="cfm-scrim" data-cfm=""></div><div class="cfm" role="dialog" aria-modal="true" aria-labelledby="chsT"><div class="cfm-grab" aria-hidden="true"></div><h2 id="chsT">${esc(title)}</h2>${body ? `<p>${esc(body)}</p>` : ''}
+      ${options.map(o=>`<button type="button" class="${o.primary ? 'cfm-ok cfm-primary' : 'cfm-ok'}" data-cfm="${esc(o.value)}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}<button type="button" class="cfm-no" data-cfm="">Cancel</button></div>`;
+    document.body.appendChild(el); requestAnimationFrame(()=> el.classList.add('show'));
+    let closed = false; const done = v => { if(closed) return; closed = true; window.removeEventListener('keydown', key, true); el.classList.remove('show'); setTimeout(()=> el.remove(), 240); try{ prev?.focus?.({ preventScroll:true }); }catch(e){} res(v || null); };
+    const key = e => { if(e.key === 'Escape'){ e.stopImmediatePropagation(); e.preventDefault(); done(null); } else if(e.key === 'Tab'){ e.stopImmediatePropagation(); const b = [...el.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus(); } };
+    window.addEventListener('keydown', key, true);
+    el.addEventListener('click', e=>{ e.stopPropagation(); const b = e.target.closest('[data-cfm]'); if(b) done(b.dataset.cfm); });
+    el.querySelector('.cfm-ok').focus({ preventScroll:true });
+  });
+}
+function overdueTasks(){ const today = localToday(), P = { high:0, medium:1, low:2 };
+  return (allTodos||[]).filter(t=>t.status === 'open' && t.due_date && t.due_date < today && !t.someday).sort((a, b)=>(P[a.priority] ?? 3) - (P[b.priority] ?? 3) || a.due_date.localeCompare(b.due_date)); }
+async function setDueBulk(groups){   // groups: { 'YYYY-MM-DD' | null: [codes] } → one PATCH per date
+  await ensureValidSession();
+  for(const [due, codes] of Object.entries(groups)){ if(!codes.length) continue;
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/todos?code=in.(${codes.map(encodeURIComponent).join(',')})`, { method:'PATCH', headers: authHeaders({ 'Content-Type':'application/json', Prefer:'return=minimal' }), body: JSON.stringify({ due_date: due === 'null' ? null : due, someday:false }) });
+    if(!r.ok) throw new Error(`Supabase returned ${r.status}`);
+    codes.forEach(c=>{ const t = (allTodos||[]).find(x=>x.code === c); if(t){ t.due_date = due === 'null' ? null : due; t.someday = false; } }); }
+  clarifications = (clarifications||[]).filter(c=>!(c.kind === 'todo' && Object.values(groups).some(g=>g.includes(c.ref_id))));
+  try{ renderAll(allTodos); }catch(e){} renderIa2Home();
+}
+async function replanOverdue(){
+  const od = overdueTasks(); if(!od.length) return; const PER = 3, days = Math.ceil(od.length/PER), today = localToday();
+  const last = isoAddDays(today, days - 1), lastLbl = new Date(last + 'T12:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+  const pick = await choiceSheet({ title:`Re-plan ${od.length} overdue task${od.length === 1 ? '' : 's'}`, body:'Nothing gets deleted. You can undo right after.',
+    options:[ ...(od.length > PER ? [{ value:'spread', label:`Spread them out, ${PER} a day`, sub:`High priority first · today through ${lastLbl}`, primary:true }] : []),
+      { value:'today', label:`Move all ${od.length} to today`, primary: od.length <= PER }, { value:'deck', label:'Go one by one', sub:'Do today, someday, done or drop each' } ] });
+  if(!pick) return;
+  if(pick === 'deck'){ openInboxDeck(od.map(t=>({ kind:'todo', ref_id:t.code, title:t.title })), ()=>renderIa2Home()); return; }
+  const prev = {}; od.forEach(t=>{ (prev[t.due_date] = prev[t.due_date] || []).push(t.code); });
+  const next = {}; od.forEach((t, i)=>{ const d = pick === 'today' ? today : isoAddDays(today, Math.floor(i/PER)); (next[d] = next[d] || []).push(t.code); });
+  try{ await setDueBulk(next); }catch(err){ showNotice(`Couldn't re-plan: ${err.message}`); return; }
+  hapticPulse();
+  showNotice(pick === 'today' ? `Moved ${od.length} tasks to today. Tap to undo.` : `Spread ${od.length} tasks over ${days} days. Tap to undo.`, async()=>{
+    document.getElementById('ottoNotice')?.classList.remove('show');
+    try{ await setDueBulk(prev); await refreshClarifications(); renderIa2Home(); showNotice('Undone.'); }catch(err){ showNotice(`Couldn't undo: ${err.message}`); } }, 8000);
+}
 function h2Cfg(){
   try{ const c = JSON.parse(localStorage.getItem('otto.home2') || 'null');
     if(c && Array.isArray(c.hidden)) return { auto: c.auto !== false, order: Array.isArray(c.order) ? c.order.filter(k=>H2_KEYS.includes(k)) : null, hidden: c.hidden.filter(k=>H2_KEYS.includes(k)) }; }catch(e){}
@@ -10393,19 +10463,18 @@ function h2Readings(){
 }
 // ---- To review (Copilot's To Review): everything waiting on a decision, cleared in one deck ----
 function h2Review(){
-  const today = localToday(), q = (clarifications || []).length, ns = (nextSteps || []).length;
-  const unsorted = (allTxns || []).filter(t=>t.category_id == null && Number(t.amount_cents) < 0 && !t.exclude_from_budget && !t.pending && t.transaction_date >= isoAddDays(today, -30)).length;
-  if(!q && !ns && !unsorted) return `<section class="h2-card h2-clear" aria-label="To review"><span class="h2-ok" aria-hidden="true">✓</span>Nothing to review. Otto is caught up.</section>`;
-  const mins = Math.max(1, Math.round((q*10 + ns*8 + unsorted*6)/60));
-  const chip = (n, label, go) => n ? `<button type="button" class="h2-chip" data-h2go="${go}"><b>${n}</b> ${label}</button>` : '';
-  return `<section class="h2-card" aria-labelledby="h2rv"><h3 id="h2rv" class="h2-h">To review <em>about ${mins} min</em></h3>
-    <div class="h2-chips">${chip(q, q === 1 ? 'Otto question' : 'Otto questions', 'inbox')}${chip(ns, ns === 1 ? 'next step' : 'next steps', '#/plan/today')}${chip(unsorted, unsorted === 1 ? 'charge to sort' : 'charges to sort', '#/money/txns')}</div>
-    ${q ? `<button type="button" class="h2-go" data-h2go="inbox">Start with Otto's questions</button>` : ''}</section>`;
+  const q = reviewQueue(); if(!q.length) return `<section class="h2-card h2-clear" aria-label="To review"><span class="h2-ok" aria-hidden="true">✓</span>Nothing to review. You're caught up.</section>`;
+  const by = {}; q.forEach(x=>{ by[x.kind] = (by[x.kind] || 0) + 1; });
+  const mins = Math.max(1, Math.round(q.reduce((a, x)=>a + (RQ_SECS[x.kind] || 10), 0)/60));
+  const kinds = Object.keys(by).sort((a, b)=>(RQ_ORDER[a] ?? 9) - (RQ_ORDER[b] ?? 9));
+  return `<section class="h2-card" aria-labelledby="h2rv"><h3 id="h2rv" class="h2-h">To review <em>${q.length} · about ${mins} min</em></h3>
+    <div class="h2-chips">${kinds.map(k=>`<button type="button" class="h2-chip" data-h2review="${k}"><b>${by[k]}</b> ${(RQ_NAME[k] || [k, k])[by[k] === 1 ? 0 : 1]}</button>`).join('')}</div>
+    <button type="button" class="h2-go" data-h2review="all">Review all</button>${by.todo > 6 ? `<button type="button" class="h2-more" data-h2replan>Or re-plan the ${by.todo} overdue tasks at once</button>` : ''}</section>`;
 }
 // ---- Today (Things 3): plan blocks and today's tasks, a This Evening split, and one Re-plan for what slipped ----
 function h2Today(){
   const today = localToday(), now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
-  const overdue = (allTodos || []).filter(t=>t.status === 'open' && t.due_date && t.due_date < today && !t.someday).sort((a, b)=>({ high:0, medium:1, low:2 }[a.priority] ?? 3) - ({ high:0, medium:1, low:2 }[b.priority] ?? 3) || a.due_date.localeCompare(b.due_date));
+  const overdue = overdueTasks();
   const plan = (dayPlanCache[today] || []).map(p=>{ const a = h2Min(p.start_time); let b = p.end_time ? h2Min(p.end_time) : a + 30; if(b <= a) b += 1440; return { a, b, title:p.title, kind:p.kind, code:p.todo_code }; });
   const inPlan = new Set(plan.map(p=>p.code).filter(Boolean));
   const tasks = (allTodos || []).filter(t=>t.status === 'open' && t.due_date === today && !inPlan.has(t.code)).map(t=>({ a:null, title:t.title, code:t.code, pri:t.priority }));
@@ -10508,8 +10577,8 @@ function renderHome2(el){
 document.addEventListener('click', e=>{
   if(!e.target.closest('#ia2Home')) return;
   const g = e.target.closest('[data-h2go]'); if(g){ hapticPulse(); const to = g.dataset.h2go; if(to === 'inbox') openInboxDeck(); else navigateTo(to); return; }
-  if(e.target.closest('[data-h2replan]')){ const today = localToday(); const od = (allTodos || []).filter(t=>t.status === 'open' && t.due_date && t.due_date < today && !t.someday).sort((a, b)=>({ high:0, medium:1, low:2 }[a.priority] ?? 3) - ({ high:0, medium:1, low:2 }[b.priority] ?? 3));
-    if(od.length) openInboxDeck(od.map(t=>({ kind:'todo', ref_id:t.code, title:t.title })), ()=>renderIa2Home()); return; }
+  if(e.target.closest('[data-h2replan]')){ replanOverdue(); return; }
+  const rv = e.target.closest('[data-h2review]'); if(rv){ hapticPulse(); const k = rv.dataset.h2review, items = reviewQueue(k === 'all' ? null : k); if(items.length) openInboxDeck(items, ()=>renderIa2Home()); return; }
   if(e.target.closest('[data-h2edit]')){ h2Editing = !h2Editing; renderIa2Home(); return; }
   if(e.target.closest('[data-h2allhl]')){ h2ShowAllHl = !h2ShowAllHl; renderIa2Home(); return; }
   const mv = e.target.closest('[data-h2mv]'); if(mv){ const [k, d] = mv.dataset.h2mv.split(':'), c = h2Cfg(); const o = c.order ? c.order.concat(H2_KEYS.filter(x=>!c.order.includes(x))) : H2_ORDER[h2Part()].slice();
