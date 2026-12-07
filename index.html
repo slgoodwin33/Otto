@@ -725,6 +725,7 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .w-rail-g{display:flex; flex-direction:column; border-radius:16px; overflow:hidden; background:rgba(15,17,14,.86); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.1);}
   .w-rb{all:unset; box-sizing:border-box; cursor:pointer; width:52px; height:50px; display:grid; place-items:center; color:var(--c-text); position:relative;}
   .w-rb + .w-rb{border-top:1px solid rgba(255,255,255,.08);}
+  .w-rb3d b{font-size:15px; font-weight:800; letter-spacing:.02em;}
   .w-rb[aria-pressed="true"], .w-rb[aria-expanded="true"]{color:var(--c-accent);} .w-rb:focus-visible{outline:2px solid var(--c-accent); outline-offset:-3px; border-radius:14px;}
   .w-rb small{position:absolute; bottom:3px; left:0; right:0; text-align:center; font-size:9px; letter-spacing:.02em; color:var(--c-text-2);} .w-rb[aria-pressed="true"] small{color:var(--c-accent);}
   .w-basepop{position:absolute; right:74px; top:calc(env(safe-area-inset-top,0px) + 70px); z-index:6; display:grid; grid-template-columns:repeat(3, 84px); gap:8px; padding:10px; border-radius:18px; background:rgba(17,19,16,.96); border:1px solid rgba(255,255,255,.1); box-shadow:0 18px 40px rgba(0,0,0,.45);}
@@ -2909,7 +2910,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.116';
+const APP_BUILD = '2026-12-06.117';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -9881,7 +9882,7 @@ async function worldSetBasemap(base){
   const map = WORLD.map; if(!map || !W_BASEMAPS[base]) return; WORLD.prefs.basemap = base; try{ localStorage.setItem('otto.world.layers', JSON.stringify(WORLD.prefs)); }catch(e){}
   document.getElementById('world')?.classList.toggle('base-light', base === 'light');
   const style = await worldFetchStyle(base);
-  map.once('style.load', ()=>{ worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldAddLayersGis(); worldSetGisData(); worldNavDraw(); worldApplyPrefs(); worldSetData(); worldApplyTime(WORLD.T); worldRefreshHistoryLayers().catch(()=>{}); if(WORLD.data && WORLD.extras) worldRenderExtras(); });
+  map.once('style.load', ()=>{ worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldAddLayersGis(); worldSetGisData(); worldNavDraw(); if(WORLD.d3) world3dLayer(); worldApplyPrefs(); worldSetData(); worldApplyTime(WORLD.T); worldRefreshHistoryLayers().catch(()=>{}); if(WORLD.data && WORLD.extras) worldRenderExtras(); });
   map.setStyle(style, { diff:false }); worldRenderLayers();
 }
 function worldBuildDom(){
@@ -9897,6 +9898,7 @@ function worldBuildDom(){
     <aside class="w-layers" id="wLayers" aria-label="Layers" hidden></aside>
     <nav class="w-rail" id="wRail" aria-label="Map tools"><div class="w-rail-g">
       <button type="button" class="w-rb" data-wbasemenu aria-label="Basemap" aria-expanded="false" aria-controls="wBasePop"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13M15 6.5v13"/></svg></button>
+      <button type="button" class="w-rb w-rb3d" data-w3d aria-label="Switch to 3D" aria-pressed="false"><b>3D</b></button>
       <button type="button" class="w-rb" data-wlocate aria-label="Show my location" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg></button></div>
       <div class="w-rail-g" id="wRailTools">
       <button type="button" class="w-rb" data-wnavto aria-label="Directions"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z"/><path d="M9.5 14.5V12a1.5 1.5 0 0 1 1.5-1.5h4"/><path d="M13 8.5l2 2-2 2"/></svg></button>
@@ -9923,7 +9925,7 @@ async function initWorld(){
   try{
     await loadMapLibre();
     const style = await worldFetchStyle();
-    const map = new maplibregl.Map({ container:'wMap', style, center:HOME_LL, zoom:12.5, pitch:0, bearing:0, maxPitch:0, dragRotate:false, pitchWithRotate:false, touchPitch:false, attributionControl:{ compact:true }, fadeDuration:0 });
+    const map = new maplibregl.Map({ container:'wMap', style, center:HOME_LL, zoom:12.5, pitch:0, bearing:0, maxPitch:0, dragRotate:false, pitchWithRotate:true, touchPitch:false, attributionControl:{ compact:true }, fadeDuration:0 });
     try{ map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation && map.keyboard.disableRotation(); }catch(e){}
     document.getElementById('world')?.classList.toggle('base-light', WORLD.prefs.basemap === 'light');
     WORLD.map = map;
@@ -9933,6 +9935,7 @@ async function initWorld(){
     map.on('click', worldOnMapClick);
     ['w-buy','w-pillar','w-route-hit','w-asset','w-asset-agg','w-place','w-spend'].forEach(id=>{ map.on('mouseenter', id, ()=>{ map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', id, ()=>{ map.getCanvas().style.cursor = ''; }); });
     map.on('zoom', ()=> document.getElementById('world')?.classList.toggle('far', map.getZoom() < 12.2));
+    map.on('pitch', world3dFactor); if(WORLD.prefs.d3) setTimeout(()=>world3d(true), 400);
     map.on('dragstart', ()=>{ const N = WORLD.nav; if(N && N.active){ N.follow = false; const rc = document.getElementById('wRecenter'); if(rc) rc.hidden = false; } });
     await worldShowDay(WORLD.day, { fit:true });
   }catch(err){ WORLD.failed = true; WORLD._init = false; const f = document.getElementById('wFail'); if(f){ f.hidden = false; f.innerHTML = `<b>The map couldn't load.</b><span>${esc(err.message || 'Check your connection.')}</span><button type="button" class="save-btn" data-wretry>Try again</button>`; } }
@@ -9983,8 +9986,8 @@ function worldSummary(){
 function worldFit(){
   const map = WORLD.map, data = WORLD.data; if(!map || !data) return;
   const pad = wPad();
-  if(data.coords.length > 1){ const b = data.coords.reduce((bb, c)=>bb.extend(c), new maplibregl.LngLatBounds(data.coords[0], data.coords[0])); map.fitBounds(b, { padding:pad, maxZoom:15.2, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
-  else { const c = data.coords[0] || (data.last ? [data.last.lon, data.last.lat] : null) || (WORLD.all && WORLD.all.visits.length ? [Number(WORLD.all.visits.at(-1).lon), Number(WORLD.all.visits.at(-1).lat)] : HOME_LL); map.easeTo({ center:c, zoom:14, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
+  if(data.coords.length > 1){ const b = data.coords.reduce((bb, c)=>bb.extend(c), new maplibregl.LngLatBounds(data.coords[0], data.coords[0])); map.fitBounds(b, { padding:pad, maxZoom:15.2, pitch: WORLD.d3 ? 50 : 0, bearing: WORLD.d3 ? map.getBearing() : 0, duration: reduceMotion() ? 0 : 900 }); }
+  else { const c = data.coords[0] || (data.last ? [data.last.lon, data.last.lat] : null) || (WORLD.all && WORLD.all.visits.length ? [Number(WORLD.all.visits.at(-1).lon), Number(WORLD.all.visits.at(-1).lat)] : HOME_LL); map.easeTo({ center:c, zoom:14, pitch: WORLD.d3 ? 50 : 0, bearing: WORLD.d3 ? map.getBearing() : 0, duration: reduceMotion() ? 0 : 900 }); }
 }
 function worldSetData(){
   const map = WORLD.map, data = WORLD.data; if(!map || !data) return;
@@ -10952,7 +10955,7 @@ function worldNavEnd(quiet){
   document.getElementById('world')?.classList.remove('navigating'); document.body.classList.remove('navigating');
   ['wNavTop','wNavBar','wRecenter'].forEach(id=>{ const e = document.getElementById(id); if(e) e.hidden = true; });
   try{ N && N.wake && N.wake.release(); }catch(e){} try{ speechSynthesis.cancel(); }catch(e){}
-  worldNavDraw(); if(N && N.active){ worldLocate(false); WORLD.map?.easeTo({ bearing:0, pitch:0, duration: reduceMotion() ? 0 : 600 }); }
+  worldNavDraw(); if(N && N.active){ worldLocate(false); WORLD.map?.easeTo({ bearing: WORLD.d3 ? WORLD.map.getBearing() : 0, pitch: WORLD.d3 ? W3D_PITCH : 0, duration: reduceMotion() ? 0 : 600 }); }
   if(!quiet) worldCloseCard();
 }
 function worldNavSay(text){
@@ -10983,7 +10986,7 @@ function worldNavUpdate(me){
   document.getElementById('wNavEta').textContent = eta.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }) + ' arrival';
   document.getElementById('wNavLeft').textContent = `${wNavDur(secs)} · ${wNavMi(left)}`;
   worldNavDraw();
-  if(N.follow && WORLD.map){ const brg = me.heading != null && me.speed > 2 ? me.heading : sn.brg; N.camMove = true; WORLD.map.easeTo({ center: sn.d < M.off ? sn.pt : me.ll, zoom:M.zoom, bearing: brg, duration: reduceMotion() ? 0 : 900, essential:true }); setTimeout(()=>{ N.camMove = false; }, 950); }
+  if(N.follow && WORLD.map){ const brg = me.heading != null && me.speed > 2 ? me.heading : sn.brg; N.camMove = true; WORLD.map.easeTo({ center: sn.d < M.off ? sn.pt : me.ll, zoom:M.zoom, bearing: brg, pitch: WORLD.d3 ? 55 : 0, duration: reduceMotion() ? 0 : 900, essential:true }); setTimeout(()=>{ N.camMove = false; }, 950); }
 }
 document.addEventListener('otto:me', e=>{ if(WORLD.nav && WORLD.nav.active) worldNavUpdate(e.detail); });
 function worldResultLL(it){
@@ -11009,6 +11012,48 @@ document.addEventListener('click', e=>{
     sheet.style.setProperty('display', 'block', 'important'); sheet.dataset.navsteps = '1'; return; }
   if(e.target.closest('[data-wnavrecenter]')){ const N = WORLD.nav; if(N){ N.follow = true; e.target.closest('[data-wnavrecenter]').hidden = true; worldNavUpdate(WORLD.me); } return; }
 });
+
+// ===================== 2D ↔ 3D (.117, TD-00178) =====================
+// How Apple Maps does it: the map is flat by default; tapping 3D tilts the camera, and the buildings are tied to that tilt. They are
+// footprints at 0°, rise as the camera pitches, and reach full height near 45°, while a soft sky and haze come in at the horizon.
+// Going back plays it in reverse. Here: one fill-extrusion layer from the OpenMapTiles building footprints (OpenFreeMap), whose
+// height is render_height × a factor that follows map.getPitch() on every frame (smoothstep, so they start slowly), so the same
+// thing happens when you tilt with two fingers. Rotation and tilt gestures only work in 3D; 2D stays north-up and flat.
+const W3D_PITCH = 60;
+const W3D_LOOK = { dark:{ bld:'#2C312D', sky:'#0A0E13', horizon:'#1C2533', fog:'#0E100D' }, light:{ bld:'#E1E4DD', sky:'#BFD9EE', horizon:'#EEF3F6', fog:'#F2F3F0' }, imagery:{ bld:'#D3CFC5', sky:'#9CC3E6', horizon:'#E3ECF2', fog:'#C9D3D8' } };
+function world3dLayer(){
+  const map = WORLD.map; if(!map || map.getLayer('w-3d')) return; const look = W3D_LOOK[WORLD.prefs.basemap || 'dark'] || W3D_LOOK.dark;
+  let src = map.getSource('openmaptiles') ? 'openmaptiles' : 'w-omt';
+  if(src === 'w-omt' && !map.getSource('w-omt')) map.addSource('w-omt', { type:'vector', url:'https://tiles.openfreemap.org/planet' });
+  const before = ['w-worn','w-hex','w-route-ghost'].find(id=>map.getLayer(id));
+  map.addLayer({ id:'w-3d', type:'fill-extrusion', source:src, 'source-layer':'building', minzoom:13.5, filter:['!=', ['get','hide_3d'], true], paint:{
+    'fill-extrusion-color': look.bld, 'fill-extrusion-height':0, 'fill-extrusion-base':0, 'fill-extrusion-opacity': WORLD.prefs.basemap === 'imagery' ? .82 : .94, 'fill-extrusion-vertical-gradient':true } }, before);
+  WORLD._k3 = null; world3dFactor();
+}
+function world3dFactor(){
+  const map = WORLD.map; if(!map || !map.getLayer('w-3d')) return;
+  const u = Math.max(0, Math.min(1, map.getPitch()/45)), k = u*u*(3 - 2*u);
+  if(WORLD._k3 != null && Math.abs(WORLD._k3 - k) < .012 && k > 0 && k < 1) return; if(WORLD._k3 === k) return; WORLD._k3 = k;
+  map.setPaintProperty('w-3d', 'fill-extrusion-height', ['*', ['coalesce', ['get','render_height'], 7], k]);
+  map.setPaintProperty('w-3d', 'fill-extrusion-base', ['*', ['coalesce', ['get','render_min_height'], 0], k]);
+  const look = W3D_LOOK[WORLD.prefs.basemap || 'dark'] || W3D_LOOK.dark;
+  try{ map.setSky({ 'sky-color':look.sky, 'horizon-color':look.horizon, 'fog-color':look.fog, 'sky-horizon-blend':.6, 'horizon-fog-blend':.7, 'fog-ground-blend':.35*k, 'atmosphere-blend':0 }); }catch(e){}
+}
+function world3dGestures(on){
+  const map = WORLD.map; if(!map) return;
+  try{ if(on){ map.setMaxPitch(72); map.dragRotate.enable(); map.touchPitch.enable(); map.touchZoomRotate.enableRotation(); map.keyboard.enableRotation && map.keyboard.enableRotation(); }
+       else { map.setMaxPitch(0); map.dragRotate.disable(); map.touchPitch.disable(); map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation && map.keyboard.disableRotation(); } }catch(e){}
+}
+function world3d(on){
+  const map = WORLD.map; if(!map) return; on = on == null ? !WORLD.d3 : on; WORLD.d3 = on; WORLD.prefs.d3 = on; wSavePrefs();
+  const b = document.querySelector('[data-w3d]'); if(b){ b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Switch to 2D' : 'Switch to 3D'); b.querySelector('b').textContent = on ? '2D' : '3D'; }
+  const dur = reduceMotion() ? 0 : 1500, smooth = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+  if(on){ world3dLayer(); world3dGestures(true); if(WORLD.navOn) return;
+    map.easeTo({ pitch:W3D_PITCH, bearing: map.getBearing() || -18, zoom: Math.max(map.getZoom(), 15.6), duration:dur, easing:smooth }); }
+  else { if(WORLD.navOn){ world3dGestures(false); return; }
+    map.easeTo({ pitch:0, bearing:0, duration: dur*.8, easing:smooth }); const done = ()=>{ if(!WORLD.d3) world3dGestures(false); }; if(dur) map.once('moveend', done); else done(); }
+}
+document.addEventListener('click', e=>{ if(e.target.closest('[data-w3d]')) world3d(); });
 
 // ===================== Home v3 (.110, "Otto, Connected" step 1) =====================
 // Built from how real apps do their first screen: Copilot Money (Free to Spend, To Review, Upcoming), Oura (scores up top,
