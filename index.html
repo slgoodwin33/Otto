@@ -598,8 +598,10 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .w-sum b{font-size:var(--fs-heading); font-weight:var(--fw-strong); color:var(--c-text);} .w-sum span{font-size:var(--fs-caption); color:var(--c-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .w-iconbtn{all:unset; box-sizing:border-box; background:rgba(15,17,14,.82); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.09); cursor:pointer; width:52px; height:52px; border-radius:16px; display:grid; place-items:center; color:var(--c-text);}
   .w-iconbtn[aria-expanded="true"]{color:var(--c-accent); border-color:var(--c-accent);}
-  .w-layers{position:absolute; right:12px; top:calc(env(safe-area-inset-top,0px) + 70px); width:min(280px, calc(100vw - 24px)); z-index:5; border-radius:18px; padding:8px 14px 12px; box-sizing:border-box;}
+  .w-layers{position:absolute; right:12px; top:calc(env(safe-area-inset-top,0px) + 70px); width:min(280px, calc(100vw - 24px)); z-index:5; max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 270px); overflow-y:auto; overscroll-behavior:contain; border-radius:18px; padding:8px 14px 12px; box-sizing:border-box;}
   .w-lay-head{font-size:var(--fs-caption); color:var(--c-text-2); text-transform:uppercase; letter-spacing:.06em; padding:6px 0 4px;}
+  .w-base{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:12px; background:var(--c-surface-2); margin-bottom:6px;}
+  .w-base button{all:unset; box-sizing:border-box; cursor:pointer; min-height:36px; border-radius:9px; display:grid; place-items:center; font-size:var(--fs-caption); font-weight:var(--fw-strong); color:var(--c-text-2);} .w-base button[aria-pressed="true"]{background:var(--c-accent); color:#0B0C0A;} .w-base button:focus-visible{outline:2px solid var(--c-accent);}
   .w-lay{display:flex; gap:12px; align-items:center; min-height:var(--tap); cursor:pointer;} .w-lay input{width:20px; height:20px; accent-color:var(--c-accent); margin:0;}
   .w-lay span{display:flex; flex-direction:column;} .w-lay b{font-size:var(--fs-body); font-weight:var(--fw-regular);} .w-lay i{font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2);}
   .w-legend{display:flex; flex-wrap:wrap; gap:10px; padding-top:8px; margin-top:6px; border-top:1px solid var(--c-border); font-size:var(--fs-caption); color:var(--c-text-2);}
@@ -2806,7 +2808,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.113';
+const APP_BUILD = '2026-12-06.114';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -9750,25 +9752,35 @@ async function worldLoadDay(d){
 }
 
 // ---- map ----
+// .114 (TD-00162): a clean 2D GIS map. Three basemaps: Dark (OpenFreeMap dark, quieted), Light (OpenFreeMap Positron gray canvas), Imagery (Esri World Imagery).
+const W_BASEMAPS = { dark:'Dark', light:'Light', imagery:'Imagery' };
 function worldStyleFrom(style){
-  const s = JSON.parse(JSON.stringify(style)); const firstSymbol = s.layers.findIndex(l=>l.type === 'symbol');
-  s.layers = s.layers.flatMap(l=>{
-    if(l.type === 'background'){ l.paint = { ...(l.paint||{}), 'background-color':'#0B0C0A' }; return [l]; }
-    if(l.id === 'water' && l.type === 'fill'){ l.paint = { ...(l.paint||{}), 'fill-color':'#0B1517' }; return [l]; }
-    if(/^waterway/.test(l.id) && l.type === 'line'){ l.paint = { ...(l.paint||{}), 'line-color':'#0F1F22' }; return [l]; }
-    if(/^building/.test(l.id) && l.type === 'fill') return [{ id:'w-buildings', type:'fill-extrusion', source:l.source, 'source-layer':l['source-layer'] || 'building', minzoom:13,
-      paint:{ 'fill-extrusion-color':'#16181B', 'fill-extrusion-height':['coalesce', ['get','render_height'], 8], 'fill-extrusion-base':['coalesce', ['get','render_min_height'], 0], 'fill-extrusion-opacity':.88 } }];
-    if(l.type === 'symbol' && l.paint && 'text-color' in l.paint){ l.paint['text-color'] = '#8E9488'; l.paint['text-halo-color'] = '#0B0C0A'; }
-    return [l];
+  const s = JSON.parse(JSON.stringify(style));
+  s.layers = s.layers.map(l=>{
+    if(l.type === 'background'){ l.paint = { ...(l.paint||{}), 'background-color':'#0E100D' }; }
+    else if(l.id === 'water' && l.type === 'fill'){ l.paint = { ...(l.paint||{}), 'fill-color':'#0B1517' }; }
+    else if(/^waterway/.test(l.id) && l.type === 'line'){ l.paint = { ...(l.paint||{}), 'line-color':'#0F1F22' }; }
+    else if(/^building/.test(l.id) && l.type === 'fill'){ l.paint = { ...(l.paint||{}), 'fill-color':'#16191A', 'fill-outline-color':'#1E2220' }; }
+    else if(l.type === 'symbol' && l.paint && 'text-color' in l.paint){ l.paint['text-color'] = '#8E9488'; l.paint['text-halo-color'] = '#0B0C0A'; }
+    return l;
   });
-  s.sources.terrain = { type:'raster-dem', tiles:[TERRAIN_TILES], encoding:'terrarium', tileSize:256, maxzoom:14 };
-  const hs = { id:'w-hillshade', type:'hillshade', source:'terrain', paint:{ 'hillshade-shadow-color':'#000000', 'hillshade-highlight-color':'#2A2F28', 'hillshade-accent-color':'#0B0C0A', 'hillshade-exaggeration':.35 } };
-  const at = s.layers.findIndex(l=>/road|highway|tunnel|transportation/.test(l.id)); s.layers.splice(at > 0 ? at : Math.max(1, firstSymbol), 0, hs);
   return s;
 }
-async function worldFetchStyle(){
-  try{ const r = await fetch(OFM_STYLE); if(!r.ok) throw new Error(r.status); return worldStyleFrom(await r.json()); }
-  catch(e){ console.warn('basemap style', e); return worldStyleFrom({ version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources:{}, layers:[{ id:'bg', type:'background', paint:{} }] }); }
+const W_EMPTY_STYLE = { version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources:{}, layers:[{ id:'bg', type:'background', paint:{ 'background-color':'#0E100D' } }] };
+async function worldFetchStyle(base){
+  base = base || WORLD.prefs.basemap || 'dark';
+  if(base === 'imagery') return { version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources:{ img:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, maxzoom:19, attribution:'Imagery © Esri, Maxar, Earthstar Geographics' } },
+    layers:[{ id:'bg', type:'background', paint:{ 'background-color':'#0E100D' } }, { id:'img', type:'raster', source:'img', paint:{ 'raster-brightness-max':.92 } }] };
+  try{ const r = await fetch(base === 'light' ? 'https://tiles.openfreemap.org/styles/positron' : OFM_STYLE); if(!r.ok) throw new Error(r.status); const st = await r.json(); return base === 'light' ? st : worldStyleFrom(st); }
+  catch(e){ console.warn('basemap style', e); return JSON.parse(JSON.stringify(W_EMPTY_STYLE)); }
+}
+async function worldSetBasemap(base){
+  const map = WORLD.map; if(!map || !W_BASEMAPS[base]) return; WORLD.prefs.basemap = base; try{ localStorage.setItem('otto.world.layers', JSON.stringify(WORLD.prefs)); }catch(e){}
+  document.getElementById('world')?.classList.toggle('base-light', base === 'light');
+  const style = await worldFetchStyle(base);
+  map.once('style.load', ()=>{ worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldApplyPrefs(); worldSetData(); worldApplyTime(WORLD.T); worldRefreshHistoryLayers().catch(()=>{}); if(WORLD.data && WORLD.extras) worldRenderExtras(); });
+  map.setStyle(style, { diff:false }); worldRenderLayers();
 }
 function worldBuildDom(){
   if(document.getElementById('world')) return;
@@ -9797,7 +9809,9 @@ async function initWorld(){
   try{
     await loadMapLibre();
     const style = await worldFetchStyle();
-    const map = new maplibregl.Map({ container:'wMap', style, center:HOME_LL, zoom:12.5, pitch:55, bearing:-18, maxPitch:80, attributionControl:{ compact:true }, fadeDuration:0 });
+    const map = new maplibregl.Map({ container:'wMap', style, center:HOME_LL, zoom:12.5, pitch:0, bearing:0, maxPitch:0, dragRotate:false, pitchWithRotate:false, touchPitch:false, attributionControl:{ compact:true }, fadeDuration:0 });
+    try{ map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation && map.keyboard.disableRotation(); }catch(e){}
+    document.getElementById('world')?.classList.toggle('base-light', WORLD.prefs.basemap === 'light');
     WORLD.map = map;
     map.on('error', e=>{ if(e && e.error && !/tile|404|Failed to fetch|NetworkError|sprite|glyph/i.test(String(e.error.message || e.error))) console.warn('map', e.error); });
     await new Promise(res=>{ let done = false; const go = ()=>{ if(!done){ done = true; res(); } }; map.once('style.load', go); map.once('load', go); setTimeout(()=>{ if(map.isStyleLoaded && map.getStyle()) go(); }, 6000); });   // a missing sprite or glyph mustn't keep the map blank
@@ -9810,17 +9824,16 @@ async function initWorld(){
 }
 function worldAddLayers(){
   const map = WORLD.map, empty = { type:'FeatureCollection', features:[] };
-  if(WORLD.prefs.terrain) try{ map.setTerrain({ source:'terrain', exaggeration:1.25 }); }catch(e){}
   ['w-route','w-stops','w-rings','w-buys','w-you','w-leg'].forEach(id=> map.addSource(id, { type:'geojson', data:empty }));
   const T = ['<=', ['get','t'], 1440];
   map.addLayer({ id:'w-route-ghost', type:'line', source:'w-route', layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':'#3B4136', 'line-width':2, 'line-opacity':.55 } });
-  map.addLayer({ id:'w-route-glow', type:'line', source:'w-route', filter:T, layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':['get','c'], 'line-width':['interpolate',['linear'],['zoom'],10,6,16,16], 'line-blur':8, 'line-opacity':.38 } });
+  map.addLayer({ id:'w-route-glow', type:'line', source:'w-route', filter:T, layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':['get','c'], 'line-width':['interpolate',['linear'],['zoom'],10,4,16,9], 'line-blur':0, 'line-opacity':.18 } });   // .114: a faint casing, not a glow
   map.addLayer({ id:'w-route', type:'line', source:'w-route', filter:T, layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':['get','c'], 'line-width':['interpolate',['linear'],['zoom'],10,2,16,4.5] } });
-  map.addLayer({ id:'w-route-tail', type:'line', source:'w-route', filter:['all', T, ['>', ['get','t'], 1415]], layout:{ 'line-cap':'round' }, paint:{ 'line-color':'#F6FFD6', 'line-width':['interpolate',['linear'],['zoom'],10,4,16,8], 'line-blur':2, 'line-opacity':.9 } });
+  map.addLayer({ id:'w-route-tail', type:'line', source:'w-route', filter:['all', T, ['>', ['get','t'], 1415]], layout:{ 'line-cap':'round' }, paint:{ 'line-color':'#F6FFD6', 'line-width':['interpolate',['linear'],['zoom'],10,3,16,6], 'line-blur':0, 'line-opacity':.85 } });
   map.addLayer({ id:'w-route-hit', type:'line', source:'w-route', paint:{ 'line-color':'#000', 'line-width':22, 'line-opacity':0 } });
   map.addLayer({ id:'w-leg', type:'line', source:'w-leg', layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':'#FFFFFF', 'line-width':['interpolate',['linear'],['zoom'],10,4,16,8], 'line-opacity':.85 } });
   map.addLayer({ id:'w-ring', type:'line', source:'w-rings', paint:{ 'line-color':['get','c'], 'line-width':['get','w'], 'line-opacity':.6 } });
-  map.addLayer({ id:'w-pillar', type:'fill-extrusion', source:'w-stops', paint:{ 'fill-extrusion-color':['get','c'], 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':0, 'fill-extrusion-opacity':.92 } });
+  map.addLayer({ id:'w-pillar', type:'circle', source:'w-stops', paint:{ 'circle-color':['get','c'], 'circle-opacity':.85, 'circle-radius':['interpolate',['linear'],['sqrt',['max',['get','min'],1]], 1,6, 21,24], 'circle-stroke-color':'#0B0C0A', 'circle-stroke-width':2, 'circle-pitch-alignment':'map' } });
   map.addLayer({ id:'w-buy', type:'circle', source:'w-buys', paint:{ 'circle-radius':['get','r'], 'circle-color':['get','c'], 'circle-stroke-color':['case', ['get','sel'], '#FFFFFF', '#0B0C0A'], 'circle-stroke-width':['case', ['get','sel'], 3, 2], 'circle-pitch-alignment':'map' } });
   map.addLayer({ id:'w-buy-lbl', type:'symbol', source:'w-buys', minzoom:13.5, layout:{ 'text-field':['get','lbl'], 'text-font':['Noto Sans Regular'], 'text-size':12, 'text-offset':[0, -1.6], 'text-allow-overlap':false }, paint:{ 'text-color':'#F1F4EA', 'text-halo-color':'#0B0C0A', 'text-halo-width':1.6 } });
   map.addLayer({ id:'w-you-halo', type:'circle', source:'w-you', paint:{ 'circle-radius':20, 'circle-color':'#D7FF3D', 'circle-opacity':.18, 'circle-pitch-alignment':'map' } });
@@ -9855,8 +9868,8 @@ function worldSummary(){
 function worldFit(){
   const map = WORLD.map, data = WORLD.data; if(!map || !data) return;
   const pad = { top:130, bottom:230, left:50, right:50 };
-  if(data.coords.length > 1){ const b = data.coords.reduce((bb, c)=>bb.extend(c), new maplibregl.LngLatBounds(data.coords[0], data.coords[0])); map.fitBounds(b, { padding:pad, maxZoom:15.2, pitch:55, bearing:-18, duration: reduceMotion() ? 0 : 1100 }); }
-  else { const c = data.coords[0] || (data.last ? [data.last.lon, data.last.lat] : null) || (WORLD.all && WORLD.all.visits.length ? [Number(WORLD.all.visits.at(-1).lon), Number(WORLD.all.visits.at(-1).lat)] : HOME_LL); map.easeTo({ center:c, zoom:14, pitch:55, bearing:-18, duration: reduceMotion() ? 0 : 900 }); }
+  if(data.coords.length > 1){ const b = data.coords.reduce((bb, c)=>bb.extend(c), new maplibregl.LngLatBounds(data.coords[0], data.coords[0])); map.fitBounds(b, { padding:pad, maxZoom:15.2, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
+  else { const c = data.coords[0] || (data.last ? [data.last.lon, data.last.lat] : null) || (WORLD.all && WORLD.all.visits.length ? [Number(WORLD.all.visits.at(-1).lon), Number(WORLD.all.visits.at(-1).lat)] : HOME_LL); map.easeTo({ center:c, zoom:14, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
 }
 function worldSetData(){
   const map = WORLD.map, data = WORLD.data; if(!map || !data) return;
@@ -9887,7 +9900,7 @@ function worldApplyTime(T){
   const you = worldYouAt(T); map.getSource('w-you').setData(you ? { type:'Feature', properties:{}, geometry:{ type:'Point', coordinates:you } } : { type:'FeatureCollection', features:[] });
   const sel = WORLD.sel;
   map.getSource('w-stops').setData({ type:'FeatureCollection', features:data.stops.filter(s=>s.m0 <= T).map((s, i)=>{ const live = Math.min(T, s.m1) - s.m0, on = T >= s.m0 && T <= s.m1;
-    return { type:'Feature', properties:{ i:s.i, h: Math.max(6, Math.min(420, live*1.6)), c: sel && sel.kind === 'stop' && sel.i === s.i ? '#FFFFFF' : on ? '#D7FF3D' : s.kind === 'home' ? '#A9C93A' : '#3FBFA2' }, geometry:{ type:'Polygon', coordinates:[wCircle(s.lon, s.lat, 24)] } }; }) });
+    return { type:'Feature', properties:{ i:s.i, min: Math.max(1, live), c: sel && sel.kind === 'stop' && sel.i === s.i ? '#FFFFFF' : on ? '#D7FF3D' : s.kind === 'home' ? '#A9C93A' : '#3FBFA2' }, geometry:{ type:'Point', coordinates:[s.lon, s.lat] } }; }) });
   map.getSource('w-buys').setData(worldBuyFc());
   WORLD.markers.forEach((m, i)=>{ const s = data.stops[i]; m.getElement().classList.toggle('hidden', !(s && s.m0 <= T)); m.getElement().classList.toggle('now', !!(s && T >= s.m0 && T <= s.m1)); });
   const t = document.getElementById('wTime'), L = worldLightAt(T); if(t){ t.textContent = `${{ Night:'🌙', Twilight:'🌆', Sunrise:'🌅', 'Golden hour':'🌇', Daylight:'☀️' }[L.phase]} ${T >= 1439.5 ? 'End of day' : wClock(T)}`; t.setAttribute('aria-label', `${T >= 1439.5 ? 'End of day' : wClock(T)}, ${L.phase}`); }
@@ -9895,12 +9908,7 @@ function worldApplyTime(T){
   worldApplyLight(L);
   worldApplyTime3(T);
 }
-function worldApplyLight(L){
-  const map = WORLD.map; if(!map) return; if(!WORLD.prefs.light) L = Object.assign({}, W_LIGHT.day, { tint:0, sun:{ az:210, alt:45 } });
-  try{ map.setSky({ 'sky-color':L.sky, 'horizon-color':L.hor, 'fog-color':L.fog, 'sky-horizon-blend':.6, 'horizon-fog-blend':.7, 'fog-ground-blend':.5, 'atmosphere-blend':.6 }); }catch(e){}
-  try{ map.setLight({ anchor:'map', color:L.light, intensity:L.int, position:[1.4, (L.sun ? L.sun.az : 210), Math.max(10, Math.min(85, 90 - (L.sun ? Math.max(5, L.sun.alt) : 45)))] }); }catch(e){}
-  const tint = document.getElementById('wTint'); if(tint) tint.style.opacity = String(L.tint || 0);
-}
+function worldApplyLight(L){ const tint = document.getElementById('wTint'); if(tint) tint.style.opacity = '0'; }   // .114: flat map, no sky or sun shading
 function worldRenderTicks(){
   const el = document.getElementById('wTicks'), data = WORLD.data; if(!el || !data) return; const pct = m => (m/1440*100).toFixed(2) + '%';
   el.innerHTML = data.stops.map(s=>`<i class="tk-stop ${s.kind}" style="left:${pct(s.m0)};width:${pct(Math.max(4, s.m1 - s.m0))}"></i>`).join('')
@@ -9912,17 +9920,17 @@ function worldRenderTicks(){
 function worldApplyPrefs(){
   const map = WORLD.map, P = WORLD.prefs; if(!map) return;
   const vis = (ids, on) => ids.forEach(id=>{ if(map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); });
-  vis(['w-route-ghost','w-route-glow','w-route','w-route-tail','w-route-hit','w-leg'], P.route); vis(['w-pillar','w-ring'], P.stops); vis(['w-buy','w-buy-lbl'], P.money); vis(['w-buildings'], P.buildings);
+  vis(['w-route-ghost','w-route-glow','w-route','w-route-tail','w-route-hit','w-leg'], P.route); vis(['w-pillar','w-ring'], P.stops); vis(['w-buy','w-buy-lbl'], P.money);
   document.getElementById('world')?.classList.toggle('no-stops', !P.stops);
-  try{ map.setTerrain(P.terrain ? { source:'terrain', exaggeration:1.25 } : null); }catch(e){} vis(['w-hillshade'], P.terrain);
   if(WORLD.data) worldApplyLight(worldLightAt(WORLD.T));
   worldApplyPrefs2();
 }
 function worldRenderLayers(){
   const el = document.getElementById('wLayers'), P = WORLD.prefs;
-  const rows = [['route','Route','by speed: walk, town, drive'], ['stops','Stops','pillar height = time spent'], ['money','Purchases','size = amount'], ['buildings','3D buildings',''], ['terrain','Terrain','hills and valleys'], ['light','Time-of-day light','follows the sun'], ['worn','Worn paths','everywhere you go, brighter = recent'], ['fog','Fog of war','unexplored areas stay dark'], ['hexes','Money hexes','90 days of spending, height = dollars'], ['zones','Zones','your drawn areas with 90-day totals'], ['life','People, car & homes','people at their places, fuel and service stops, apartments'], ['wx','Weather','temperature in the clock, rain and snow on the map'], ['ghostWeek','Last week','same day last week as a dashed line'], ['ghostYear','Last year','this day last year (fills in from next fall)']];
-  el.innerHTML = `<div class="w-lay-head">Layers</div>` + rows.map(([k, t, s])=>`<label class="w-lay"><input type="checkbox" data-wpref="${k}" ${P[k] ? 'checked' : ''}><span><b>${t}</b>${s ? `<i>${s}</i>` : ''}</span></label>`).join('')
-    + `<button type="button" class="w-act w-globebtn" data-wglobe>${WORLD.globe ? 'Back to the day' : '🌍 Trips on the globe'}</button><div class="w-legend">${Object.entries(W_MODE).filter(([k])=>k !== 'still').map(([k, c])=>`<span><i style="background:${c}"></i>${W_MODE_LABEL[k]}</span>`).join('')}</div>`;
+  const rows = [['route','Route','by speed: walk, town, drive'], ['stops','Stops','circle size = time spent'], ['money','Purchases','size = amount'], ['worn','Worn paths','everywhere you go, brighter = recent'], ['fog','Fog of war','unexplored areas stay dark'], ['hexes','Money hexes','90 days of spending, darker = more'], ['zones','Zones','your drawn areas with 90-day totals'], ['life','People, car & homes','people at their places, fuel and service stops, apartments'], ['wx','Weather','temperature in the clock'], ['ghostWeek','Last week','same day last week as a dashed line'], ['ghostYear','Last year','this day last year (fills in from next fall)']];
+  const bm = P.basemap || 'dark';
+  el.innerHTML = `<div class="w-lay-head">Basemap</div><div class="w-base" role="group" aria-label="Basemap">${Object.entries(W_BASEMAPS).map(([k, t])=>`<button type="button" data-wbase="${k}" aria-pressed="${bm === k}">${t}</button>`).join('')}</div><div class="w-lay-head">Layers</div>` + rows.map(([k, t, s])=>`<label class="w-lay"><input type="checkbox" data-wpref="${k}" ${P[k] ? 'checked' : ''}><span><b>${t}</b>${s ? `<i>${s}</i>` : ''}</span></label>`).join('')
+    + `<button type="button" class="w-act w-globebtn" data-wglobe>${WORLD.globe ? 'Back to the day' : '✈️ Trips map'}</button><div class="w-legend">${Object.entries(W_MODE).filter(([k])=>k !== 'still').map(([k, c])=>`<span><i style="background:${c}"></i>${W_MODE_LABEL[k]}</span>`).join('')}</div>`;
 }
 
 // ---- cards ----
@@ -10017,6 +10025,7 @@ document.addEventListener('click', async e=>{
   const mi = e.target.closest('[data-wmi]'); if(mi){ const k = mi.dataset.wmi; worldToggleMenu(false); if(k === 'ask') openChatWith(''); else navigateTo(k); return; }
   if(WORLD.menu && !e.target.closest('#wMenu')) worldToggleMenu(false);
   if(!e.target.closest('#world')) return;
+  const wb = e.target.closest('[data-wbase]'); if(wb){ worldSetBasemap(wb.dataset.wbase); return; }
   if(e.target.closest('[data-wretry]')){ document.getElementById('wFail').hidden = true; WORLD.failed = false; initWorld(); return; }
   const dd = e.target.closest('[data-wday]'); if(dd){ const d = isoAddDays(WORLD.day, Number(dd.dataset.wday)); if(d > localToday()) return; hapticPulse(); worldShowDay(d, { fit:true }); return; }
   if(e.target.closest('[data-wplay]')){ if(WORLD.playing) worldStop(); else worldPlay(); return; }
@@ -10088,7 +10097,7 @@ function worldAddLayers2(){
   map.addLayer({ id:'w-zone-fill', type:'fill', source:'w-zones', paint:{ 'fill-color':'#D7FF3D', 'fill-opacity':.06 } }, below);
   map.addLayer({ id:'w-zone-line', type:'line', source:'w-zones', paint:{ 'line-color':'#D7FF3D', 'line-width':2, 'line-dasharray':[2, 1.5], 'line-opacity':.8 } }, below);
   map.addLayer({ id:'w-zone-lbl', type:'symbol', source:'w-zones', layout:{ 'text-field':['get','lbl'], 'text-font':['Noto Sans Regular'], 'text-size':12, 'symbol-placement':'point' }, paint:{ 'text-color':'#D7FF3D', 'text-halo-color':'#0B0C0A', 'text-halo-width':1.6 } });
-  map.addLayer({ id:'w-hex', type:'fill-extrusion', source:'w-hexes', paint:{ 'fill-extrusion-color':['get','c'], 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':0, 'fill-extrusion-opacity':.78 } }, 'w-pillar');
+  map.addLayer({ id:'w-hex', type:'fill', source:'w-hexes', paint:{ 'fill-color':['get','c'], 'fill-opacity':['get','o'], 'fill-outline-color':'#0B0C0A' } }, 'w-pillar');
 }
 // fog of war: a dark sheet over ~100 km around where you live, with every place you've been cut out of it
 function worldBuildFog(){
@@ -10120,7 +10129,7 @@ function worldHexes(){
   return { type:'FeatureCollection', features: WORLD.hexBins.map((b, i)=>{ const cx = R*s3*(b.q + b.r/2), cy = R*1.5*b.r, ring = [];
     for(let k = 0; k <= 6; k++){ const a = Math.PI/180*(60*k - 30); ring.push([(cx + R*.92*Math.cos(a))/mx, (cy + R*.92*Math.sin(a))/my]); }
     const top = Object.entries(b.cats).sort((a, c)=>c[1] - a[1])[0][0];
-    return { type:'Feature', properties:{ i, h: 40 + 900*Math.sqrt(b.sum/max), c: spendColor(top) }, geometry:{ type:'Polygon', coordinates:[ring] } }; }) };
+    return { type:'Feature', properties:{ i, o: .22 + .55*Math.sqrt(b.sum/max), c: spendColor(top) }, geometry:{ type:'Polygon', coordinates:[ring] } }; }) };
 }
 function worldZonesFc(){
   const zones = WORLD.hist ? WORLD.hist.zones : [], all = WORLD.all, since = isoAddDays(localToday(), -(W_HEX_DAYS - 1));
@@ -10229,7 +10238,7 @@ function worldApplyTime3(T){
   const f = ['all', ['has','wk'], ['<=', ['get','t'], T]]; map.setFilter('w-wk', f); map.setFilter('w-wk-glow', f);
   const wx = WORLD.extras && WORLD.extras.d === WORLD.day ? WORLD.extras.wx : null, el = document.getElementById('wWx'), h = Math.min(23, Math.floor(T/60));
   const kind = wx && WORLD.prefs.wx ? wxKind(wx.code[h]) : '';
-  if(el){ el.className = 'w-wx ' + kind; el.style.opacity = kind ? String(kind === 'cloud' ? .35 : .55) : '0'; }
+  if(el){ el.className = 'w-wx'; el.style.opacity = '0'; }
   const t = document.getElementById('wTime'); if(t && wx && wx.temp[h] != null && WORLD.prefs.wx){ t.textContent += ` · ${Math.round(wx.temp[h])}°`; t.setAttribute('aria-label', t.getAttribute('aria-label') + `, ${Math.round(wx.temp[h])} degrees, ${(WX[wx.code[h]] || ['', ''])[1]}`); }
 }
 function worldExtraTicks(){
@@ -10350,15 +10359,14 @@ async function worldGlobe(on){
   const map = WORLD.map; if(!map) return; WORLD.globe = on; document.getElementById('world').classList.toggle('globe', on);
   (WORLD.tripMarkers || []).forEach(m=>m.remove()); WORLD.tripMarkers = [];
   const vis = v => ['w-arc','w-arc-glow'].forEach(id=>map.setLayoutProperty(id, 'visibility', v));
-  if(!on){ vis('none'); try{ map.setProjection({ type:'mercator' }); }catch(e){} worldApplyPrefs(); worldFit(); return; }
-  try{ map.setTerrain(null); }catch(e){} try{ map.setProjection({ type:'globe' }); }catch(e){}
+  if(!on){ vis('none'); worldApplyPrefs(); worldFit(); return; }
   const home = worldHomeLL(), trips = worldDetectTrips(); WORLD.trips = trips;
   map.getSource('w-arcs').setData({ type:'FeatureCollection', features: trips.map(t=>({ type:'Feature', properties:{}, geometry:{ type:'LineString', coordinates: worldArc(home, t.ll) } })) }); vis('visible');
   WORLD.tripMarkers = trips.map((t, i)=>{ const el = document.createElement('button'); el.type = 'button'; el.className = 'w-pin trip'; el.dataset.wtrip = String(i);
     el.innerHTML = `<span class="w-pin-ico" aria-hidden="true">✈️</span><span class="w-pin-txt"><b>${esc(t.name || '…')}</b><i>${new Date(t.start + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' })}</i></span>`;
     worldTripName(t).then(n=>{ const b = el.querySelector('b'); if(b) b.textContent = n; el.setAttribute('aria-label', `Trip to ${n}`); });
     return new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat(t.ll).addTo(map); });
-  map.flyTo({ center: trips.length ? [(home[0] + trips[0].ll[0])/2, (home[1] + trips[0].ll[1])/2] : home, zoom: trips.length && trips.some(t=>t.max > 800) ? 2.2 : 4.6, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 2200 });
+  if(trips.length){ const b = trips.reduce((bb, t)=>bb.extend(t.ll), new maplibregl.LngLatBounds(home, home)); map.fitBounds(b, { padding:{ top:140, bottom:240, left:60, right:60 }, maxZoom:9, duration: reduceMotion() ? 0 : 1200 }); } else map.easeTo({ center:home, zoom:7, duration: reduceMotion() ? 0 : 900 });
   showNotice(trips.length ? `${trips.length} trip${trips.length === 1 ? '' : 's'} found in your history.` : 'No trips more than 60 km from home yet.');
 }
 function worldTripCard(t){
