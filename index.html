@@ -700,6 +700,80 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .w-life b{font-size:11px;} .w-life:focus-visible{outline:2px solid var(--c-accent);}
   .w-pin.trip{border-color:rgba(215,255,61,.5);} .world.far .w-pin.trip .w-pin-txt{display:flex;} .world.far .w-pin.trip{padding:3px 10px 3px 4px;}
   .world.globe .w-bar, .world.globe .w-pin:not(.trip), .world.globe .w-life{display:none;}
+  /* ---- .115 GIS map (TD-00178): search on top, layers panel on the left, tool rail on the right; docked on iPad/desktop ---- */
+  .w-top{gap:8px; align-items:center;}
+  .w-search{flex:1; min-width:0; position:relative; display:flex; align-items:center; gap:8px; height:52px; padding:0 6px 0 14px; box-sizing:border-box; border-radius:16px; background:rgba(15,17,14,.86); -webkit-backdrop-filter:blur(16px) saturate(1.2); backdrop-filter:blur(16px) saturate(1.2); border:1px solid rgba(255,255,255,.1); color:var(--c-text-2);}
+  .w-search:focus-within{border-color:var(--c-accent);}
+  .w-search input{all:unset; flex:1; min-width:0; height:100%; font-size:16px; color:var(--c-text);} .w-search input::placeholder{color:#9AA096;}
+  .w-search input::-webkit-search-cancel-button{display:none;}
+  .w-search input:focus, .w-search input:focus-visible{outline:none !important; box-shadow:none !important;}
+  .w-top:focus-within, .w-top.open{z-index:9;}
+  .w-qx[hidden]{display:none;}
+  .w-qx{all:unset; cursor:pointer; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; color:var(--c-text-2); font-size:14px;} .w-qx:focus-visible{outline:2px solid var(--c-accent);}
+  .w-results{position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:9; max-height:min(62dvh, 520px); overflow-y:auto; overscroll-behavior:contain; border-radius:18px; padding:6px; box-sizing:border-box; background:rgba(17,19,16,.97); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.1); box-shadow:0 18px 40px rgba(0,0,0,.45);}
+  .w-rgrp{padding:2px 0;} .w-rgrp + .w-rgrp{border-top:1px solid var(--c-border); margin-top:4px; padding-top:6px;}
+  .w-rgrp-h{font-size:var(--fs-micro); text-transform:uppercase; letter-spacing:.07em; color:var(--c-text-2); padding:4px 10px;}
+  .w-ropt{display:flex; align-items:center; gap:10px; min-height:var(--tap); padding:6px 10px; border-radius:12px; cursor:pointer; color:var(--c-text);}
+  .w-ropt[aria-selected="true"], .w-ropt:hover{background:rgba(255,255,255,.07);}
+  .w-ropt-ico{width:30px; height:30px; flex-shrink:0; border-radius:15px; display:grid; place-items:center; background:rgba(255,255,255,.06); font-size:14px;}
+  .w-ropt-ico i{width:12px; height:12px; border-radius:3px; transform:rotate(45deg);}
+  .w-ropt span{display:flex; flex-direction:column; min-width:0;} .w-ropt b{font-size:var(--fs-body); font-weight:var(--fw-regular); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;} .w-ropt em{font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .w-rnone{padding:14px 10px; font-size:var(--fs-caption); color:var(--c-text-2);}
+  .w-sum{position:absolute; left:12px; top:calc(env(safe-area-inset-top,0px) + 70px); z-index:3; flex:none !important; max-width:calc(100% - 88px); min-height:40px !important; padding:6px 12px !important; border-radius:14px !important; flex-direction:row !important; align-items:baseline; gap:8px !important;}
+  .w-sum b{font-size:var(--fs-body) !important;} .w-sum span{font-size:var(--fs-caption);}
+  .w-rail{position:absolute; right:12px; top:calc(env(safe-area-inset-top,0px) + 70px); z-index:4; display:flex; flex-direction:column; gap:8px;}
+  .w-rail-g{display:flex; flex-direction:column; border-radius:16px; overflow:hidden; background:rgba(15,17,14,.86); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.1);}
+  .w-rb{all:unset; box-sizing:border-box; cursor:pointer; width:52px; height:50px; display:grid; place-items:center; color:var(--c-text); position:relative;}
+  .w-rb + .w-rb{border-top:1px solid rgba(255,255,255,.08);}
+  .w-rb[aria-pressed="true"], .w-rb[aria-expanded="true"]{color:var(--c-accent);} .w-rb:focus-visible{outline:2px solid var(--c-accent); outline-offset:-3px; border-radius:14px;}
+  .w-rb small{position:absolute; bottom:3px; left:0; right:0; text-align:center; font-size:9px; letter-spacing:.02em; color:var(--c-text-2);} .w-rb[aria-pressed="true"] small{color:var(--c-accent);}
+  .w-basepop{position:absolute; right:74px; top:calc(env(safe-area-inset-top,0px) + 70px); z-index:6; display:grid; grid-template-columns:repeat(3, 84px); gap:8px; padding:10px; border-radius:18px; background:rgba(17,19,16,.96); border:1px solid rgba(255,255,255,.1); box-shadow:0 18px 40px rgba(0,0,0,.45);}
+  .w-basepop[hidden]{display:none;}
+  .w-bt{all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; gap:6px; align-items:center; font-size:var(--fs-caption); color:var(--c-text-2); border-radius:12px; padding-bottom:2px;}
+  .w-bt i{width:84px; height:60px; border-radius:12px; border:2px solid transparent; box-sizing:border-box;}
+  .w-bt[aria-pressed="true"]{color:var(--c-text); font-weight:var(--fw-strong);} .w-bt[aria-pressed="true"] i{border-color:var(--c-accent);} .w-bt:focus-visible{outline:2px solid var(--c-accent);}
+  .w-bt .bt-dark{background:linear-gradient(135deg, #0E100D 0 40%, #1B1F1C 40% 46%, #0E100D 46% 70%, #0B1517 70%);}
+  .w-bt .bt-light{background:linear-gradient(135deg, #F2F3F0 0 40%, #FFFFFF 40% 46%, #EDEEEA 46% 70%, #C9DCE6 70%);}
+  .w-bt .bt-imagery{background:radial-gradient(circle at 30% 30%, #5E7A4A, #34492C 40%, #24301F 60%, #3A4B5A 80%);}
+  /* the layers panel: a drawer on the phone, docked on iPad/desktop */
+  .w-layers{left:0 !important; right:auto !important; top:0 !important; bottom:calc(env(safe-area-inset-bottom,0px) + 92px); width:min(340px, 88vw) !important; max-height:none !important; border-radius:0 0 22px 0 !important; padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 16px !important; z-index:7 !important; background:rgba(15,17,14,.96) !important; animation:wDrawer .22s cubic-bezier(.2,.8,.2,1);}
+  @keyframes wDrawer{from{transform:translateX(-24px); opacity:0;} to{transform:none; opacity:1;}}
+  @media (prefers-reduced-motion: reduce){ .w-layers{animation:none;} }
+  .w-lp-head{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 2px 10px;}
+  .w-lp-head h2{margin:0; font-size:var(--fs-title); font-weight:var(--fw-strong); color:var(--c-text);}
+  .w-lp-x{all:unset; cursor:pointer; width:var(--tap); height:var(--tap); border-radius:22px; display:grid; place-items:center; background:var(--c-surface-2); color:var(--c-text);} .w-lp-x:focus-visible{outline:2px solid var(--c-accent);}
+  .w-grp{border-top:1px solid var(--c-border); margin:0; padding:0;} .w-grp:first-of-type{border-top:0;}
+  .w-grp-hd{display:flex; align-items:center; gap:4px;}
+  .w-grp-h{all:unset; box-sizing:border-box; cursor:pointer; flex:1; min-height:var(--tap); display:flex; align-items:center; gap:8px; color:var(--c-text);}
+  .w-grp-h svg{transition:transform .18s ease; color:var(--c-text-2); flex-shrink:0;} .w-grp-h[aria-expanded="false"] svg{transform:rotate(-90deg);}
+  .w-grp-h b{font-size:var(--fs-body); font-weight:var(--fw-strong);} .w-grp-h i{font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2); margin-left:auto; padding-right:6px;}
+  .w-grp-h:focus-visible{outline:2px solid var(--c-accent); outline-offset:2px; border-radius:8px;}
+  .w-grp-all{width:20px; height:20px; accent-color:var(--c-accent); margin:0 4px 0 0; cursor:pointer;}
+  .w-grp-b{padding:0 0 8px 4px;} .w-grp-b[hidden]{display:none;}
+  .w-lay{gap:10px !important; padding:2px 0;} .w-lay em{margin-left:auto; font-style:normal; font-size:var(--fs-caption); color:var(--c-text-2); font-variant-numeric:tabular-nums; padding-right:4px; white-space:nowrap;}
+  .w-lay span{min-width:0;} .w-lay span b{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .w-sw{width:14px; height:14px; flex-shrink:0; border-radius:4px; display:inline-block; box-shadow:0 0 0 1.5px rgba(0,0,0,.6) inset;}
+  .w-sw.dia{transform:rotate(45deg) scale(.8); border-radius:3px;} .w-sw.dot{border-radius:7px;} .w-sw.line{height:4px; border-radius:2px; box-shadow:none;}
+  .w-lay.off{opacity:.55; cursor:default;}
+  .w-lay-note{font-size:var(--fs-caption); color:var(--c-text-2); line-height:1.4; margin:2px 0 6px 30px;}
+  .w-legend{margin:2px 0 4px 30px !important; border-top:0 !important; padding-top:0 !important;}
+  /* wide: iPad landscape / desktop */
+  .world.wide .w-top{left:12px; right:auto; width:340px; box-sizing:border-box;}
+  .world.wide .w-laybtn{display:none;}
+  .world.wide .w-layers{left:12px !important; top:calc(env(safe-area-inset-top,0px) + 74px) !important; bottom:calc(env(safe-area-inset-bottom,0px) + 92px); width:340px !important; border-radius:20px !important; padding:10px 12px 14px !important; animation:none; background:rgba(15,17,14,.9) !important; border:1px solid rgba(255,255,255,.09);}
+  .world.picking #wMap canvas{cursor:crosshair;}
+  .world.wide .w-sum{left:364px; top:calc(env(safe-area-inset-top,0px) + 16px); max-width:calc(100% - 450px);}
+  .world.wide .w-rail{top:calc(env(safe-area-inset-top,0px) + 12px);} .world.wide .w-basepop{top:calc(env(safe-area-inset-top,0px) + 12px);}
+  body.world-on .world.wide .w-bar{left:364px; right:12px; max-width:760px;}
+  body.world-on .world.wide .w-card{left:364px; right:auto; width:400px; bottom:calc(env(safe-area-inset-bottom,0px) + 184px);}
+  body.world-on .world.wide .w-days{left:364px; right:auto; width:420px; margin:0;}
+  .world.wide.panel-off .w-sum, body.world-on .world.wide.panel-off .w-bar, body.world-on .world.wide.panel-off .w-card, body.world-on .world.wide.panel-off .w-days{left:12px;}
+  .world.wide.panel-off .w-laybtn{display:grid;}
+  .world.wide.panel-off .w-sum{left:12px; top:calc(env(safe-area-inset-top,0px) + 74px);}
+  /* asset and place labels drawn as HTML pins */
+  .w-qpin{display:block; width:22px; height:22px; border-radius:11px 11px 11px 0; transform:rotate(-45deg); background:var(--c-accent); border:3px solid #0B0C0A; box-shadow:0 4px 14px rgba(0,0,0,.5);}
+  .w-me{width:18px; height:18px; border-radius:9px; background:#3D8BFF; border:3px solid #FFFFFF; box-shadow:0 0 0 6px rgba(61,139,255,.25), 0 2px 8px rgba(0,0,0,.5);}
+  .w-me.stale{background:#8A9099;}
   .w-globebtn{width:100%; justify-content:center; margin:10px 0 2px;}
   .w-pvas{display:flex; flex-direction:column; border-radius:14px; overflow:hidden; background:var(--c-surface-2);}
   .w-pva{all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:center; min-height:var(--tap); padding:6px 12px; border-bottom:1px solid var(--c-border); font-size:var(--fs-caption);}
@@ -2808,7 +2882,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.114';
+const APP_BUILD = '2026-12-06.115';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -6486,6 +6560,7 @@ function openArea(k){
   const d = AREAS2[k]; if(!d) return;
   ia2Active = k; ia2Collapsed = false;
   document.body.classList.toggle('world-on', k === 'map');
+  if(k !== 'map' && WORLD.locOn && !WORLD.navOn) worldLocate(false);
   if(k === 'map'){ if(typeof closeSheet === 'function' && sheetArea) closeSheet(); renderIa2Dock(); if(WORLD.map){ requestAnimationFrame(()=>WORLD.map.resize()); } else initWorld(); return; }
   if(k === 'today'){ if(typeof closeSheet === 'function') closeSheet(); renderIa2Dock(); return; }
   if(k === 'all'){ lifeArea = null; openSheet('life'); renderIa2Dock(); return; }
@@ -9753,7 +9828,7 @@ async function worldLoadDay(d){
 
 // ---- map ----
 // .114 (TD-00162): a clean 2D GIS map. Three basemaps: Dark (OpenFreeMap dark, quieted), Light (OpenFreeMap Positron gray canvas), Imagery (Esri World Imagery).
-const W_BASEMAPS = { dark:'Dark', light:'Light', imagery:'Imagery' };
+const W_BASEMAPS = { dark:'Dark', light:'Light', imagery:'Satellite' };
 function worldStyleFrom(style){
   const s = JSON.parse(JSON.stringify(style));
   s.layers = s.layers.map(l=>{
@@ -9779,16 +9854,27 @@ async function worldSetBasemap(base){
   const map = WORLD.map; if(!map || !W_BASEMAPS[base]) return; WORLD.prefs.basemap = base; try{ localStorage.setItem('otto.world.layers', JSON.stringify(WORLD.prefs)); }catch(e){}
   document.getElementById('world')?.classList.toggle('base-light', base === 'light');
   const style = await worldFetchStyle(base);
-  map.once('style.load', ()=>{ worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldApplyPrefs(); worldSetData(); worldApplyTime(WORLD.T); worldRefreshHistoryLayers().catch(()=>{}); if(WORLD.data && WORLD.extras) worldRenderExtras(); });
+  map.once('style.load', ()=>{ worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldAddLayersGis(); worldSetGisData(); worldApplyPrefs(); worldSetData(); worldApplyTime(WORLD.T); worldRefreshHistoryLayers().catch(()=>{}); if(WORLD.data && WORLD.extras) worldRenderExtras(); });
   map.setStyle(style, { diff:false }); worldRenderLayers();
 }
 function worldBuildDom(){
   if(document.getElementById('world')) return;
   const w = document.createElement('div'); w.id = 'world'; w.className = 'world';
   w.innerHTML = `<div id="wMap" class="w-map" role="region" aria-label="Map of your day"></div><div class="w-tint" id="wTint" aria-hidden="true"></div><div class="w-wx" id="wWx" aria-hidden="true"></div>
-    <div class="w-top"><button type="button" class="w-sum" id="wSum" data-wdaycard aria-label="Your day: weather, plan vs actual, workouts"><b id="wSumDay">Today</b><span id="wSumLine">Loading your day…</span></button>
-      <button type="button" class="w-iconbtn" data-wlayers aria-label="Map layers" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button></div>
-    <div class="w-layers" id="wLayers" hidden></div>
+    <div class="w-top"><button type="button" class="w-iconbtn w-laybtn" data-wlayers aria-label="Layers" aria-expanded="false" aria-controls="wLayers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+      <div class="w-search" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+        <input id="wQ" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search places, things, addresses" aria-label="Search the map" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wResults">
+        <button type="button" class="w-qx" data-wqclear aria-label="Clear search" hidden>✕</button>
+        <div class="w-results" id="wResults" role="listbox" aria-label="Search results" hidden></div></div></div>
+    <button type="button" class="w-sum" id="wSum" data-wdaycard aria-label="Your day: weather, plan vs actual, workouts"><b id="wSumDay">Today</b><span id="wSumLine">Loading your day…</span></button>
+    <aside class="w-layers" id="wLayers" aria-label="Layers" hidden></aside>
+    <nav class="w-rail" id="wRail" aria-label="Map tools"><div class="w-rail-g">
+      <button type="button" class="w-rb" data-wbasemenu aria-label="Basemap" aria-expanded="false" aria-controls="wBasePop"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13M15 6.5v13"/></svg></button>
+      <button type="button" class="w-rb" data-wlocate aria-label="Show my location" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg></button></div>
+      <div class="w-rail-g" id="wRailTools">
+      <button type="button" class="w-rb" data-wfit aria-label="Fit the day"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+      <button type="button" class="w-rb" data-wglobe aria-label="Trips" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5L3 11l1.5-1.5 7.5.5 4.5-5c1-1 2.6-1.4 3.2-.7.7.6.3 2.2-.7 3.2l-5 4.5.5 7.5L13 21l-2.5-7.5z"/></svg></button></div></nav>
+    <div class="w-basepop" id="wBasePop" role="group" aria-label="Basemap" hidden></div>
     <section class="w-card" id="wCard" hidden aria-live="polite"></section>
     <div class="w-bar" id="wBar">
       <div class="w-barrow"><button type="button" class="w-step" data-wday="-1" aria-label="Previous day">‹</button><button type="button" class="w-daylbl" id="wDayLbl" data-wdays aria-expanded="false" aria-controls="wDays"></button><button type="button" class="w-step" data-wday="1" aria-label="Next day">›</button>
@@ -9815,9 +9901,9 @@ async function initWorld(){
     WORLD.map = map;
     map.on('error', e=>{ if(e && e.error && !/tile|404|Failed to fetch|NetworkError|sprite|glyph/i.test(String(e.error.message || e.error))) console.warn('map', e.error); });
     await new Promise(res=>{ let done = false; const go = ()=>{ if(!done){ done = true; res(); } }; map.once('style.load', go); map.once('load', go); setTimeout(()=>{ if(map.isStyleLoaded && map.getStyle()) go(); }, 6000); });   // a missing sprite or glyph mustn't keep the map blank
-    worldAddLayers(); worldAddLayers2(); worldAddLayers3(); WORLD.ready = true; worldApplyPrefs(); worldRefreshHistoryLayers().then(worldSummary).catch(e=>console.warn('history layers', e)); Promise.all([worldLoadLife(), worldLoadAll()]).then(worldRenderLife).catch(e=>console.warn('life markers', e));
+    worldAddLayers(); worldAddLayers2(); worldAddLayers3(); worldAddLayersGis(); WORLD.ready = true; worldWideInit(); worldLoadGis(); worldApplyPrefs(); worldRefreshHistoryLayers().then(worldSummary).catch(e=>console.warn('history layers', e)); Promise.all([worldLoadLife(), worldLoadAll()]).then(worldRenderLife).catch(e=>console.warn('life markers', e));
     map.on('click', worldOnMapClick);
-    ['w-buy','w-pillar','w-route-hit'].forEach(id=>{ map.on('mouseenter', id, ()=>{ map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', id, ()=>{ map.getCanvas().style.cursor = ''; }); });
+    ['w-buy','w-pillar','w-route-hit','w-asset','w-asset-agg','w-place','w-spend'].forEach(id=>{ map.on('mouseenter', id, ()=>{ map.getCanvas().style.cursor = 'pointer'; }); map.on('mouseleave', id, ()=>{ map.getCanvas().style.cursor = ''; }); });
     map.on('zoom', ()=> document.getElementById('world')?.classList.toggle('far', map.getZoom() < 12.2));
     await worldShowDay(WORLD.day, { fit:true });
   }catch(err){ WORLD.failed = true; WORLD._init = false; const f = document.getElementById('wFail'); if(f){ f.hidden = false; f.innerHTML = `<b>The map couldn't load.</b><span>${esc(err.message || 'Check your connection.')}</span><button type="button" class="save-btn" data-wretry>Try again</button>`; } }
@@ -9867,7 +9953,7 @@ function worldSummary(){
 }
 function worldFit(){
   const map = WORLD.map, data = WORLD.data; if(!map || !data) return;
-  const pad = { top:130, bottom:230, left:50, right:50 };
+  const pad = wPad();
   if(data.coords.length > 1){ const b = data.coords.reduce((bb, c)=>bb.extend(c), new maplibregl.LngLatBounds(data.coords[0], data.coords[0])); map.fitBounds(b, { padding:pad, maxZoom:15.2, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
   else { const c = data.coords[0] || (data.last ? [data.last.lon, data.last.lat] : null) || (WORLD.all && WORLD.all.visits.length ? [Number(WORLD.all.visits.at(-1).lon), Number(WORLD.all.visits.at(-1).lat)] : HOME_LL); map.easeTo({ center:c, zoom:14, pitch:0, bearing:0, duration: reduceMotion() ? 0 : 900 }); }
 }
@@ -9925,20 +10011,14 @@ function worldApplyPrefs(){
   if(WORLD.data) worldApplyLight(worldLightAt(WORLD.T));
   worldApplyPrefs2();
 }
-function worldRenderLayers(){
-  const el = document.getElementById('wLayers'), P = WORLD.prefs;
-  const rows = [['route','Route','by speed: walk, town, drive'], ['stops','Stops','circle size = time spent'], ['money','Purchases','size = amount'], ['worn','Worn paths','everywhere you go, brighter = recent'], ['fog','Fog of war','unexplored areas stay dark'], ['hexes','Money hexes','90 days of spending, darker = more'], ['zones','Zones','your drawn areas with 90-day totals'], ['life','People, car & homes','people at their places, fuel and service stops, apartments'], ['wx','Weather','temperature in the clock'], ['ghostWeek','Last week','same day last week as a dashed line'], ['ghostYear','Last year','this day last year (fills in from next fall)']];
-  const bm = P.basemap || 'dark';
-  el.innerHTML = `<div class="w-lay-head">Basemap</div><div class="w-base" role="group" aria-label="Basemap">${Object.entries(W_BASEMAPS).map(([k, t])=>`<button type="button" data-wbase="${k}" aria-pressed="${bm === k}">${t}</button>`).join('')}</div><div class="w-lay-head">Layers</div>` + rows.map(([k, t, s])=>`<label class="w-lay"><input type="checkbox" data-wpref="${k}" ${P[k] ? 'checked' : ''}><span><b>${t}</b>${s ? `<i>${s}</i>` : ''}</span></label>`).join('')
-    + `<button type="button" class="w-act w-globebtn" data-wglobe>${WORLD.globe ? 'Back to the day' : '✈️ Trips map'}</button><div class="w-legend">${Object.entries(W_MODE).filter(([k])=>k !== 'still').map(([k, c])=>`<span><i style="background:${c}"></i>${W_MODE_LABEL[k]}</span>`).join('')}</div>`;
-}
+function worldRenderLayers(){ worldRenderPanel(); }   // .115: the GIS layers panel (worldRenderPanel) replaced the old popover
 
 // ---- cards ----
 function worldOpenCard(html, sel){
   WORLD.sel = sel || null; const c = document.getElementById('wCard'); c.innerHTML = `<div class="w-card-grab" aria-hidden="true"></div><button type="button" class="w-card-x" data-wclose aria-label="Close">✕</button>${html}`;
   c.hidden = false; requestAnimationFrame(()=>c.classList.add('show')); document.getElementById('world').classList.add('carding'); worldApplyTime(WORLD.T);
 }
-function worldCloseCard(quiet){ const c = document.getElementById('wCard'); if(!c) return; WORLD.sel = null; c.classList.remove('show'); c.hidden = true; document.getElementById('world')?.classList.remove('carding');
+function worldCloseCard(quiet){ const c = document.getElementById('wCard'); if(!c) return; WORLD.sel = null; if(typeof worldSetGisData === 'function') worldSetGisData(); c.classList.remove('show'); c.hidden = true; document.getElementById('world')?.classList.remove('carding');
   if(WORLD.map && WORLD.map.getSource('w-leg')) WORLD.map.getSource('w-leg').setData({ type:'FeatureCollection', features:[] }); if(!quiet) worldApplyTime(WORLD.T); }
 function worldPlaceCard(s){
   const all = WORLD.all, loc = s.v.location_id && all.locations.find(x=>x.id === s.v.location_id);
@@ -9987,6 +10067,7 @@ function worldLegCard(L){
     <div class="w-acts"><button type="button" class="w-act" data-wreplay="${L.a}:${L.b}">Replay this trip</button><button type="button" class="w-act" data-wask>Ask Otto</button></div>`;
 }
 function worldOnMapClick(e){
+  if(typeof worldGisClick === 'function' && worldGisClick(e)) return;
   const map = WORLD.map, hit = map.queryRenderedFeatures(e.point, { layers:['w-buy','w-pillar','w-route-hit','w-hex','w-zone-fill'].filter(id=>map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none') });
   const f = hit[0]; if(!f){ if(!document.getElementById('wCard').hidden) worldCloseCard(); return; }
   if(f.layer.id === 'w-buy'){ const b = WORLD.data.buys[f.properties.i]; worldOpenCard(worldBuyCard(b), { kind:'purchase', i:b.i, code: 'TX-' + b.t.id, title: b.t.merchant || b.t.description }); return; }
@@ -10031,8 +10112,8 @@ document.addEventListener('click', async e=>{
   if(e.target.closest('[data-wplay]')){ if(WORLD.playing) worldStop(); else worldPlay(); return; }
   if(e.target.closest('[data-wfit]')){ worldFit(); return; }
   if(e.target.closest('[data-wdaycard]')){ if(WORLD.globe){ worldGlobe(false); return; } if(WORLD.data) worldOpenCard(worldDayCard(), { kind:'day', title: WORLD.day }); return; }
-  const ly = e.target.closest('[data-wlayers]'); if(ly){ const p = document.getElementById('wLayers'), on = p.hidden; if(on) worldRenderLayers(); p.hidden = !on; ly.setAttribute('aria-expanded', String(on)); return; }
-  if(!e.target.closest('#wLayers') && !document.getElementById('wLayers').hidden){ document.getElementById('wLayers').hidden = true; document.querySelector('[data-wlayers]')?.setAttribute('aria-expanded', 'false'); }
+  const ly = e.target.closest('[data-wlayers]'); if(ly){ worldPanel(document.getElementById('wLayers').hidden); return; }
+  if(!WORLD.wide && !e.target.closest('#wLayers') && !document.getElementById('wLayers').hidden) worldPanel(false);
   const pin = e.target.closest('[data-wstop]'); if(pin){ const s = WORLD.data.stops[Number(pin.dataset.wstop)]; worldOpenCard(worldPlaceCard(s), { kind:'stop', i:s.i, code:s.v.code, title:s.name }); return; }
   if(e.target.closest('[data-wclose]')){ worldCloseCard(); return; }
   if(e.target.closest('[data-wask]')){ openChatWith(''); return; }
@@ -10058,7 +10139,7 @@ document.addEventListener('click', async e=>{
     catch(err){ showNotice(`Couldn't change it: ${err.message}`); } return; }
 });
 document.addEventListener('change', e=>{ const p = e.target.closest('[data-wpref]'); if(!p) return; const k = p.dataset.wpref; WORLD.prefs[k] = p.checked; try{ localStorage.setItem('otto.world.layers', JSON.stringify(WORLD.prefs)); }catch(err){} worldApplyPrefs();
-  if(['ghostWeek','ghostYear','wx'].includes(k) && WORLD.day) worldLoadExtras(WORLD.day).then(()=>worldRenderExtras()); if(k === 'life') worldRenderLife(); });
+  if(['ghostWeek','ghostYear','wx'].includes(k) && WORLD.day) worldLoadExtras(WORLD.day).then(()=>worldRenderExtras()); if(['people','apts','car'].includes(k)) worldRenderLife(); worldPanelCounts(); });
 document.addEventListener('input', e=>{ if(e.target.id !== 'wT') return; worldStop(); const v = Math.min(Number(e.target.value), WORLD.maxT || 1440); if(v !== Number(e.target.value)) e.target.value = String(Math.round(v)); worldSetTime(v); });
 document.addEventListener('keydown', e=>{ if(e.key === 'Escape'){ if(WORLD.menu){ worldToggleMenu(false); document.getElementById('worldO')?.focus(); } else if(!sheetArea && !document.body.classList.contains('chatting') && !document.getElementById('wCard')?.hidden) worldCloseCard(); } });
 (function worldDaySwipe(){ let x0 = null; document.addEventListener('touchstart', e=>{ const t = e.target.closest('.w-barrow'); x0 = t ? e.touches[0].clientX : null; }, { passive:true });
@@ -10148,6 +10229,7 @@ function worldApplyPrefs2(){
   const vis = (ids, on) => ids.forEach(id=>{ if(map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); });
   vis(['w-worn'], P.worn); vis(['w-zone-fill','w-zone-line','w-zone-lbl'], P.zones); vis(['w-hex'], P.hexes);
   if(P.fog && !map.getLayer('w-fog')) worldBuildFog(); vis(['w-fog'], P.fog);
+  if(typeof worldApplyGis === 'function') worldApplyGis();
 }
 function worldHexCard(b){
   const top = Object.entries(b.merch).sort((a, c)=>c[1] - a[1]).slice(0, 5), cats = Object.entries(b.cats).sort((a, c)=>c[1] - a[1]);
@@ -10304,11 +10386,11 @@ function worldLifeItems(){
   return out;
 }
 function worldRenderLife(){
-  (WORLD.lifeMarkers || []).forEach(m=>m.remove()); WORLD.lifeMarkers = []; if(!WORLD.map || !WORLD.prefs.life) return;
-  WORLD.lifeItems = worldLifeItems();
-  WORLD.lifeMarkers = WORLD.lifeItems.map((it, i)=>{ const el = document.createElement('button'); el.type = 'button'; el.className = 'w-life ' + it.k; el.dataset.wlife = String(i);
+  (WORLD.lifeMarkers || []).forEach(m=>m.remove()); WORLD.lifeMarkers = []; if(!WORLD.map) return;
+  WORLD.lifeItems = worldLifeItems(); const P = WORLD.prefs, on = it => it.k === 'person' ? P.people : it.k === 'apartment' ? P.apts : P.car;
+  WORLD.lifeMarkers = WORLD.lifeItems.map((it, i)=>{ if(!on(it)) return null; const el = document.createElement('button'); el.type = 'button'; el.className = 'w-life ' + it.k; el.dataset.wlife = String(i);
     el.setAttribute('aria-label', `${it.k === 'person' ? '' : it.k + ': '}${it.label}`); el.innerHTML = `<span aria-hidden="true">${esc(it.ico)}</span>${it.k === 'apartment' ? `<b>${esc(it.label)}</b>` : ''}`;
-    return new maplibregl.Marker({ element:el, anchor:'center' }).setLngLat(it.ll).addTo(WORLD.map); });
+    return new maplibregl.Marker({ element:el, anchor:'center' }).setLngLat(it.ll).addTo(WORLD.map); }).filter(Boolean);
 }
 function worldLifeCard(it){
   const r = it.r, all = WORLD.all;
@@ -10355,18 +10437,13 @@ async function worldTripName(t){
     t.name = [a.city || a.town || a.village || a.county, a.state].filter(Boolean).join(', ') || 'Trip'; try{ localStorage.setItem(key, t.name); }catch(e){} }catch(e){ t.name = 'Trip'; }
   return t.name;
 }
-async function worldGlobe(on){
-  const map = WORLD.map; if(!map) return; WORLD.globe = on; document.getElementById('world').classList.toggle('globe', on);
-  (WORLD.tripMarkers || []).forEach(m=>m.remove()); WORLD.tripMarkers = [];
-  const vis = v => ['w-arc','w-arc-glow'].forEach(id=>map.setLayoutProperty(id, 'visibility', v));
-  if(!on){ vis('none'); worldApplyPrefs(); worldFit(); return; }
-  const home = worldHomeLL(), trips = worldDetectTrips(); WORLD.trips = trips;
-  map.getSource('w-arcs').setData({ type:'FeatureCollection', features: trips.map(t=>({ type:'Feature', properties:{}, geometry:{ type:'LineString', coordinates: worldArc(home, t.ll) } })) }); vis('visible');
-  WORLD.tripMarkers = trips.map((t, i)=>{ const el = document.createElement('button'); el.type = 'button'; el.className = 'w-pin trip'; el.dataset.wtrip = String(i);
-    el.innerHTML = `<span class="w-pin-ico" aria-hidden="true">✈️</span><span class="w-pin-txt"><b>${esc(t.name || '…')}</b><i>${new Date(t.start + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' })}</i></span>`;
-    worldTripName(t).then(n=>{ const b = el.querySelector('b'); if(b) b.textContent = n; el.setAttribute('aria-label', `Trip to ${n}`); });
-    return new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat(t.ll).addTo(map); });
-  if(trips.length){ const b = trips.reduce((bb, t)=>bb.extend(t.ll), new maplibregl.LngLatBounds(home, home)); map.fitBounds(b, { padding:{ top:140, bottom:240, left:60, right:60 }, maxZoom:9, duration: reduceMotion() ? 0 : 1200 }); } else map.easeTo({ center:home, zoom:7, duration: reduceMotion() ? 0 : 900 });
+async function worldGlobe(on){   // .115: the rail's Trips button. The trips themselves are a layer (worldTripsLayer); this zooms out to them.
+  const map = WORLD.map; if(!map) return; WORLD.globe = on; document.getElementById('world').classList.toggle('globe', on); document.querySelector('[data-wglobe]')?.setAttribute('aria-pressed', String(on));
+  if(on && !WORLD.hist) await worldLoadHistory().catch(()=>{});
+  worldTripsLayer(on || !!WORLD.prefs.trips);
+  if(!on){ worldApplyPrefs(); worldFit(); return; }
+  const home = worldHomeLL(), trips = WORLD.trips || [];
+  if(trips.length){ const b = trips.reduce((bb, t)=>bb.extend(t.ll), new maplibregl.LngLatBounds(home, home)); map.fitBounds(b, { padding:wPad(), maxZoom:9, duration: reduceMotion() ? 0 : 1200 }); } else map.easeTo({ center:home, zoom:7, duration: reduceMotion() ? 0 : 900 });
   showNotice(trips.length ? `${trips.length} trip${trips.length === 1 ? '' : 's'} found in your history.` : 'No trips more than 60 km from home yet.');
 }
 function worldTripCard(t){
@@ -10383,9 +10460,340 @@ document.addEventListener('click', e=>{
   const sk = e.target.closest('[data-wseek]'); if(sk){ worldStop(); worldSetTime(Math.min(Number(sk.dataset.wseek), WORLD.maxT)); return; }
   if(e.target.closest('[data-wplayday]')){ worldCloseCard(); worldPlay(0); return; }
   if(e.target.closest('[data-wfitday]')){ worldCloseCard(); worldFit(); return; }
-  if(e.target.closest('[data-wglobe]')){ document.getElementById('wLayers').hidden = true; worldGlobe(!WORLD.globe); return; }
+  if(e.target.closest('[data-wglobe]')){ if(!WORLD.wide) worldPanel(false); worldGlobe(!WORLD.globe); return; }
   const tp = e.target.closest('[data-wtrip]'); if(tp){ const t = WORLD.trips[Number(tp.dataset.wtrip)]; if(t) worldOpenCard(worldTripCard(t), { kind:'trip', title:t.name }); return; }
   const td = e.target.closest('[data-wtripday]'); if(td){ const d = td.dataset.wtripday; worldGlobe(false); worldShowDay(d, { fit:true }); return; }
+});
+
+// ===================== GIS map (.115, TD-00178) =====================
+// Layout borrowed from desktop GIS and Apple Maps: a layers panel grouped into feature classes on the left (like the ArcGIS Pro /
+// QGIS table of contents: group checkbox, per-class swatch and count), Apple Maps' stacked tool buttons on the right, and one search
+// box on top over your places, things, people, trips, purchases, tasks, days and street addresses (OpenStreetMap Nominatim).
+// On iPad landscape and desktop (≥ 900 px) the panel docks open beside the map.
+const W_CLASS_ORDER = ['Electronics','Musical Instrument','Furniture','Sporting Goods','Clothing','Accessory','Jewelry','Vehicle','Tools','Kitchen'];
+const W_CLASS_COLORS = ['#5EB1FF','#E3B451','#C59BFF','#3FBFA2','#FF8A65','#F48FB1','#4DD0E1','#9CCC65','#FFD54F','#B0BEC5'];
+function wClassColor(c){ c = c || 'Other'; let i = W_CLASS_ORDER.indexOf(c); if(i < 0){ i = 0; for(const ch of c) i = (i*31 + ch.charCodeAt(0)) >>> 0; i %= W_CLASS_COLORS.length; } return W_CLASS_COLORS[i]; }
+(function(){ const P = WORLD.prefs; ['places','people','apts','car'].forEach(k=>{ if(P[k] == null) P[k] = P.life !== false; }); if(P.trips == null) P.trips = false; if(!P.open) P.open = { day:true, things:true }; })();
+const wPrefOn = k => { const v = WORLD.prefs[k]; return v == null ? /^a:/.test(k) : !!v; };
+function wSavePrefs(){ try{ localStorage.setItem('otto.world.layers', JSON.stringify(WORLD.prefs)); }catch(e){} }
+function wPad(){ const docked = WORLD.wide && !document.getElementById('wLayers')?.hidden; return { top: docked ? 90 : 160, bottom: 250, left: docked ? 380 : 40, right: 80 }; }
+const W_WIDE_MQ = window.matchMedia ? matchMedia('(min-width: 900px)') : { matches:false };
+function worldWideInit(){
+  const apply = ()=>{ WORLD.wide = !!W_WIDE_MQ.matches; const w = document.getElementById('world'); if(!w) return; w.classList.toggle('wide', WORLD.wide); worldPanel(WORLD.wide && WORLD.prefs.panel !== false, true); };
+  if(!WORLD._mq && W_WIDE_MQ.addEventListener){ WORLD._mq = true; W_WIDE_MQ.addEventListener('change', apply); }
+  apply();
+}
+function worldPanel(open, quiet){
+  const p = document.getElementById('wLayers'); if(!p) return; if(open) worldRenderPanel(); p.hidden = !open;
+  document.querySelector('.w-laybtn')?.setAttribute('aria-expanded', String(open)); document.getElementById('world')?.classList.toggle('panel-off', !open);
+  if(WORLD.wide && !quiet){ WORLD.prefs.panel = open; wSavePrefs(); }
+  if(!quiet){ if(open && !WORLD.wide) setTimeout(()=>p.querySelector('button, input')?.focus(), 30); else if(!open) document.querySelector('.w-laybtn')?.focus(); }
+  if(WORLD.map) requestAnimationFrame(()=>WORLD.map.resize());
+}
+
+// ---- data: things (assets) with coordinates, spending by category ----
+function worldAssetPlace(a){
+  const l = a.location; a.place = l ? l.name : null; a.own = a.location_lat != null && a.location_lng != null;
+  a.base = a.own ? [Number(a.location_lng), Number(a.location_lat)] : (l && l.lat != null ? [Number(l.lng), Number(l.lat)] : null); a.ll = a.base;
+}
+async function worldLoadAssets(force){
+  if(WORLD.assets && !force) return WORLD.assets;
+  let rows = []; try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/assets?select=id,code,item,category,sub_category,brand,model,condition,color,status,estimated_value,purchase_price,location_id,location_note,location_lat,location_lng,location_source,location_updated_at,location:locations(name,lat,lng)&status=in.(owned,lost)&order=category.asc,item.asc&limit=2000`, { headers: authHeaders() }); rows = r.ok ? await r.json() : []; }catch(e){}
+  const byPlace = {};
+  rows.forEach(a=>{ worldAssetPlace(a); if(a.base && !a.own) (byPlace[a.location_id] = byPlace[a.location_id] || []).push(a); });
+  // things that only know their place sit in a small sunflower around it (6 m apart), so each one can be tapped
+  Object.values(byPlace).forEach(list=>list.forEach((a, k)=>{ const r = 6*Math.sqrt(k + .5), th = k*2.39996, [lon, lat] = a.base; a.ll = [lon + r*Math.cos(th)/(111320*Math.cos(lat*Math.PI/180)), lat + r*Math.sin(th)/111320]; }));
+  return WORLD.assets = rows;
+}
+function worldSpendRows(){
+  const all = WORLD.all; if(!all) return []; const since = isoAddDays(localToday(), -89);
+  return all.txns.filter(t=>Number(t.amount_cents) < 0 && !t.exclude_from_budget && (t.authorized_date || t.transaction_date) >= since).map(t=>({ t, cat: spendCat(t), amt: -Number(t.amount_cents), ll:[Number(t.location_lon), Number(t.location_lat)] }));
+}
+function worldSpendCats(){ const m = {}; worldSpendRows().forEach(r=>{ const c = m[r.cat] || (m[r.cat] = { n:0, sum:0 }); c.n++; c.sum += r.amt; }); return Object.entries(m).sort((a, b)=>b[1].sum - a[1].sum); }
+function worldLoadGis(){
+  return WORLD._gisP || (WORLD._gisP = Promise.all([worldLoadAll(), worldLoadAssets(), worldLoadLife()]).then(()=>{ worldSetGisData(); worldApplyGis();
+    const p = document.getElementById('wLayers'); if(p && !p.hidden && !p.contains(document.activeElement)) worldRenderPanel(); else worldPanelCounts(); }).catch(e=>console.warn('gis data', e)));
+}
+
+// ---- layers ----
+function worldAddLayersGis(){
+  const map = WORLD.map, empty = { type:'FeatureCollection', features:[] }; if(!map || map.getSource('w-assets')) return; WORLD.tripsShown = null;
+  ['w-assets','w-asset-agg','w-places','w-spend','w-me-acc'].forEach(id=>map.addSource(id, { type:'geojson', data:empty }));
+  const before = map.getLayer('w-you-halo') ? 'w-you-halo' : undefined, font = ['Noto Sans Regular'];
+  map.addLayer({ id:'w-me-acc', type:'fill', source:'w-me-acc', paint:{ 'fill-color':'#3D8BFF', 'fill-opacity':.12 } }, before);
+  map.addLayer({ id:'w-spend', type:'circle', source:'w-spend', paint:{ 'circle-radius':['interpolate',['linear'],['zoom'], 10,['*',.5,['get','r']], 15,['get','r']], 'circle-color':['get','c'], 'circle-opacity':.5, 'circle-stroke-color':['get','c'], 'circle-stroke-width':1.2 } }, before);
+  map.addLayer({ id:'w-place', type:'circle', source:'w-places', paint:{ 'circle-radius':['interpolate',['linear'],['zoom'], 10,3, 16,6], 'circle-color':'#0B0C0A', 'circle-stroke-color':'#F1F4EA', 'circle-stroke-width':2 } }, before);
+  map.addLayer({ id:'w-place-lbl', type:'symbol', source:'w-places', minzoom:12.5, layout:{ 'text-field':['get','name'], 'text-font':font, 'text-size':12, 'text-offset':[0, 1], 'text-anchor':'top', 'text-optional':true }, paint:{ 'text-color':'#E9EDE2', 'text-halo-color':'#0B0C0A', 'text-halo-width':1.6 } }, before);
+  map.addLayer({ id:'w-asset-agg', type:'circle', source:'w-asset-agg', maxzoom:16, paint:{ 'circle-radius':['interpolate',['linear'],['get','n'], 1,9, 30,17], 'circle-color':['get','c'], 'circle-stroke-color':'#0B0C0A', 'circle-stroke-width':2 } }, before);
+  map.addLayer({ id:'w-asset-agg-n', type:'symbol', source:'w-asset-agg', maxzoom:16, layout:{ 'text-field':['to-string',['get','n']], 'text-font':font, 'text-size':11, 'text-allow-overlap':true }, paint:{ 'text-color':'#0B0C0A' } }, before);
+  map.addLayer({ id:'w-asset', type:'circle', source:'w-assets', minzoom:16, paint:{ 'circle-radius':['interpolate',['linear'],['zoom'], 16,5, 19,9], 'circle-color':['get','c'], 'circle-stroke-color':['case',['get','sel'],'#FFFFFF','#0B0C0A'], 'circle-stroke-width':['case',['get','sel'],3,1.5] } }, before);
+  map.addLayer({ id:'w-asset-lbl', type:'symbol', source:'w-assets', minzoom:17.5, layout:{ 'text-field':['get','item'], 'text-font':font, 'text-size':11, 'text-offset':[0, 1.1], 'text-anchor':'top', 'text-optional':true }, paint:{ 'text-color':'#F1F4EA', 'text-halo-color':'#0B0C0A', 'text-halo-width':1.5 } }, before);
+}
+function worldSetGisData(){
+  const map = WORLD.map; if(!map || !map.getSource('w-assets')) return; const P = WORLD.prefs, sel = WORLD.sel, F = WORLD.gisFc = {}, fc = features => ({ type:'FeatureCollection', features });
+  const A = (WORLD.assets || []).filter(a=>a.ll && wPrefOn('a:' + (a.category || 'Other')));
+  map.getSource('w-assets').setData(F.assets = fc(A.map(a=>({ type:'Feature', properties:{ id:a.id, item:a.item, c: wClassColor(a.category), sel: !!(sel && sel.kind === 'thing' && sel.id === a.id) }, geometry:{ type:'Point', coordinates:a.ll } }))));
+  const agg = {}; A.forEach(a=>{ const k = a.own ? 'a' + a.id : 'p' + a.location_id, g = agg[k] || (agg[k] = { ll:a.base, n:0, cats:{} }); g.n++; const c = a.category || 'Other'; g.cats[c] = (g.cats[c] || 0) + 1; });
+  map.getSource('w-asset-agg').setData(F.agg = fc(Object.entries(agg).map(([k, g])=>({ type:'Feature', properties:{ k, n:g.n, c: wClassColor(Object.entries(g.cats).sort((x, y)=>y[1] - x[1])[0][0]) }, geometry:{ type:'Point', coordinates:g.ll } }))));
+  const locs = P.places && WORLD.all ? WORLD.all.locations.filter(l=>l.lat != null) : [];
+  map.getSource('w-places').setData(F.places = fc(locs.map(l=>({ type:'Feature', properties:{ id:l.id, name:l.name }, geometry:{ type:'Point', coordinates:[Number(l.lng), Number(l.lat)] } }))));
+  const cats = new Set(Object.keys(P).filter(k=>/^s:/.test(k) && P[k]).map(k=>k.slice(2)));
+  map.getSource('w-spend').setData(F.spend = fc(cats.size ? worldSpendRows().filter(r=>cats.has(r.cat)).map(r=>({ type:'Feature', properties:{ id:r.t.id, r: Math.min(26, 4 + Math.sqrt(r.amt/100)*1.8), c: spendColor(r.cat) }, geometry:{ type:'Point', coordinates:r.ll } })) : []));
+}
+function worldApplyGis(){ worldSetGisData(); worldTripsLayer(!!WORLD.prefs.trips || !!WORLD.globe); }
+// trips & vacations as a layer: arcs from home and a pin per trip (the rail's Trips button also zooms out to them)
+function worldTripsLayer(show){
+  const map = WORLD.map; if(!map || !map.getLayer('w-arc')) return;
+  if(WORLD.tripsShown === show) return; WORLD.tripsShown = show;
+  (WORLD.tripMarkers || []).forEach(m=>m.remove()); WORLD.tripMarkers = [];
+  ['w-arc','w-arc-glow'].forEach(id=>map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'));
+  if(!show || !WORLD.hist) { if(show) WORLD.tripsShown = null; return; }
+  const home = worldHomeLL(), trips = worldDetectTrips(); WORLD.trips = trips;
+  map.getSource('w-arcs').setData({ type:'FeatureCollection', features: trips.map(t=>({ type:'Feature', properties:{}, geometry:{ type:'LineString', coordinates: worldArc(home, t.ll) } })) });
+  WORLD.tripMarkers = trips.map((t, i)=>{ const el = document.createElement('button'); el.type = 'button'; el.className = 'w-pin trip'; el.dataset.wtrip = String(i);
+    el.innerHTML = `<span class="w-pin-ico" aria-hidden="true">✈️</span><span class="w-pin-txt"><b>${esc(t.name || '…')}</b><i>${new Date(t.start + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' })}</i></span>`;
+    worldTripName(t).then(n=>{ const b = el.querySelector('b'); if(b) b.textContent = n; el.setAttribute('aria-label', `Trip to ${n}`); });
+    return new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat(t.ll).addTo(map); });
+  worldPanelCounts();
+}
+
+// ---- the layers panel ----
+const W_CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function worldPanelGroups(){
+  const A = WORLD.assets || [], all = WORLD.all, life = all && WORLD.life ? worldLifeItems() : [];
+  const cls = {}; A.forEach(a=>{ const c = a.category || 'Other', x = cls[c] || (cls[c] = { n:0, off:0 }); x.n++; if(!a.ll) x.off++; });
+  const order = c => { const i = W_CLASS_ORDER.indexOf(c); return i < 0 ? 99 : i; }, lifeN = k => life.filter(x=>k === 'car' ? (x.k === 'fuel' || x.k === 'service') : x.k === k).length;
+  return [
+    { id:'day', title:'Your day', rows:[ { k:'route', t:'Route', sub:'colored by speed', c:`linear-gradient(90deg, ${W_MODE.walk}, ${W_MODE.local}, ${W_MODE.drive})`, shape:'line' }, { k:'stops', t:'Stops', sub:'size = time spent', c:'#3FBFA2' }, { k:'money', t:'Purchases', sub:'size = amount', c:'#E8AC45' },
+      { k:'ghostWeek', t:'Same day last week', c:'#8FB3C9', shape:'line' }, { k:'ghostYear', t:'Same day last year', c:'#B48CFF', shape:'line' }, { k:'wx', t:'Weather', sub:'temperature on the clock', c:'#5EB1FF' } ],
+      extra:`<div class="w-legend" aria-label="Route colors">${Object.entries(W_MODE).filter(([k])=>k !== 'still').map(([k, c])=>`<span><i style="background:${c}"></i>${W_MODE_LABEL[k]}</span>`).join('')}</div>` },
+    { id:'things', title:'Things', empty: WORLD.assets ? 'nothing saved yet' : 'loading…', rows: Object.entries(cls).sort((a, b)=>order(a[0]) - order(b[0]) || a[0].localeCompare(b[0]))
+      .map(([c, x])=>({ k:'a:' + c, t:c, sub: x.off ? `${x.off} not on the map yet` : '', c: wClassColor(c), shape:'dia', n:x.n }))
+      .concat([{ k:'trackers', t:'GPS trackers', sub:'None yet. A tracker moves its thing live.', c:'#6B7266', off:true }]) },
+    { id:'places', title:'Places & people', rows:[ { k:'places', t:'Saved places', c:'#F1F4EA', n: all ? all.locations.length : null }, { k:'people', t:'People', sub:'at their places', c:'#F2B8C6', n: lifeN('person') },
+      { k:'apts', t:'Apartments', c:'#9CCC65', n: lifeN('apartment') }, { k:'car', t:'Car: fuel & service', c:'#FFD54F', n: lifeN('car') } ] },
+    { id:'money', title:'Spending', rows: worldSpendCats().map(([c, x])=>({ k:'s:' + c, t:c, sub:`${x.n} purchase${x.n === 1 ? '' : 's'} in 90 days`, c: spendColor(c), n: money(x.sum).replace(/\.\d\d$/, '') }))
+      .concat([{ k:'hexes', t:'Money hexes', sub:'90 days, darker = more', c:'#E8AC45', shape:'dia' }, { k:'zones', t:'Zones', sub:'your drawn areas', c:'#D7FF3D' }]) },
+    { id:'travel', title:'Travel & history', rows:[ { k:'trips', t:'Trips & vacations', sub:'more than 60 km from home', c:'#D7FF3D', shape:'line', n: WORLD.trips ? WORLD.trips.length : null },
+      { k:'worn', t:'Worn paths', sub:'brighter = recent', c:'#3FBFA2' }, { k:'fog', t:'Fog of war', sub:'unexplored areas stay dark', c:'#3A3F3A' } ] } ];
+}
+function worldRenderPanel(){
+  const el = document.getElementById('wLayers'); if(!el) return; const st = el.scrollTop, open = WORLD.prefs.open || (WORLD.prefs.open = { day:true, things:true });
+  el.innerHTML = `<div class="w-lp-head"><h2>Layers</h2><button type="button" class="w-lp-x" data-wlayers aria-label="Hide layers">✕</button></div>` + worldPanelGroups().map(g=>{
+    const rows = g.rows.filter(r=>!r.off), on = rows.filter(r=>wPrefOn(r.k)).length, isOpen = !!open[g.id];
+    return `<section class="w-grp" aria-labelledby="wgh-${g.id}"><div class="w-grp-hd"><button type="button" class="w-grp-h" id="wgh-${g.id}" data-wgrp="${g.id}" aria-expanded="${isOpen}" aria-controls="wg-${g.id}">${W_CHEV}<b>${esc(g.title)}</b><i>${rows.length ? `${on} of ${rows.length} on` : esc(g.empty || 'none yet')}</i></button>${rows.length ? `<input type="checkbox" class="w-grp-all" data-wgrpall="${g.id}" aria-label="Show every layer in ${esc(g.title)}" ${on === rows.length ? 'checked' : ''} data-ind="${on > 0 && on < rows.length ? 1 : 0}">` : ''}</div>
+      <div class="w-grp-b" id="wg-${g.id}" ${isOpen ? '' : 'hidden'}>${g.rows.map(r=>`<label class="w-lay${r.off ? ' off' : ''}"><input type="checkbox" data-wpref="${esc(r.k)}" ${!r.off && wPrefOn(r.k) ? 'checked' : ''} ${r.off ? 'disabled' : ''}><i class="w-sw ${r.shape || 'dot'}" style="background:${r.c}" aria-hidden="true"></i><span><b>${esc(r.t)}</b>${r.sub ? `<i>${esc(r.sub)}</i>` : ''}</span>${r.n != null ? `<em>${esc(String(r.n))}</em>` : ''}</label>`).join('')}${g.extra || ''}</div></section>`; }).join('');
+  el.querySelectorAll('[data-ind="1"]').forEach(x=>{ x.indeterminate = true; }); el.scrollTop = st;
+}
+function worldPanelCounts(){
+  const el = document.getElementById('wLayers'); if(!el || el.hidden) return;
+  worldPanelGroups().forEach(g=>{ const rows = g.rows.filter(r=>!r.off), on = rows.filter(r=>wPrefOn(r.k)).length, h = el.querySelector(`#wgh-${g.id} i`), cb = el.querySelector(`[data-wgrpall="${g.id}"]`);
+    if(h && rows.length) h.textContent = `${on} of ${rows.length} on`; if(cb){ cb.checked = on === rows.length; cb.indeterminate = on > 0 && on < rows.length; } });
+}
+
+// ---- cards: a thing, a saved place, an address ----
+function worldAssetCard(a){
+  const v = parseFloat(a.estimated_value ?? a.purchase_price), c = wClassColor(a.category);
+  const where = a.own ? (a.location_source === 'tracker' ? `Tracker fix ${a.location_updated_at ? timeAgo(a.location_updated_at) : ''}` : `Pinned on the map${a.location_updated_at ? ' ' + new Date(a.location_updated_at).toLocaleDateString(undefined, { month:'short', day:'numeric' }) : ''}`)
+    : a.place ? `Shown at ${a.place} until you pin exactly where it is.` : 'Not on the map yet. Move the pin or stand next to it.';
+  return `<div class="w-card-kicker"><i class="w-dot" style="background:${c}; border-radius:2px; transform:rotate(45deg) scale(.85)"></i>${esc(a.category || 'Thing')}${a.sub_category ? ' · ' + esc(a.sub_category) : ''}${a.status === 'lost' ? ' · lost' : ''}</div>
+    <h2 class="w-card-title">${esc(a.item)}</h2><div class="w-card-sub">${esc([a.brand, a.model, a.color, a.condition].filter(Boolean).join(' · ') || a.code || '')}</div>
+    <div class="w-stats"><div><b>${isNaN(v) ? '—' : '$' + Math.round(v).toLocaleString()}</b><span>${a.estimated_value != null ? 'worth' : 'paid'}</span></div><div><b>${esc(a.place || (a.own ? 'Pinned' : '—'))}</b><span>place</span></div><div><b>${esc(a.code || '—')}</b><span>code</span></div></div>
+    <p class="w-note">${esc(where)}${a.location_note ? ' · ' + esc(a.location_note) : ''}</p>
+    <div class="w-acts"><button type="button" class="w-act" data-wapick="${a.id}">Move pin</button><button type="button" class="w-act" data-wahere="${a.id}">I'm next to it</button>${a.own && a.place ? `<button type="button" class="w-act" data-waback="${a.id}">Back to ${esc(a.place)}</button>` : ''}<button type="button" class="w-act quiet" data-wask>Ask Otto</button></div>`;
+}
+function worldOpenAsset(a){ worldOpenCard(worldAssetCard(a), { kind:'thing', id:a.id, code:a.code, title:a.item }); worldSetGisData(); }
+async function worldMoveAsset(a, ll, source, acc){
+  const keys = ['location_lat','location_lng','location_source','location_accuracy_m','location_updated_at'], old = Object.fromEntries(keys.map(k=>[k, a[k] ?? null]));
+  const apply = async body => { await ensureValidSession(); await patchRow('assets', a.id, body); Object.assign(a, body); worldAssetPlace(a); worldSetGisData(); worldOpenAsset(a); };
+  const body = ll ? { location_lat: +ll[1].toFixed(6), location_lng: +ll[0].toFixed(6), location_source: source, location_accuracy_m: acc == null ? null : Math.round(acc), location_updated_at: new Date().toISOString() }
+    : { location_lat:null, location_lng:null, location_source:null, location_accuracy_m:null, location_updated_at: new Date().toISOString() };
+  try{ await apply(body);
+    showNotice(ll ? `Moved ${a.item}. Tap to undo.` : `${a.item} is back at ${a.place}. Tap to undo.`, async ()=>{ document.getElementById('ottoNotice')?.classList.remove('show'); try{ await apply(old); showNotice('Undone.'); }catch(err){ showNotice(`Couldn't undo: ${err.message}`); } });
+  }catch(err){ showNotice(`Couldn't move it: ${err.message}`); }
+}
+function worldPlaceRecCard(l){
+  const all = WORLD.all, visits = all.visits.filter(v=>v.location_id === l.id), last = visits[visits.length - 1], people = all.people.filter(p=>p.location_id === l.id), things = (WORLD.assets || []).filter(a=>a.location_id === l.id);
+  const mins = visits.reduce((m, v)=>m + (Number(v.minutes) || 0), 0);
+  return `<div class="w-card-kicker">📍 Saved place${l.code ? ' · ' + esc(l.code) : ''}</div><h2 class="w-card-title">${esc(l.name)}</h2>${l.notes ? `<div class="w-card-sub">${esc(l.notes)}</div>` : ''}
+    <div class="w-stats"><div><b>${visits.length}</b><span>visits</span></div><div><b>${mins ? wDur(mins) : '—'}</b><span>time there</span></div><div><b>${things.length}</b><span>things here</span></div></div>
+    ${people.length ? `<div class="w-sect">People</div><div class="w-chips">${people.map(p=>`<span class="w-chip">${esc(p.name)}</span>`).join('')}</div>` : ''}
+    ${things.length ? `<div class="w-sect">Things here</div><div class="w-rows">${things.slice(0, 8).map(a=>`<button type="button" class="w-row" data-wasset="${a.id}"><span>${esc(a.item)}<i>${esc(a.category || '')}</i></span></button>`).join('')}${things.length > 8 ? `<div class="w-row static"><span><i>and ${things.length - 8} more: zoom in to see them all</i></span></div>` : ''}</div>` : ''}
+    <div class="w-acts">${last ? `<button type="button" class="w-act" data-wgoday="${isoOf(last.arrived_at)}">Last visit</button>` : ''}<button type="button" class="w-act quiet" data-wask>Ask Otto</button></div>`;
+}
+function worldOpenPlace(l){ worldOpenCard(worldPlaceRecCard(l), { kind:'place', code:l.code, title:l.name }); }
+function worldAddrCard(a){
+  const me = WORLD.me, home = worldHomeLL(), km = haversineKm({ lat:a.ll[1], lon:a.ll[0] }, me ? { lat:me.ll[1], lon:me.ll[0] } : { lat:home[1], lon:home[0] });
+  return `<div class="w-card-kicker">🔎 Address</div><h2 class="w-card-title">${esc(a.name)}</h2><div class="w-card-sub">${esc(a.full || '')}</div>
+    <div class="w-stats"><div><b>${wMiles(km)}</b><span>from ${me ? 'you' : 'home'}</span></div><div><b>${a.ll[1].toFixed(4)}</b><span>latitude</span></div><div><b>${a.ll[0].toFixed(4)}</b><span>longitude</span></div></div>
+    <div class="w-acts" id="wAddrActs"><button type="button" class="w-act" data-wsaveaddr>Save as a place</button><button type="button" class="w-act quiet" data-wask>Ask Otto</button></div>`;
+}
+function worldDropPin(a){
+  WORLD.qpin?.remove(); const el = document.createElement('div'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Pin: ' + a.name); el.innerHTML = '<i class="w-qpin"></i>';
+  WORLD.qpin = new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat(a.ll).addTo(WORLD.map); WORLD.qaddr = a;
+  worldOpenCard(worldAddrCard(a), { kind:'address', title:a.name });
+}
+async function worldGoTxn(id){
+  const t = WORLD.all.txns.find(x=>x.id === Number(id)); if(!t) return; const d = t.authorized_date || t.transaction_date;
+  if(d !== WORLD.day) await worldShowDay(d, { fit:false }); const b = WORLD.data.buys.find(x=>x.t.id === t.id);
+  if(b){ WORLD.map.easeTo({ center:[b.lon, b.lat], zoom:16, duration: reduceMotion() ? 0 : 700 }); worldOpenCard(worldBuyCard(b), { kind:'purchase', i:b.i, code:'TX-' + t.id, title:t.merchant || t.description }); }
+}
+function worldGisClick(e){
+  const map = WORLD.map, vis = ids => ids.filter(id=>map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
+  if(WORLD.pick){ const a = WORLD.pick; WORLD.pick = null; document.getElementById('world').classList.remove('picking'); worldMoveAsset(a, [e.lngLat.lng, e.lngLat.lat], 'manual'); return true; }
+  if(map.queryRenderedFeatures(e.point, { layers: vis(['w-buy','w-pillar']) }).length) return false;   // the day's own stops and purchases win
+  const f = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: vis(['w-asset','w-asset-agg','w-place','w-spend']) })[0]; if(!f) return false;
+  if(f.layer.id === 'w-asset'){ const a = WORLD.assets.find(x=>x.id === f.properties.id); if(a) worldOpenAsset(a); return true; }
+  if(f.layer.id === 'w-asset-agg'){ map.easeTo({ center:f.geometry.coordinates, zoom:18, duration: reduceMotion() ? 0 : 700 }); return true; }
+  if(f.layer.id === 'w-place'){ const l = WORLD.all.locations.find(x=>x.id === f.properties.id); if(l) worldOpenPlace(l); return true; }
+  if(f.layer.id === 'w-spend'){ worldGoTxn(f.properties.id); return true; }
+  return false;
+}
+
+// ---- tools: basemap, my location ----
+function worldBasePop(open){
+  const p = document.getElementById('wBasePop'), b = document.querySelector('[data-wbasemenu]'); if(!p) return; open = open == null ? p.hidden : open; const bm = WORLD.prefs.basemap || 'dark';
+  if(open) p.innerHTML = Object.entries(W_BASEMAPS).map(([k, t])=>`<button type="button" class="w-bt" data-wbase="${k}" aria-pressed="${bm === k}"><i class="bt-${k}" aria-hidden="true"></i>${t}</button>`).join('');
+  p.hidden = !open; b?.setAttribute('aria-expanded', String(open)); if(open) p.querySelector('[aria-pressed="true"]')?.focus();
+}
+function worldLocate(on){
+  on = on == null ? !WORLD.locOn : on; WORLD.locOn = on; document.querySelector('[data-wlocate]')?.setAttribute('aria-pressed', String(on));
+  if(WORLD.locWatch != null){ navigator.geolocation.clearWatch(WORLD.locWatch); WORLD.locWatch = null; }
+  if(!on){ WORLD.meMarker?.remove(); WORLD.meMarker = null; WORLD.map?.getSource('w-me-acc')?.setData({ type:'FeatureCollection', features:[] }); return; }
+  if(!navigator.geolocation){ showNotice("This browser can't share your location."); worldLocate(false); return; }
+  let first = true;
+  WORLD.locWatch = navigator.geolocation.watchPosition(p=>{
+    const ll = [p.coords.longitude, p.coords.latitude]; WORLD.me = { ll, acc:p.coords.accuracy, heading:p.coords.heading, speed:p.coords.speed, t:Date.now() }; if(!WORLD.map) return;
+    if(!WORLD.meMarker){ const el = document.createElement('div'); el.className = 'w-me'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'You are here'); WORLD.meMarker = new maplibregl.Marker({ element:el }).setLngLat(ll).addTo(WORLD.map); } else WORLD.meMarker.setLngLat(ll);
+    WORLD.map.getSource('w-me-acc')?.setData({ type:'FeatureCollection', features:[{ type:'Feature', properties:{}, geometry:{ type:'Polygon', coordinates:[wCircle(ll[0], ll[1], Math.max(5, p.coords.accuracy || 5))] } }] });
+    if(first){ first = false; if(!WORLD.navOn) WORLD.map.easeTo({ center:ll, zoom:Math.max(WORLD.map.getZoom(), 16), duration: reduceMotion() ? 0 : 800 }); }
+    document.dispatchEvent(new CustomEvent('otto:me', { detail: WORLD.me }));
+  }, err=>{ showNotice(err.code === 1 ? 'Location is off for Otto. Allow it in Settings › Privacy › Location Services › Safari Websites.' : "Couldn't find you right now."); worldLocate(false); }, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 });
+}
+function worldHereOnce(){ return new Promise((res, rej)=>{ if(WORLD.me && Date.now() - WORLD.me.t < 30000) return res(WORLD.me); if(!navigator.geolocation) return rej(new Error("This browser can't share your location."));
+  navigator.geolocation.getCurrentPosition(p=>res(WORLD.me = { ll:[p.coords.longitude, p.coords.latitude], acc:p.coords.accuracy, heading:p.coords.heading, speed:p.coords.speed, t:Date.now() }), e=>rej(new Error(e.code === 1 ? 'Location is off for Otto.' : "Couldn't find you right now.")), { enableHighAccuracy:true, timeout:20000, maximumAge:10000 }); }); }
+
+// ---- search: places, things, people, trips, apartments, purchases, tasks, days, then street addresses ----
+const W_Q = { idx:-1, opts:[], timer:0, geo:{}, q:'' };
+const wNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
+function wMatch(hay, toks){ const h = wNorm(hay); if(!toks.every(t=>h.includes(t))) return -1; const f = toks[0]; return h.startsWith(f) ? 0 : h.includes(' ' + f) ? 1 : 2; }
+function wParseDay(q){
+  const t = wNorm(q).trim(), today = localToday(); if(t === 'today') return today; if(t === 'yesterday') return isoAddDays(today, -1);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(t)) return t <= today ? t : null;
+  const m = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?$/.exec(t); if(!m) return null;
+  const mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1])/3 + 1, y = Number(m[3]) || Number(today.slice(0, 4));
+  let d = `${y}-${String(mo).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`; if(!m[3] && d > today) d = `${y - 1}${d.slice(4)}`;
+  return isNaN(Date.parse(d + 'T12:00')) || d > today ? null : d;
+}
+function worldSearchLocal(q){
+  const toks = wNorm(q).split(/\s+/).filter(Boolean); if(!toks.length) return [];
+  const all = WORLD.all || { locations:[], people:[], txns:[] }, L = WORLD.life || { trips:[], apts:[] }, groups = [];
+  const take = (name, items, n = 5) => { const r = items.filter(x=>x.s >= 0).sort((a, b)=>a.s - b.s).slice(0, n); if(r.length) groups.push({ name, items:r }); };
+  const day = wParseDay(q); if(day) groups.push({ name:'Day', items:[{ ico:'📅', t: new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric' }), sub:'Show this day on the map', go:{ day } }] });
+  take('Places', all.locations.filter(l=>l.lat != null).map(l=>({ s: wMatch(l.name + ' ' + (l.notes || ''), toks), ico:'📍', t:l.name, sub: l.notes || 'Saved place', go:{ loc:l.id } })));
+  take('Things', (WORLD.assets || []).map(a=>({ s: wMatch([a.item, a.brand, a.model, a.category, a.sub_category, a.color, a.code].join(' '), toks), dot: wClassColor(a.category), t:a.item, sub: [a.category, a.place || (a.ll ? 'pinned' : 'not on the map')].filter(Boolean).join(' · '), go:{ asset:a.id } })), 6);
+  take('People', all.people.map(p=>({ s: wMatch(p.name + ' ' + (p.relationship || ''), toks), ico:'💛', t:p.name, sub: [p.relationship, (all.locations.find(l=>l.id === p.location_id) || {}).name].filter(Boolean).join(' · '), go:{ person:p.id } })));
+  take('Trips', L.trips.map(t=>({ s: wMatch([t.name, t.destination].join(' '), toks), ico:'✈️', t: t.name || t.destination || 'Trip', sub: [t.destination, t.start_on ? shortDate(t.start_on) : ''].filter(Boolean).join(' · '), go:{ trip:t.id } })));
+  take('Apartments', L.apts.map(a=>({ s: wMatch([a.title, a.address].join(' '), toks), ico:'🏢', t: a.title || a.address || 'Apartment', sub: [a.address, a.rent_cents ? money(a.rent_cents).replace(/\.00$/, '') : ''].filter(Boolean).join(' · '), go:{ apt:a.id } })));
+  const seen = new Set();
+  take('Purchases', all.txns.filter(t=>{ const k = wNorm(t.merchant || t.description); if(seen.has(k)) return false; seen.add(k); return true; })
+    .map(t=>({ s: wMatch([t.merchant, t.description, t.location_city].join(' '), toks), ico:'💳', t: t.merchant || t.description, sub: `${money(Math.abs(Number(t.amount_cents)))} · ${shortDate(t.authorized_date || t.transaction_date)}${t.location_city ? ' · ' + t.location_city : ''}`, go:{ txn:t.id } })), 4);
+  take('Tasks', (allTodos || []).filter(t=>t.status === 'open').map(t=>({ s: wMatch(t.title + ' ' + t.code, toks), ico:'✓', t:t.title, sub: t.code + (t.due_date ? ' · due ' + shortDate(t.due_date) : ''), go:{ route:'#/plan/today/' + t.code } })), 4);
+  return groups;
+}
+async function worldGeocode(q){
+  if(W_Q.geo[q]) return W_Q.geo[q]; const c = WORLD.map ? WORLD.map.getCenter() : { lng:HOME_LL[0], lat:HOME_LL[1] };
+  const vb = [c.lng - .6, c.lat + .4, c.lng + .6, c.lat - .4].map(v=>v.toFixed(3)).join(',');
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&viewbox=${vb}&q=${encodeURIComponent(q)}`, { headers:{ 'Accept-Language':'en' } });
+  const j = r.ok ? await r.json() : [];
+  return W_Q.geo[q] = j.map(x=>{ const parts = String(x.display_name || '').split(',').map(s=>s.trim()), name = x.name || parts[0];
+    return { ico:'🔎', t:name, sub: parts.filter(p=>p !== name).slice(0, 3).join(', '), go:{ addr:{ ll:[Number(x.lon), Number(x.lat)], name, full:x.display_name } } }; });
+}
+function worldSearchRender(){
+  const q = W_Q.q.trim(), box = document.getElementById('wResults'), inp = document.getElementById('wQ'); if(!box || !inp) return;
+  if(!q){ box.hidden = true; box.closest('.w-top')?.classList.remove('open'); inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); W_Q.opts = []; return; }
+  const groups = worldSearchLocal(q), geo = W_Q.geo[q];
+  if(geo && geo.length) groups.push({ name:'Addresses', items:geo }); else if(q.length >= 4 && !geo) groups.push({ name:'Addresses', items:[], loading:true });
+  W_Q.opts = groups.flatMap(g=>g.items); if(W_Q.idx >= W_Q.opts.length) W_Q.idx = W_Q.opts.length - 1;
+  let n = 0;
+  box.innerHTML = W_Q.opts.length || groups.length ? groups.map(g=>`<div class="w-rgrp" role="group" aria-labelledby="wrg-${slug(g.name)}"><div class="w-rgrp-h" id="wrg-${slug(g.name)}">${esc(g.name)}${g.loading ? ' · looking up…' : ''}</div>${g.items.map(it=>{ const i = n++;
+      return `<div class="w-ropt" role="option" id="wro${i}" data-wres="${i}" aria-selected="${i === W_Q.idx}"><span class="w-ropt-ico" aria-hidden="true">${it.dot ? `<i style="background:${it.dot}"></i>` : esc(it.ico)}</span><span><b>${esc(it.t)}</b>${it.sub ? `<em>${esc(it.sub)}</em>` : ''}</span></div>`; }).join('')}</div>`).join('')
+    : `<div class="w-rnone" role="option" aria-disabled="true" aria-selected="false">Nothing matches “${esc(q)}”.</div>`;
+  box.hidden = false; inp.setAttribute('aria-expanded', 'true'); box.closest('.w-top')?.classList.add('open');
+  if(W_Q.idx >= 0){ inp.setAttribute('aria-activedescendant', 'wro' + W_Q.idx); document.getElementById('wro' + W_Q.idx)?.scrollIntoView({ block:'nearest' }); } else inp.removeAttribute('aria-activedescendant');
+}
+function worldSearchClose(label){
+  const box = document.getElementById('wResults'), inp = document.getElementById('wQ'); if(box){ box.hidden = true; box.closest('.w-top')?.classList.remove('open'); }
+  if(inp){ inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); if(label != null){ inp.value = label; W_Q.q = label; } inp.blur(); }
+}
+function worldSearchPrep(){ return WORLD._sp || (WORLD._sp = Promise.all([worldLoadAll(), worldLoadLife(), worldLoadAssets()]).catch(()=>{})); }
+async function worldSearchPick(i){
+  const it = W_Q.opts[i]; if(!it || !it.go) return; const g = it.go, map = WORLD.map, fly = (ll, z)=>map.easeTo({ center:ll, zoom:z, duration: reduceMotion() ? 0 : 900 });
+  worldSearchClose(it.t); if(!WORLD.wide) worldPanel(false, true); if(WORLD.globe && !g.trip) worldGlobe(false);
+  if(g.route){ navigateTo(g.route); return; }
+  if(g.day){ worldShowDay(g.day, { fit:true }); return; }
+  if(g.loc){ const l = WORLD.all.locations.find(x=>x.id === g.loc); if(!l) return; if(!WORLD.prefs.places){ WORLD.prefs.places = true; wSavePrefs(); worldSetGisData(); } fly([Number(l.lng), Number(l.lat)], 16.5); worldOpenPlace(l); return; }
+  if(g.asset){ const a = WORLD.assets.find(x=>x.id === g.asset); if(!a) return; const k = 'a:' + (a.category || 'Other'); if(!wPrefOn(k)){ WORLD.prefs[k] = true; wSavePrefs(); worldPanelCounts(); } if(a.ll) fly(a.ll, 18.5); worldOpenAsset(a); return; }
+  if(g.person || g.apt){ const x = worldLifeItems().find(y=>g.person ? y.k === 'person' && y.r.id === g.person : y.k === 'apartment' && y.r.id === g.apt);
+    if(!x){ showNotice(g.person ? 'No place saved for them yet. Give them one in People.' : 'That listing has no map spot.'); return; }
+    fly(x.ll, 16); worldOpenCard(worldLifeCard(x), { kind:x.k, code:x.r.code, title:x.r.name || x.r.title || x.label }); return; }
+  if(g.trip){ const r = (WORLD.life.trips || []).find(x=>x.id === g.trip); if(!r) return; if(r.lat == null){ navigateTo('#/trips'); return; }
+    const ll = [Number(r.lon), Number(r.lat)], home = worldHomeLL(); fly(ll, 9);
+    worldOpenCard(worldTripCard({ start: r.start_on || localToday(), end: r.end_on || r.start_on || localToday(), ll, max: haversineKm({ lat:ll[1], lon:ll[0] }, { lat:home[1], lon:home[0] }), name: r.name || r.destination, r }), { kind:'trip', title:r.name }); return; }
+  if(g.txn){ worldGoTxn(g.txn); return; }
+  if(g.addr){ fly(g.addr.ll, 16.5); worldDropPin(g.addr); }
+}
+
+// ---- events ----
+document.addEventListener('input', e=>{
+  if(e.target.id !== 'wQ') return; W_Q.q = e.target.value; W_Q.idx = -1; const x = document.querySelector('[data-wqclear]'); if(x) x.hidden = !W_Q.q;
+  worldSearchRender(); worldSearchPrep().then(()=>{ if(document.getElementById('wQ')?.value === e.target.value) worldSearchRender(); });
+  clearTimeout(W_Q.timer); const q = W_Q.q.trim();
+  if(q.length >= 4 && !W_Q.geo[q]) W_Q.timer = setTimeout(()=>worldGeocode(q).catch(()=>{ W_Q.geo[q] = []; }).then(()=>{ if(W_Q.q.trim() === q) worldSearchRender(); }), 450);
+});
+document.addEventListener('mousedown', e=>{ if(e.target.closest('#wResults')) e.preventDefault(); });   // keep focus in the box so the list stays on top while you click
+document.addEventListener('focusin', e=>{ if(e.target.id === 'wQ'){ worldSearchPrep(); if(W_Q.q.trim()) worldSearchRender(); } });
+document.addEventListener('keydown', e=>{
+  if(e.target.id === 'wQ'){
+    const n = W_Q.opts.length;
+    if(e.key === 'ArrowDown' && n){ e.preventDefault(); W_Q.idx = (W_Q.idx + 1) % n; worldSearchRender(); return; }
+    if(e.key === 'ArrowUp' && n){ e.preventDefault(); W_Q.idx = (W_Q.idx - 1 + n) % n; worldSearchRender(); return; }
+    if(e.key === 'Enter'){ e.preventDefault(); if(n) worldSearchPick(Math.max(0, W_Q.idx)); return; }
+  }
+  if(e.key !== 'Escape' || !document.body.classList.contains('world-on')) return;
+  const box = document.getElementById('wResults'), pop = document.getElementById('wBasePop'), lp = document.getElementById('wLayers');
+  if(box && !box.hidden){ e.stopImmediatePropagation(); worldSearchClose(); document.getElementById('wQ')?.focus(); return; }
+  if(pop && !pop.hidden){ e.stopImmediatePropagation(); worldBasePop(false); document.querySelector('[data-wbasemenu]')?.focus(); return; }
+  if(WORLD.pick){ e.stopImmediatePropagation(); WORLD.pick = null; document.getElementById('world').classList.remove('picking'); showNotice('Pin left where it was.'); return; }
+  if(lp && !lp.hidden && !WORLD.wide){ e.stopImmediatePropagation(); worldPanel(false); }
+}, true);
+document.addEventListener('change', e=>{
+  const g = e.target.closest('[data-wgrpall]'); if(!g) return; const grp = worldPanelGroups().find(x=>x.id === g.dataset.wgrpall); if(!grp) return;
+  grp.rows.filter(r=>!r.off).forEach(r=>{ WORLD.prefs[r.k] = g.checked; const cb = document.querySelector(`#wLayers [data-wpref="${CSS.escape(r.k)}"]`); if(cb) cb.checked = g.checked; });
+  wSavePrefs(); worldApplyPrefs(); worldRenderLife(); if(grp.id === 'day' && WORLD.day) worldLoadExtras(WORLD.day).then(()=>worldRenderExtras()); worldPanelCounts();
+});
+document.addEventListener('click', async e=>{
+  if(!e.target.closest('#world')) return;
+  if(!e.target.closest('.w-search')){ const box = document.getElementById('wResults'); if(box && !box.hidden) worldSearchClose(); }
+  if(!e.target.closest('#wBasePop') && !e.target.closest('[data-wbasemenu]')) { const p = document.getElementById('wBasePop'); if(p && !p.hidden) worldBasePop(false); }
+  const r = e.target.closest('[data-wres]'); if(r){ worldSearchPick(Number(r.dataset.wres)); return; }
+  if(e.target.closest('[data-wqclear]')){ const i = document.getElementById('wQ'); i.value = ''; W_Q.q = ''; W_Q.idx = -1; e.target.closest('[data-wqclear]').hidden = true; worldSearchRender(); WORLD.qpin?.remove(); WORLD.qpin = null; i.focus(); return; }
+  if(e.target.closest('[data-wbasemenu]')){ worldBasePop(); return; }
+  if(e.target.closest('[data-wbase]')){ worldBasePop(false); return; }
+  if(e.target.closest('[data-wlocate]')){ worldLocate(); return; }
+  const gp = e.target.closest('[data-wgrp]'); if(gp){ const id = gp.dataset.wgrp, open = gp.getAttribute('aria-expanded') !== 'true'; WORLD.prefs.open[id] = open; wSavePrefs(); gp.setAttribute('aria-expanded', String(open)); document.getElementById('wg-' + id).hidden = !open; return; }
+  const as = e.target.closest('[data-wasset]'); if(as){ const a = (WORLD.assets || []).find(x=>x.id === Number(as.dataset.wasset)); if(a){ if(a.ll) WORLD.map.easeTo({ center:a.ll, zoom:18.5, duration: reduceMotion() ? 0 : 700 }); worldOpenAsset(a); } return; }
+  const ap = e.target.closest('[data-wapick]'); if(ap){ const a = WORLD.assets.find(x=>x.id === Number(ap.dataset.wapick)); if(!a) return; WORLD.pick = a; worldCloseCard(); document.getElementById('world').classList.add('picking'); showNotice(`Tap the map where ${a.item} is.`); return; }
+  const ah = e.target.closest('[data-wahere]'); if(ah){ const a = WORLD.assets.find(x=>x.id === Number(ah.dataset.wahere)); if(!a) return; ah.disabled = true;
+    try{ const me = await worldHereOnce(); await worldMoveAsset(a, me.ll, 'gps', me.acc); WORLD.map.easeTo({ center:me.ll, zoom:18.5, duration: reduceMotion() ? 0 : 700 }); }catch(err){ ah.disabled = false; showNotice(err.message); } return; }
+  const ab = e.target.closest('[data-waback]'); if(ab){ const a = WORLD.assets.find(x=>x.id === Number(ab.dataset.waback)); if(a) worldMoveAsset(a, null); return; }
+  const gd = e.target.closest('[data-wgoday]'); if(gd){ worldShowDay(gd.dataset.wgoday, { fit:true }); return; }
+  if(e.target.closest('[data-wsaveaddr]')){ const a = WORLD.qaddr; if(!a) return; const b = e.target.closest('[data-wsaveaddr]'); b.disabled = true;
+    try{ await ensureValidSession(); const code = await nextCodeFor('locations', 'LOC');
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/locations`, { method:'POST', headers: authHeaders({ 'Content-Type':'application/json', Prefer:'return=representation' }), body: JSON.stringify([{ code, name:a.name, lat:+a.ll[1].toFixed(6), lng:+a.ll[0].toFixed(6), radius_m:120, notes:a.full ? a.full.slice(0, 300) : 'Saved from map search' }]) });
+      if(!res.ok) throw new Error(`Supabase returned ${res.status}`); const l = (await res.json())[0]; WORLD.all.locations.push(l); WORLD.prefs.places = true; wSavePrefs();
+      WORLD.qpin?.remove(); WORLD.qpin = null; worldSetGisData(); worldOpenPlace(l); showNotice(`Saved “${a.name}” as a place.`);
+    }catch(err){ b.disabled = false; showNotice(`Couldn't save: ${err.message}`); } return; }
 });
 
 // ===================== Home v3 (.110, "Otto, Connected" step 1) =====================

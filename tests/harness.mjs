@@ -57,13 +57,13 @@ function filterRows(rows, params){
   return out;
 }
 
-export async function launch({ dsf = 1, fixtures = null, today = null, reducedMotion = false } = {}){
+export async function launch({ dsf = 1, fixtures = null, today = null, reducedMotion = false, viewport = null, mobile = true } = {}){
   const { lfDir, axe } = ensureDeps();
   execFileSync('python3', [path.join(here, 'fixtures_gen.py')], { env:{ ...process.env, ...(today ? { OTTO_TODAY: today } : {}) }, stdio:'ignore' });
   const fx = fixtures || JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
   const srv = await serve();
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, deviceScaleFactor:dsf, isMobile:true, hasTouch:true, timezoneId:'America/New_York', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport: viewport || { width:390, height:844 }, deviceScaleFactor:dsf, isMobile:mobile, hasTouch:mobile, timezoneId:'America/New_York', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const errors = [], writes = [];
   page.on('pageerror', e=>errors.push(String(e).slice(0, 300)));

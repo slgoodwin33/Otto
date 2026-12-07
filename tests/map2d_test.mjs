@@ -21,10 +21,10 @@ await page.evaluate(()=>navigateTo('#/map')); await page.waitForFunction(()=>WOR
 const state = () => page.evaluate(()=>{ const m = WORLD.map, st = m.getStyle(); return { pitch:m.getPitch(), bearing:m.getBearing(), maxPitch:m.getMaxPitch(), terrain: !!m.getTerrain(), extrusions: st.layers.filter(l=>l.type === 'fill-extrusion').map(l=>l.id), stopsType: m.getLayer('w-pillar') && m.getLayer('w-pillar').type, ours: st.layers.filter(l=>/^w-/.test(l.id)).length, rendered: m.queryRenderedFeatures({ layers:['w-pillar','w-route','w-buy'] }).length }; });
 out('dark:', JSON.stringify(await state())); out('data:', await page.evaluate(()=>JSON.stringify({ day:WORLD.day, pts:WORLD.data.pts.length, stops:WORLD.data.stops.map(s=>s.name), buys:WORLD.data.buys.length, allVisits:(WORLD.all||{visits:[]}).visits.length }))); await T.shot('map2d_dark');
 await page.click('[data-wlayers]'); await page.waitForTimeout(300); out('layers panel:', await page.$eval('#wLayers', e=>e.innerText.replace(/\s+/g, ' ').slice(0, 220))); await T.shot('map2d_layers');
-out('axe layers:', JSON.stringify(await T.axe('#wLayers')));
-await page.click('[data-wbase="light"]'); await page.waitForTimeout(2000); out('light:', JSON.stringify(await state()), '| saved', await page.evaluate(()=>JSON.parse(localStorage.getItem('otto.world.layers')).basemap));
-await page.click('[data-wbase="imagery"]'); await page.waitForTimeout(2000); out('imagery:', JSON.stringify(await state()), '| source', await page.evaluate(()=>!!WORLD.map.getSource('img')));
-await page.click('[data-wbase="dark"]'); await page.waitForTimeout(2000);
+out('axe layers:', JSON.stringify(await T.axe('#wLayers'))); await page.click('.w-lp-x'); await page.waitForTimeout(200);
+await page.click('[data-wbasemenu]'); await page.waitForTimeout(200); await page.click('[data-wbase="light"]'); await page.waitForTimeout(2000); out('light:', JSON.stringify(await state()), '| saved', await page.evaluate(()=>JSON.parse(localStorage.getItem('otto.world.layers')).basemap));
+await page.click('[data-wbasemenu]'); await page.waitForTimeout(200); await page.click('[data-wbase="imagery"]'); await page.waitForTimeout(2000); out('imagery:', JSON.stringify(await state()), '| source', await page.evaluate(()=>!!WORLD.map.getSource('img')));
+await page.click('[data-wbasemenu]'); await page.waitForTimeout(200); await page.click('[data-wbase="dark"]'); await page.waitForTimeout(2000);
 // a stop still opens its card
 const pt = await page.evaluate(()=>{ const s = WORLD.data.stops.find(x=>x.name === 'Work'); const q = WORLD.map.project([s.lon, s.lat]); return [q.x, q.y]; });
 await page.evaluate(()=>document.getElementById('wLayers').hidden = true); await page.mouse.click(pt[0], pt[1]); await page.waitForTimeout(600);
