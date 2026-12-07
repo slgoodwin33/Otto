@@ -1,0 +1,35 @@
+// .118 AR view (TD-00178): camera + labels at their compass bearing. Camera, compass and GPS are faked.   node tests/ar_test.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { launch } from './harness.mjs';
+const here = path.dirname(fileURLToPath(import.meta.url));
+execFileSync('python3', [path.join(here, 'fixtures_gen.py')], { stdio:'ignore' });
+const fx = JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
+const ME = [-70.8800, 42.5500];
+const loc = (id, name, dLat, dLon) => ({ id, code:`LOC-0000${id}`, name, lat: ME[1] + dLat, lng: ME[0] + dLon, notes:null, radius_m:120 });
+fx.locations = [loc(1, 'North place', .002, 0), loc(2, 'East place', 0, .003), loc(3, 'South place', -.002, 0)];
+fx.assets = [{ id:1, code:'AS-01', item:'Snowboard', category:'Sporting Goods', sub_category:null, brand:null, model:null, condition:null, color:null, status:'owned', estimated_value:'300', purchase_price:null, location_id:null, location_note:null, location_lat:String(ME[1] + .0004), location_lng:String(ME[0] + .00005), location_source:'manual', location_updated_at:null, location:null }];
+fx.people = []; fx.v_visits = []; fx.location_points = [];
+const T = await launch({ dsf: Number(process.env.DSF || 1), fixtures: fx });
+const { page } = T, out = (...a) => console.log(...a), ctx = page.context();
+await ctx.grantPermissions(['geolocation', 'accelerometer', 'gyroscope', 'magnetometer'], { origin:'http://localhost:8765' }); await ctx.setGeolocation({ longitude:ME[0], latitude:ME[1], accuracy:6 });
+await page.evaluate(()=>{ const c = document.createElement('canvas'); c.width = 390; c.height = 844; const g = c.getContext('2d'); const grd = g.createLinearGradient(0, 0, 0, 844); grd.addColorStop(0, '#6F8FAF'); grd.addColorStop(.55, '#C9D3D8'); grd.addColorStop(.56, '#4E5A44'); grd.addColorStop(1, '#2F3A2A'); g.fillStyle = grd; g.fillRect(0, 0, 390, 844);
+  navigator.mediaDevices.getUserMedia = async ()=>c.captureStream(10); try{ localStorage.removeItem('otto.world.layers'); }catch(e){} navigateTo('#/map'); });
+await page.waitForFunction(()=>WORLD.ready && WORLD.data, null, { timeout:30000 }); await page.waitForTimeout(600);
+await page.click('[data-war]'); await page.waitForTimeout(1500);
+const face = (heading, beta = 90) => page.evaluate(([h, b])=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha:(360 - h) % 360, beta:b, gamma:0, absolute:true })), [heading, beta]);
+const visible = () => page.$$eval('.w-ar-tag', els=>els.filter(e=>e.style.visibility === 'visible').map(e=>e.innerText.replace(/\s+/g, ' ').trim() + ' @x' + Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width/2) + ' y' + Math.round(e.getBoundingClientRect().bottom)));
+for(let i = 0; i < 12; i++){ await face(0); await page.waitForTimeout(30); }
+await page.waitForTimeout(400); out('facing north:', JSON.stringify(await visible()), '|', await page.$eval('#wArHd', e=>e.textContent));
+await T.shot('ar_north'); out('axe AR:', JSON.stringify(await T.axe('#wAR')));
+for(let i = 0; i < 20; i++){ await face(90); await page.waitForTimeout(30); } await page.waitForTimeout(400); out('facing east:', JSON.stringify(await visible()));
+for(let i = 0; i < 20; i++){ await face(70); await page.waitForTimeout(30); } await page.waitForTimeout(400); out('east, turned left 20°:', JSON.stringify(await visible()));
+await page.click('[data-warkind="place"]'); await page.waitForTimeout(300); out('places off:', JSON.stringify(await visible()));
+await page.click('[data-warkind="place"]'); for(let i = 0; i < 20; i++){ await face(0); await page.waitForTimeout(30); } await page.waitForTimeout(300);
+await page.click('[data-wartag="thing:1"]'); await page.waitForTimeout(300); out('tag card:', await page.$eval('#wArCard', e=>e.innerText.replace(/\s+/g, ' ')));
+await page.click('[data-warmap="thing:1"]'); await page.waitForTimeout(1200);
+out('back on map:', await page.evaluate(()=>({ arHidden: document.getElementById('wAR').hidden, card: document.getElementById('wCard').hidden ? 'HIDDEN' : document.querySelector('#wCard .w-card-title').textContent, stream: !!W_AR.stream })));
+out('errors:', T.errors.length ? JSON.stringify(T.errors, null, 1) : 'none');
+await T.close();

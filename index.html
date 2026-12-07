@@ -801,7 +801,31 @@ body{background:var(--bg); color:var(--text); font-family:var(--sans);}
   .w-recenter{position:absolute; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 88px); z-index:8; all:unset; cursor:pointer; position:absolute; padding:0 16px; height:44px; border-radius:22px; background:rgba(15,17,14,.92); border:1px solid rgba(255,255,255,.12); color:var(--c-text); font-weight:var(--fw-strong); display:flex; align-items:center; gap:8px;}
   .world.navigating .w-top, .world.navigating .w-sum, .world.navigating .w-bar, .world.navigating #wRailTools, .world.navigating .w-layers, .world.navigating .w-pin, .world.navigating .w-life, .world.navigating .w-card{display:none !important;}
   .world.navigating .w-rail{top:auto; bottom:calc(env(safe-area-inset-bottom,0px) + 140px);}
-  body.navigating #ia2Dock{display:none !important;}
+  body.navigating #ia2Dock, body.ar-on #ia2Dock{display:none !important;}
+  /* ---- .118 AR view (TD-00178): camera + labels placed by GPS bearing and the compass ---- */
+  .w-ar{position:fixed; inset:0; z-index:120; background:#000; overflow:hidden; color:#FFFFFF; touch-action:none;}
+  .w-ar[hidden]{display:none;}
+  .w-ar video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .w-ar-shade{position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(0,0,0,.45), transparent 22%, transparent 70%, rgba(0,0,0,.55));}
+  .w-ar-tags{position:absolute; inset:0;}
+  .w-ar-tag{all:unset; box-sizing:border-box; cursor:pointer; position:absolute; left:0; top:0; transform-origin:50% 100%; display:flex; flex-direction:column; align-items:center; gap:2px; will-change:transform;}
+  .w-ar-tag .lbl{display:flex; align-items:center; gap:8px; max-width:200px; padding:6px 12px 6px 6px; border-radius:18px; background:rgba(12,14,11,.78); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.18); box-shadow:0 6px 18px rgba(0,0,0,.4);}
+  .w-ar-tag .ico{width:26px; height:26px; flex-shrink:0; border-radius:13px; display:grid; place-items:center; font-size:13px; background:rgba(255,255,255,.12);}
+  .w-ar-tag .ico i{width:11px; height:11px; border-radius:2px; transform:rotate(45deg);}
+  .w-ar-tag .txt{display:flex; flex-direction:column; min-width:0; line-height:1.15;} .w-ar-tag b{font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;} .w-ar-tag em{font-style:normal; font-size:11px; color:rgba(255,255,255,.8);}
+  .w-ar-tag .stem{width:2px; height:26px; background:linear-gradient(rgba(255,255,255,.8), rgba(255,255,255,0));}
+  .w-ar-tag:focus-visible .lbl{outline:2px solid var(--c-accent); outline-offset:2px;}
+  .w-ar-top{position:absolute; left:12px; right:12px; top:calc(env(safe-area-inset-top,0px) + 10px); display:flex; align-items:center; gap:8px;}
+  .w-ar-btn{all:unset; box-sizing:border-box; cursor:pointer; min-height:44px; padding:0 16px; border-radius:22px; background:rgba(12,14,11,.72); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.18); font-weight:700; font-size:15px; display:inline-flex; align-items:center; gap:6px; color:#FFFFFF;}
+  .w-ar-btn:focus-visible{outline:2px solid var(--c-accent);} .w-ar-btn[aria-pressed="true"]{background:var(--c-accent); color:#0B0C0A; border-color:var(--c-accent);}
+  .w-ar-hd{margin-left:auto; padding:0 12px; min-height:36px; border-radius:18px; display:inline-flex; align-items:center; background:rgba(12,14,11,.6); font-size:13px; font-variant-numeric:tabular-nums;}
+  .w-ar-filters{position:absolute; left:12px; right:12px; top:calc(env(safe-area-inset-top,0px) + 62px); display:flex; gap:6px; flex-wrap:wrap;}
+  .w-ar-filters .w-ar-btn{min-height:36px; padding:0 12px; font-size:13px;}
+  .w-ar-radar{position:absolute; left:14px; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); width:112px; height:112px; border-radius:56px; background:rgba(12,14,11,.62); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.18);}
+  .w-ar-msg{position:absolute; left:140px; right:14px; bottom:calc(env(safe-area-inset-bottom,0px) + 22px); font-size:13px; line-height:1.35; color:rgba(255,255,255,.9); text-shadow:0 1px 4px rgba(0,0,0,.8);}
+  .w-ar-card{position:absolute; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 140px); padding:14px 16px; border-radius:22px; background:rgba(17,19,16,.94); border:1px solid rgba(255,255,255,.12);}
+  .w-ar-card[hidden]{display:none;} .w-ar-card h2{margin:2px 0; font-size:var(--fs-title);} .w-ar-card p{margin:0 0 10px; font-size:var(--fs-caption); color:var(--c-text-2);}
+  .w-ar-card .w-acts{margin-top:8px;}
   .w-globebtn{width:100%; justify-content:center; margin:10px 0 2px;}
   .w-pvas{display:flex; flex-direction:column; border-radius:14px; overflow:hidden; background:var(--c-surface-2);}
   .w-pva{all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:center; min-height:var(--tap); padding:6px 12px; border-bottom:1px solid var(--c-border); font-size:var(--fs-caption);}
@@ -2910,7 +2934,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.117';
+const APP_BUILD = '2026-12-06.118';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -6588,6 +6612,7 @@ function openArea(k){
   const d = AREAS2[k]; if(!d) return;
   ia2Active = k; ia2Collapsed = false;
   document.body.classList.toggle('world-on', k === 'map');
+  if(k !== 'map' && document.body.classList.contains('ar-on')) worldAr(false);   // leaving the map closes the camera
   if(k !== 'map' && WORLD.locOn && !WORLD.navOn) worldLocate(false);
   if(k === 'map'){ if(typeof closeSheet === 'function' && sheetArea) closeSheet(); renderIa2Dock(); if(WORLD.map){ requestAnimationFrame(()=>WORLD.map.resize()); } else initWorld(); return; }
   if(k === 'today'){ if(typeof closeSheet === 'function') closeSheet(); renderIa2Dock(); return; }
@@ -9902,6 +9927,7 @@ function worldBuildDom(){
       <button type="button" class="w-rb" data-wlocate aria-label="Show my location" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg></button></div>
       <div class="w-rail-g" id="wRailTools">
       <button type="button" class="w-rb" data-wnavto aria-label="Directions"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z"/><path d="M9.5 14.5V12a1.5 1.5 0 0 1 1.5-1.5h4"/><path d="M13 8.5l2 2-2 2"/></svg></button>
+      <button type="button" class="w-rb w-rb3d" data-war aria-label="AR view: see your things through the camera" aria-pressed="false"><b>AR</b></button>
       <button type="button" class="w-rb" data-wfit aria-label="Fit the day"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
       <button type="button" class="w-rb" data-wglobe aria-label="Trips" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5L3 11l1.5-1.5 7.5.5 4.5-5c1-1 2.6-1.4 3.2-.7.7.6.3 2.2-.7 3.2l-5 4.5.5 7.5L13 21l-2.5-7.5z"/></svg></button></div></nav>
     <div class="w-basepop" id="wBasePop" role="group" aria-label="Basemap" hidden></div>
@@ -11054,6 +11080,99 @@ function world3d(on){
     map.easeTo({ pitch:0, bearing:0, duration: dur*.8, easing:smooth }); const done = ()=>{ if(!WORLD.d3) world3dGestures(false); }; if(dur) map.once('moveend', done); else done(); }
 }
 document.addEventListener('click', e=>{ if(e.target.closest('[data-w3d]')) world3d(); });
+
+// ===================== AR view (.118, TD-00178) =====================
+// Location-based AR, the way AR.js / Pokémon-Go-style "geo AR" works without a 3D engine: the rear camera fills the screen, your GPS fix
+// and the compass (iOS webkitCompassHeading, Android deviceorientationabsolute) say where you face, and every thing, place and person
+// with coordinates gets a label at its compass bearing. Left/right = bearing minus heading across the camera's field of view,
+// up/down = the phone's tilt; nearer labels are bigger and sit lower. A small radar shows what's around you within 250 m.
+const W_AR = { on:false, heading:null, beta:90, kinds:{ thing:true, place:true, person:true } };
+function wBearing(a, b){ const r = Math.PI/180, y = Math.sin((b[0] - a[0])*r)*Math.cos(b[1]*r), x = Math.cos(a[1]*r)*Math.sin(b[1]*r) - Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0] - a[0])*r); return (Math.atan2(y, x)/r + 360) % 360; }
+function worldArTargets(){
+  const out = [], all = WORLD.all || { locations:[] };
+  (WORLD.assets || []).filter(a=>a.ll && wPrefOn('a:' + (a.category || 'Other'))).forEach(a=>out.push({ k:'thing', id:a.id, ll:a.ll, t:a.item, sub:a.category || 'Thing', dot: wClassColor(a.category) }));
+  all.locations.filter(l=>l.lat != null).forEach(l=>out.push({ k:'place', id:l.id, ll:[Number(l.lng), Number(l.lat)], t:l.name, sub:'Saved place', ico:'📍' }));
+  (WORLD.life ? worldLifeItems() : []).filter(x=>x.k === 'person').forEach(x=>out.push({ k:'person', id:x.r.id, ll:x.ll, t:x.r.name, sub:x.loc.name, ico:x.ico }));
+  return out;
+}
+function worldArUi(){
+  let el = document.getElementById('wAR'); if(el) return el;
+  el = document.createElement('div'); el.id = 'wAR'; el.className = 'w-ar'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'AR view of your things and places');
+  el.innerHTML = `<video id="wArVid" playsinline muted autoplay aria-hidden="true"></video><div class="w-ar-shade" aria-hidden="true"></div><div class="w-ar-tags" id="wArTags"></div>
+    <div class="w-ar-top"><button type="button" class="w-ar-btn" data-warexit>Done</button><span class="w-ar-hd" id="wArHd" aria-live="off">Finding north…</span></div>
+    <div class="w-ar-filters" role="group" aria-label="Show">${[['thing','Things'],['place','Places'],['person','People']].map(([k, t])=>`<button type="button" class="w-ar-btn" data-warkind="${k}" aria-pressed="${W_AR.kinds[k]}">${t}</button>`).join('')}</div>
+    <canvas class="w-ar-radar" id="wArRadar" width="224" height="224" role="img" aria-label="Radar of what is within 250 meters"></canvas><div class="w-ar-msg" id="wArMsg" role="status"></div>
+    <section class="w-ar-card" id="wArCard" hidden aria-live="polite"></section>`;
+  document.body.appendChild(el); return el;
+}
+function wArOri(e){
+  let h = e.webkitCompassHeading; if(h == null && e.absolute && e.alpha != null) h = (360 - e.alpha) % 360; if(h == null || isNaN(h)) return;
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0; h = (h + ang + 360) % 360;
+  if(W_AR.heading == null) W_AR.heading = h; else { const d = ((h - W_AR.heading + 540) % 360) - 180; W_AR.heading = (W_AR.heading + d*.25 + 360) % 360; }   // low-pass: the compass jitters
+  if(e.beta != null) W_AR.beta = W_AR.beta*.75 + e.beta*.25;
+}
+async function worldAr(on){
+  if(on === false || (on == null && W_AR.on)){ W_AR.on = false; cancelAnimationFrame(W_AR.raf); window.removeEventListener('deviceorientation', wArOri); window.removeEventListener('deviceorientationabsolute', wArOri);
+    try{ (W_AR.stream && W_AR.stream.getTracks() || []).forEach(t=>t.stop()); }catch(e){} W_AR.stream = null; const el = document.getElementById('wAR'); if(el) el.hidden = true; document.body.classList.remove('ar-on');
+    document.querySelector('[data-war]')?.setAttribute('aria-pressed', 'false'); if(!WORLD.navOn) worldLocate(false); document.querySelector('[data-war]')?.focus(); return; }
+  // iOS asks for motion access only from a tap, before anything else awaits
+  let oriOk = true; try{ if(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') oriOk = (await DeviceOrientationEvent.requestPermission()) === 'granted'; }catch(e){ oriOk = false; }
+  const el = worldArUi(), msg = document.getElementById('wArMsg'); el.hidden = false; document.body.classList.add('ar-on'); W_AR.on = true; W_AR.heading = null; document.querySelector('[data-war]')?.setAttribute('aria-pressed', 'true');
+  el.querySelector('[data-warexit]').focus();
+  window.addEventListener('deviceorientation', wArOri); window.addEventListener('deviceorientationabsolute', wArOri);
+  msg.textContent = oriOk ? 'Hold your phone up and turn slowly.' : 'Motion access is off, so labels can’t follow the compass. Allow it in Settings › Safari › Motion & Orientation Access.';
+  if(!WORLD.locOn) worldLocate(true);
+  const loop = ()=>{ if(!W_AR.on) return; worldArFrame(); W_AR.raf = requestAnimationFrame(loop); }; cancelAnimationFrame(W_AR.raf); loop();   // labels start now; the camera and data join when ready
+  Promise.all([worldLoadAll(), worldLoadAssets(), worldLoadLife()]).catch(()=>{}).then(()=>{ W_AR.key = ''; });
+  try{ if(!navigator.mediaDevices?.getUserMedia) throw new Error('none'); const st = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false });
+    if(!W_AR.on){ st.getTracks().forEach(t=>t.stop()); return; } W_AR.stream = st; const v = document.getElementById('wArVid'); v.srcObject = st; v.play().catch(()=>{}); }
+  catch(e){ msg.textContent = 'The camera isn’t available (' + (e.name === 'NotAllowedError' ? 'access was denied' : 'no camera here') + '). Labels still follow your compass.'; }
+}
+function worldArFrame(){
+  const me = WORLD.me, box = document.getElementById('wArTags'), hd = document.getElementById('wArHd'); if(!box) return;
+  const W = innerWidth, H = innerHeight, portrait = H >= W, hfov = portrait ? 52 : 68, vfov = portrait ? 68 : 52;
+  if(W_AR.heading != null) hd.textContent = `${['N','NE','E','SE','S','SW','W','NW'][Math.round(W_AR.heading/45) % 8]} ${Math.round(W_AR.heading)}°${me ? ` · ±${Math.round(me.acc || 0)} m` : ''}`;
+  if(!me){ box.innerHTML = ''; document.getElementById('wArMsg').textContent = 'Waiting for your location…'; return; }
+  const items = worldArTargets().filter(t=>W_AR.kinds[t.k]).map(t=>({ ...t, d: haversineKm({ lat:me.ll[1], lon:me.ll[0] }, { lat:t.ll[1], lon:t.ll[0] })*1000, b: wBearing(me.ll, t.ll) })).filter(t=>t.d < 50000).sort((a, b)=>a.d - b.d).slice(0, 40);
+  worldArRadar(items);
+  const heading = W_AR.heading ?? 0, horizon = H/2 + ((W_AR.beta ?? 90) - 90)/vfov*H, placed = [];
+  const key = items.map(t=>t.k + t.id).join(','); if(W_AR.key !== key){ W_AR.key = key;
+    box.innerHTML = items.map(t=>`<button type="button" class="w-ar-tag" data-wartag="${t.k}:${t.id}" aria-label="${esc(t.t)}, ${esc(t.sub)}"><span class="lbl"><span class="ico" aria-hidden="true">${t.dot ? `<i style="background:${t.dot}"></i>` : esc(t.ico || '•')}</span><span class="txt"><b>${esc(t.t)}</b><em></em></span></span><span class="stem" aria-hidden="true"></span></button>`).join(''); }
+  let shown = 0;
+  [...items].reverse().forEach(t=>{ const el = box.querySelector(`[data-wartag="${t.k}:${t.id}"]`); if(!el) return;
+    const diff = ((t.b - heading + 540) % 360) - 180, vis = W_AR.heading != null ? Math.abs(diff) < hfov/2 + 6 : false;
+    el.style.visibility = vis ? 'visible' : 'hidden'; el.tabIndex = vis ? 0 : -1; if(!vis) return; shown++;
+    const s = Math.max(.72, Math.min(1.12, 1.18 - Math.log10(Math.max(5, t.d))/5)), x = W/2 + diff/hfov*W, w = 170*s, h = 64*s;
+    let y = horizon - 12 - Math.min(120, Math.log10(Math.max(5, t.d))*34);
+    placed.forEach(p=>{ if(Math.abs(p.x - x) < (p.w + w)/2 && Math.abs(p.y - y) < h) y = p.y - h; }); placed.push({ x, y, w });
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${s.toFixed(2)})`;   // the stem's tip sits on the spot
+    el.querySelector('em').textContent = `${t.sub} · ${t.d < 1000 ? Math.round(t.d*3.28084) + ' ft' : (t.d/1609.34).toFixed(1) + ' mi'}`; });
+  const m = document.getElementById('wArMsg'); if(W_AR.heading != null) m.textContent = shown ? '' : items.length ? 'Turn to find your things. The radar shows where they are.' : 'Nothing with a spot on the map yet.';
+}
+function worldArRadar(items){
+  const c = document.getElementById('wArRadar'); if(!c) return; const g = c.getContext('2d'), R = 100, cx = 112, cy = 112, h = (W_AR.heading ?? 0)*Math.PI/180;
+  g.clearRect(0, 0, 224, 224); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; [R, R*.5].forEach(r=>{ g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); });
+  g.fillStyle = 'rgba(215,255,61,.16)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, -Math.PI/2 - .45, -Math.PI/2 + .45); g.closePath(); g.fill();
+  items.filter(t=>t.d < 250).forEach(t=>{ const a = t.b*Math.PI/180 - h - Math.PI/2, r = t.d/250*R; g.fillStyle = t.dot || (t.k === 'person' ? '#F2B8C6' : '#F1F4EA'); g.beginPath(); g.arc(cx + Math.cos(a)*r, cy + Math.sin(a)*r, 6, 0, 7); g.fill(); });
+  g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+}
+document.addEventListener('click', e=>{
+  if(e.target.closest('[data-war]')){ worldAr(); return; }
+  if(!e.target.closest('#wAR')) return;
+  if(e.target.closest('[data-warexit]')){ worldAr(false); return; }
+  const kd = e.target.closest('[data-warkind]'); if(kd){ const k = kd.dataset.warkind; W_AR.kinds[k] = !W_AR.kinds[k]; kd.setAttribute('aria-pressed', String(W_AR.kinds[k])); W_AR.key = null; return; }
+  const tg = e.target.closest('[data-wartag]'); if(tg){ const [k, id] = tg.dataset.wartag.split(':'), t = worldArTargets().find(x=>x.k === k && String(x.id) === id), me = WORLD.me; if(!t) return;
+    const d = me ? haversineKm({ lat:me.ll[1], lon:me.ll[0] }, { lat:t.ll[1], lon:t.ll[0] })*1000 : null, card = document.getElementById('wArCard');
+    card.innerHTML = `<h2>${esc(t.t)}</h2><p>${esc(t.sub)}${d != null ? ' · ' + (d < 1000 ? Math.round(d*3.28084) + ' ft away' : (d/1609.34).toFixed(1) + ' mi away') : ''}</p><div class="w-acts"><button type="button" class="w-go" data-warmap="${k}:${id}">Show on map</button><button type="button" class="w-act" data-warnav="${k}:${id}">Walk there</button><button type="button" class="w-act quiet" data-warcardx>Close</button></div>`;
+    card.hidden = false; card.querySelector('button').focus(); return; }
+  if(e.target.closest('[data-warcardx]')){ document.getElementById('wArCard').hidden = true; return; }
+  const go = e.target.closest('[data-warmap], [data-warnav]'); if(go){ const [k, id] = (go.dataset.warmap || go.dataset.warnav).split(':'), t = worldArTargets().find(x=>x.k === k && String(x.id) === id); document.getElementById('wArCard').hidden = true; worldAr(false); if(!t) return;
+    if(go.dataset.warnav){ worldNavPlan({ ll:t.ll, name:t.t }, 'walk'); return; }
+    WORLD.map.easeTo({ center:t.ll, zoom: k === 'thing' ? 18.5 : 16.5, duration: reduceMotion() ? 0 : 700 });
+    if(k === 'thing'){ const a = WORLD.assets.find(x=>String(x.id) === id); if(a) worldOpenAsset(a); } else if(k === 'place'){ const l = WORLD.all.locations.find(x=>String(x.id) === id); if(l) worldOpenPlace(l); }
+    else { const x = worldLifeItems().find(y=>y.k === 'person' && String(y.r.id) === id); if(x) worldOpenCard(worldLifeCard(x), { kind:'person', code:x.r.code, title:x.r.name }); } return; }
+});
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && W_AR.on){ e.stopImmediatePropagation(); const c = document.getElementById('wArCard'); if(c && !c.hidden) c.hidden = true; else worldAr(false); } }, true);
 
 // ===================== Home v3 (.110, "Otto, Connected" step 1) =====================
 // Built from how real apps do their first screen: Copilot Money (Free to Spend, To Review, Upcoming), Oura (scores up top,
