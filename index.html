@@ -2666,6 +2666,88 @@ body.chatting .otto-chat-starters{display:none}
   .o-check:focus-visible{outline:3px solid var(--c-accent); outline-offset:3px;}
   @keyframes o-pop{from{transform:scale(.62);} to{transform:scale(1);}}
   @media (prefers-reduced-motion:reduce){ .o-check[aria-checked="true"]{animation:none;} }
+
+  /* ===================== .119 GIS shell (TD-00183): global header, module tabs, page tabs, pages docked under the header =====================
+     Borrowed from ArcGIS Online / Experience Builder (app header + page tabs), Airtable (module → views). The bottom dock retires. */
+  body.gx{--gx-h1:50px; --gx-h2:0px; --gx-h:calc(env(safe-area-inset-top,0px) + var(--gx-h1) + var(--gx-h2));}
+  body.gx.gx-haspages{--gx-h2:42px;}
+  @media (min-width:900px){ body.gx{--gx-h1:56px;} body.gx.gx-haspages{--gx-h2:44px;} }
+  #gx{display:none;}
+  body.gx #gx{display:block; position:fixed; left:0; right:0; top:0; z-index:1600; padding-top:env(safe-area-inset-top,0px); background:rgba(11,12,10,.94); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); border-bottom:1px solid var(--border);}
+  body.gx.world-on #gx{background:rgba(11,12,10,.86);}
+  .gx-bar{height:var(--gx-h1); display:flex; align-items:center; gap:6px; padding:0 8px 0 10px; box-sizing:border-box;}
+  .gx-brand{all:unset; display:none; cursor:pointer; align-items:center; gap:8px; padding:6px 10px 6px 4px; border-radius:10px; font:800 17px var(--sans); letter-spacing:-.02em; color:var(--text); flex:none;}
+  .gx-brand i{width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);}
+  .gx-mods{flex:1; min-width:0; display:flex; gap:2px; overflow-x:auto; scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 24px), transparent); padding-right:20px;}
+  .gx-mods::-webkit-scrollbar{display:none;}
+  .gx-mod{all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 11px; border-radius:10px; font:600 14px var(--sans); color:var(--text-muted); white-space:nowrap; flex:none;}
+  .gx-mod svg{display:none;}
+  .gx-mod:hover{color:var(--text); background:var(--surface);}
+  .gx-mod[aria-current="page"]{color:#0B0C0A; background:var(--accent);}
+  .gx-mod[aria-expanded="true"]{background:var(--surface-2); color:var(--text);}
+  .gx-mod:focus-visible, .gx-pg:focus-visible, .gx-btn:focus-visible, .gx-brand:focus-visible, .gx-menu button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  .gx-btn{all:unset; box-sizing:border-box; cursor:pointer; flex:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:38px; min-width:38px; border-radius:12px; color:var(--text); font:600 14px var(--sans);}
+  .gx-btn:hover{background:var(--surface);}
+  .gx-btn .lbl{display:none;}
+  .gx-ask{width:38px; border-radius:19px; background:var(--accent); color:#0B0C0A; box-shadow:0 0 16px color-mix(in srgb, var(--accent) 35%, transparent);}
+  .gx-ask:hover{background:var(--accent); filter:brightness(1.06);}
+  .gx-ask .otto-ring{width:22px; height:22px;}
+  .gx-pages{display:none; height:var(--gx-h2); align-items:stretch; gap:22px; padding:0 16px; overflow-x:auto; scrollbar-width:none; border-top:1px solid color-mix(in srgb, var(--border) 60%, transparent); box-sizing:border-box;}
+  .gx-pages::-webkit-scrollbar{display:none;}
+  body.gx-haspages .gx-pages{display:flex;}
+  .gx-pg{all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; font:600 14px var(--sans); color:var(--text-muted); border-bottom:2px solid transparent; white-space:nowrap; flex:none;}
+  .gx-pg:hover{color:var(--text);}
+  .gx-pg[aria-current="page"]{color:var(--text); border-bottom-color:var(--accent);}
+  .gx-back{all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:4px; color:var(--accent-text, var(--accent)); font:600 14px var(--sans); white-space:nowrap; flex:none; padding-right:6px; border-right:1px solid var(--border);}
+  .gx-menu{position:fixed; z-index:1700; top:calc(env(safe-area-inset-top,0px) + var(--gx-h1) - 2px); right:8px; width:240px; max-height:70vh; overflow:auto; padding:6px; border-radius:16px; background:var(--surface); border:1px solid var(--border); box-shadow:0 18px 40px rgba(0,0,0,.5);}
+  .gx-menu[hidden]{display:none;}
+  .gx-menu button{all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:12px; width:100%; padding:11px 12px; border-radius:10px; font:600 15px var(--sans); color:var(--text);}
+  .gx-menu button:hover, .gx-menu button[aria-current="page"]{background:var(--surface-2);}
+  .gx-menu button svg{color:var(--text-muted); flex:none;}
+  .gx-menu hr{border:0; border-top:1px solid var(--border); margin:6px 4px;}
+  @media (min-width:900px){
+    .gx-bar{gap:10px; padding:0 14px 0 16px;}
+    .gx-brand{display:inline-flex;}
+    .gx-mods{-webkit-mask-image:none; mask-image:none; padding-right:0;}
+    .gx-mod svg{display:block;}
+    .gx-search{width:clamp(180px, 22vw, 300px); justify-content:flex-start; padding:0 12px; background:var(--surface); border:1px solid var(--border); color:var(--text-muted); font-weight:500;}
+    .gx-search .lbl{display:inline; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+    .gx-ask{width:auto; padding:0 14px 0 8px;} .gx-ask .lbl{display:inline;}
+    .gx-pages{padding:0 24px; gap:26px;}
+    /* pages use the width: Home in two columns, module pages up to 1040 px */
+    body.gx .wrap{max-width:1080px !important;}
+    body.gx #ia2Home{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:14px; align-items:start;}
+    body.gx #ia2Home > .h2-head, body.gx #ia2Home > .h2-readings, body.gx #ia2Home > .h2-src, body.gx #ia2Home > :not(section){grid-column:1 / -1;}
+    body.gx .sheet-body, body.gx .sheet-body > .tab-panel{max-width:1040px !important;}
+  }
+  @media (min-width:900px) and (max-width:1279px){ .gx-mod svg{display:none !important;} .gx-mod{padding:0 9px;} .gx-search{width:clamp(150px, 17vw, 240px) !important;} }
+  /* the bottom dock and the old sliding-sheet chrome retire; pages sit under the header */
+  body.gx #ia2Dock, body.gx .ia2-status, body.gx #sheetBackdrop, body.gx .sheet-grab, body.gx .sheet-head{display:none !important;}
+  body.gx::before{display:none !important;}
+  body.gx .sheet{top:var(--gx-h) !important; bottom:0 !important; left:0 !important; right:0 !important; border-radius:0 !important; transform:none !important; z-index:41;}
+  body.gx #sheetBody, body.gx.sheet-open #sheetBody{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px) !important;}
+  body.gx .ia2-home{padding-top:calc(var(--gx-h) + 4px) !important; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px) !important;}
+  body.gx .ia2-home .otto-top, body.gx #ia2Home > .otto-top{padding-top:6px !important;}
+  /* section tabs now live in the header's page row */
+  body.gx #planTabs, body.gx #bodyTabs, body.gx #moneySeg#moneySeg#moneySeg#moneySeg, body.gx #lifeContent > .ia2-subtabs, body.gx #lifeContent .lf-body > .ia2-subtabs:first-child{display:none !important;}
+  /* the map fills the space under the header */
+  body.gx .world{top:var(--gx-h);}
+  body.gx .world .w-top{top:10px;}
+  body.gx .world .w-sum, body.gx .world .w-rail, body.gx .world .w-basepop{top:62px;}
+  body.gx .world .w-layers{padding-top:12px !important; bottom:0 !important;}
+  body.gx .world.wide .w-layers{top:62px !important; bottom:14px !important;}
+  body.gx .world.wide .w-sum{top:12px;} body.gx .world.wide .w-rail, body.gx .world.wide .w-basepop{top:12px;}
+  body.gx .world.wide.panel-off .w-sum{top:62px;}
+  body.gx.world-on .w-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);}
+  body.gx.world-on .w-card, body.gx.world-on .world.wide .w-card{bottom:calc(env(safe-area-inset-bottom,0px) + 104px);}
+  body.gx.world-on .w-days, body.gx.world-on .world.wide .w-days{bottom:calc(env(safe-area-inset-bottom,0px) + 102px);}
+  body.gx.world-on .maplibregl-ctrl-bottom-right, body.gx.world-on .maplibregl-ctrl-bottom-left{bottom:calc(env(safe-area-inset-bottom,0px) + 98px);}
+  body.gx.navigating #gx, body.gx.ar-on #gx{display:none;}
+  body.gx.navigating .world{top:0;}
+  @media (min-width:900px){
+    body.gx.ia2.chatting #chatSheet, body.gx.ia2.chatting.chat-full #chatSheet{top:var(--gx-h) !important; padding-top:0 !important;}
+    body.gx.ia2.chatting .world{right:420px;}
+  }
 </style>
 </head>
 <body class="home-v2">
@@ -2685,6 +2767,7 @@ body.chatting .otto-chat-starters{display:none}
 </div>
 <div class="wrap" id="appWrap" style="display:none;">
   <div class="ia2-status" aria-hidden="true"></div>
+  <header id="gx" aria-label="Otto"></header>
   <section id="ia2Home" class="ia2-home" aria-label="Today"></section>
   <div id="ia2Dock" class="ia2-dock" aria-label="Areas"></div>
   <div class="otto-top">
@@ -2934,7 +3017,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-06.118';
+const APP_BUILD = '2026-12-15.119';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -6037,6 +6120,7 @@ function pageMeta(){
   return { title: d ? d.label : (AREAS[sheetArea] ? AREAS[sheetArea].title : ''), icon: d ? d.icon : null, sub, back: d ? '' : 'Home' };
 }
 function renderPageHead(){
+  try{ gxRender(); }catch(e){ console.error('gx', e); }
   const sheet = document.getElementById('sheet'); if(!sheetArea) return;
   const m = pageMeta();
   sheet.style.setProperty('--area', AREA_COLORS[sheetArea] || 'var(--accent)');
@@ -6174,7 +6258,7 @@ function closeSheet(){
 }
 document.getElementById('sheetDone').addEventListener('click', closeSheet);
 document.getElementById('sheetBackdrop').addEventListener('click', closeSheet);
-document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && sheetArea) closeSheet(); });
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && sheetArea && !document.body.classList.contains('gx')) closeSheet(); });   // with the header, a page is a place, not a sheet to dismiss
 // ----- area dock -----
 (function buildDock(){
   const dock = document.getElementById('areaDock');
@@ -6578,6 +6662,7 @@ async function runCmd(i){
 
 // ===================== IA v2 (build .50): dock, widget Home, All launcher, Edit dock =====================
 document.body.classList.add('ia2'); document.documentElement.classList.add('ia2');
+const OTTO_GX = true; if(OTTO_GX) document.body.classList.add('gx');
 Object.assign(OTTO_ICONS, {
   today:'<circle cx="12" cy="10" r="3"/><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/>',
   plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
@@ -6621,6 +6706,7 @@ function openArea(k){
   openSheet(k); renderIa2Dock();
 }
 function renderIa2Dock(){
+  try{ gxRender(); }catch(e){ console.error('gx', e); }
   const el = document.getElementById('ia2Dock'); if(!el) return;
   const keys = ['today', ...dockPins(), 'all'];
   const cur = AREAS2[ia2Active] || AREAS2.today;
@@ -11173,6 +11259,89 @@ document.addEventListener('click', e=>{
     else { const x = worldLifeItems().find(y=>y.k === 'person' && String(y.r.id) === id); if(x) worldOpenCard(worldLifeCard(x), { kind:'person', code:x.r.code, title:x.r.name }); } return; }
 });
 document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && W_AR.on){ e.stopImmediatePropagation(); const c = document.getElementById('wArCard'); if(c && !c.hidden) c.hidden = true; else worldAr(false); } }, true);
+
+
+// ===================== GIS shell (.119, TD-00183) =====================
+// One header on every screen: module tabs (Home, Map, Money, Plan, …, More) and a page row under it,
+// where each module starts with its overview and then its sections. Routes are unchanged (#/money/txns …).
+const GX_MODS = [
+  { k:'today', label:'Home', icon:'home', go:'#/today' }, { k:'map', label:'Map', icon:'map', go:'#/map' },
+  { k:'money', label:'Money', icon:'money', go:'#/money' }, { k:'todos', label:'Plan', icon:'plan', go:'#/plan/today' },
+  { k:'health', label:'Body', icon:'body', go:'#/body' }, { k:'food', label:'Kitchen', icon:'kitchen', go:'#/kitchen' },
+  { k:'assets', label:'Places', icon:'places', go:'#/places' }, { k:'people', label:'People', icon:'people', go:'#/people' },
+  { k:'documents', label:'Docs', icon:'docs', go:'#/documents' } ];
+const GX_MORE = ['closet', 'car', 'trips', 'school', 'apartments', 'subscriptions', 'drone'];
+function gxModule(){
+  if(sheetArea === 'account') return 'account'; if(sheetArea === 'life' && !lifeArea) return 'all';
+  let h = '#/today'; try{ h = currentRoute(); }catch(e){}
+  const k0 = routeParts(h)[0] || 'today', k = ROUTE_ALIAS[k0] || k0;
+  if(k === 'day') return 'today'; if(k === 'spend') return 'money'; if(k === 'cal') return routeParts(h)[1] === 'spend' ? 'money' : 'health';
+  return k;
+}
+function gxPages(k){
+  if(k === 'money') return [['Overview', '#/money'], ['Transactions', '#/money/txns'], ['Recurring', '#/money/recurring'], ['Accounts', '#/money/accounts']];
+  if(k === 'todos') return Object.entries(PLAN_TABS).map(([s, l])=>[l, '#/plan/' + s]);
+  if(k === 'health') return Object.entries(BODY_TABS).map(([s, l])=>[l, s === 'today' ? '#/body' : '#/body/' + s]);
+  if(k === 'documents') return DOC_TABS.map((t, i)=>[t[0].toUpperCase() + t.slice(1), i ? '#/documents/' + t : '#/documents']);
+  const d = AREAS2[k], L = d && d.life && LIFE[d.life]; if(!L) return [];
+  const T = L.tabs || L.sections.map(x=>({ title:x.title }));
+  return T.length > 1 ? T.map((x, i)=>[x.title, i ? `#/${k}/${L.tabs ? slug(x.title) : i}` : '#/' + k]) : [];
+}
+function gxPick(pages, h){   // the page whose address is the longest prefix of where we are
+  const cur = routeParts(h); let best = -1, n = -1;
+  pages.forEach(([, r], i)=>{ const p = routeParts(r); if(p.length > n && p.every((x, j)=>x === cur[j])){ best = i; n = p.length; } });
+  return best < 0 ? 0 : best;
+}
+function gxRender(){
+  const el = document.getElementById('gx'); if(!el || !document.body.classList.contains('gx')) return;
+  const k = gxModule(), inMore = GX_MORE.includes(k) || k === 'all' || k === 'account';
+  let h = '#/today'; try{ h = currentRoute(); }catch(e){}
+  const pages = gxPages(k), pi = gxPick(pages, h);
+  const up = routeParts(h).length >= 3 && !/^#\/(plan|day|cal)\//.test(h) ? parentRoute(h) : null;
+  const moreLbl = inMore ? (k === 'all' ? 'More' : k === 'account' ? 'Settings' : (AREAS2[k] || {}).label || 'More') : 'More';
+  const key = [k, pi, pages.map(p=>p[0]).join(','), up || '', moreLbl].join('|');
+  document.body.classList.toggle('gx-haspages', pages.length > 1);
+  if(el.dataset.key === key) return; el.dataset.key = key;
+  const open = el.querySelector('.gx-menu') && !el.querySelector('.gx-menu').hidden;
+  const name = (GX_MODS.find(m=>m.k === k) || AREAS2[k] || { label:'Otto' }).label;
+  el.innerHTML = `<div class="gx-bar">
+      <button type="button" class="gx-brand" data-gxgo="#/today" aria-label="Otto home"><i aria-hidden="true"></i>Otto</button>
+      <nav class="gx-mods" aria-label="Modules">${GX_MODS.map(m=>`<button type="button" class="gx-mod" data-gxgo="${m.go}"${m.k === k ? ' aria-current="page"' : ''}>${ico2(m.icon, 17)}<span>${m.label}</span></button>`).join('')}
+        <button type="button" class="gx-mod" data-gxmore aria-haspopup="true" aria-expanded="${open ? 'true' : 'false'}" aria-controls="gxMenu"${inMore ? ' aria-current="page"' : ''}>${ico2('all', 17)}<span>${esc(moreLbl)}</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true" style="display:block"><path d="M6 9l6 6 6-6"/></svg></button></nav>
+      <button type="button" class="gx-btn gx-search" data-gxsearch aria-label="Search records, things and addresses">${ico2('search', 18)}<span class="lbl">Search records, things, addresses</span></button>
+      <button type="button" class="gx-btn gx-ask" data-ia2search aria-label="Ask Otto"><span class="otto-ring" aria-hidden="true"></span><span class="lbl">Ask Otto</span></button>
+    </div>
+    <nav class="gx-pages" aria-label="${esc(name)} pages">${up ? `<button type="button" class="gx-back" data-gxback>‹ ${esc(routeLabel(up))}</button>` : ''}${pages.length > 1 ? pages.map(([l, r], i)=>`<button type="button" class="gx-pg" data-gxgo="${r}"${i === pi ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('') : ''}</nav>
+    <div class="gx-menu" id="gxMenu" role="menu" aria-label="More modules"${open ? '' : ' hidden'}>${GX_MORE.filter(m=>AREAS2[m]).map(m=>`<button type="button" role="menuitem" data-gxgo="#/${m}"${m === k ? ' aria-current="page"' : ''}>${ico2(AREAS2[m].icon, 20)}${esc(AREAS2[m].label)}</button>`).join('')}
+      <hr><button type="button" role="menuitem" data-gxgo="#/more"${k === 'all' ? ' aria-current="page"' : ''}>${ico2('all', 20)}All areas</button><button type="button" role="menuitem" data-gxacct${k === 'account' ? ' aria-current="page"' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 4-5.2 7-5.2s5.8 1.6 7 5.2"/></svg>Settings &amp; sync</button></div>`;
+  const cur = el.querySelector('.gx-mods [aria-current="page"]'); if(cur) requestAnimationFrame(()=>{ const n = el.querySelector('.gx-mods'); if(n && (cur.offsetLeft + cur.offsetWidth > n.clientWidth + n.scrollLeft - 20 || cur.offsetLeft < n.scrollLeft)) n.scrollLeft = Math.max(0, cur.offsetLeft - 60); });   // only when it's out of view
+  const pg = el.querySelector('.gx-pg[aria-current="page"]'); if(pg) requestAnimationFrame(()=>{ const n = el.querySelector('.gx-pages'); if(n && (pg.offsetLeft + pg.offsetWidth > n.clientWidth + n.scrollLeft || pg.offsetLeft < n.scrollLeft)) n.scrollLeft = Math.max(0, pg.offsetLeft - 40); });
+}
+function gxMenu(open){ const m = document.getElementById('gxMenu'), b = document.querySelector('[data-gxmore]'); if(!m) return; m.hidden = !open; b?.setAttribute('aria-expanded', String(open)); if(open) m.querySelector('button')?.focus(); }
+function gxSearch(){
+  navigateTo('#/map'); let n = 0;
+  const t = setInterval(()=>{ const q = document.getElementById('wQ'); if(q && q.offsetParent){ clearInterval(t); q.focus(); q.select?.(); } else if(++n > 50) clearInterval(t); }, 100);
+}
+document.addEventListener('click', e=>{
+  const m = document.getElementById('gxMenu');
+  if(m && !m.hidden && !e.target.closest('#gxMenu, [data-gxmore]')) gxMenu(false);
+  const g = e.target.closest('[data-gxgo]'); if(g){ e.preventDefault(); gxMenu(false); hapticPulse?.(); const r = g.dataset.gxgo;
+    if(r === currentRoute()){ document.getElementById('sheetBody')?.scrollTo({ top:0, behavior: reduceMotion() ? 'auto' : 'smooth' }); return; }
+    if(sheetArea === 'account' && r !== '#/account') closeSheet();
+    navigateTo(r); return; }
+  if(e.target.closest('[data-gxmore]')){ gxMenu(document.getElementById('gxMenu')?.hidden); return; }
+  if(e.target.closest('[data-gxacct]')){ gxMenu(false); openSheet('account'); return; }
+  if(e.target.closest('[data-gxsearch]')){ gxSearch(); return; }
+  if(e.target.closest('[data-gxback]')){ goBack(); return; }
+});
+document.addEventListener('keydown', e=>{
+  const m = document.getElementById('gxMenu'); if(!m || m.hidden) return;
+  if(e.key === 'Escape'){ gxMenu(false); document.querySelector('[data-gxmore]')?.focus(); return; }
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const b = [...m.querySelectorAll('button')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length]?.focus(); }
+});
+document.addEventListener('keydown', e=>{   // "/" jumps to search, like most GIS and table apps
+  if(e.key === '/' && !e.metaKey && !e.ctrlKey && document.body.classList.contains('gx') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable){ e.preventDefault(); gxSearch(); }
+});
 
 // ===================== Home v3 (.110, "Otto, Connected" step 1) =====================
 // Built from how real apps do their first screen: Copilot Money (Free to Spend, To Review, Upcoming), Oura (scores up top,

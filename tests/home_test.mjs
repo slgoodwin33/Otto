@@ -59,8 +59,8 @@ await page.click('[data-h2edit]'); await page.waitForTimeout(300);
 out('after edit:', await page.$$eval('#ia2Home .h2-card .h2-h', els=>els.map(e=>e.firstChild.textContent.trim())));
 await page.evaluate(()=>{ try{ localStorage.removeItem('otto.home2'); }catch(e){} renderIa2HomeNow(); });
 // taps go where they say
-await page.click('.h2-rd.money'); await page.waitForTimeout(700); out('money tap →', await page.evaluate(()=>location.hash), '| back:', await txt('#pageBack'));
-await page.click('#pageBack'); await page.waitForTimeout(600); out('back →', await page.evaluate(()=>location.hash));
+await page.click('.h2-rd.money'); await page.waitForTimeout(700); out('money tap →', await page.evaluate(()=>location.hash), '| module:', await txt('#gx .gx-mods [aria-current="page"]'));
+await page.click('#gx .gx-mod[data-gxgo="#/today"]'); await page.waitForTimeout(600); out('back →', await page.evaluate(()=>location.hash));
 // Map tab: the 3D day map lives here now
 await page.click('#ia2Dock [data-area2="map"]'); await page.waitForTimeout(3500);
 out('map tab →', await page.evaluate(()=>location.hash), '| world-on', await page.evaluate(()=>document.body.classList.contains('world-on')), '| map ready', await page.evaluate(()=>!!(WORLD && WORLD.ready)), '| home hidden', await page.evaluate(()=>getComputedStyle(document.getElementById('ia2Home')).display));
