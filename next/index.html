@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-basemap="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0C0A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Otto">
+<title>Otto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/otto.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#pageBody">Skip to page</a>
+
+<header class="gh">
+  <a class="brand" href="#/map/layers" aria-label="Otto home: map"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">Otto</span></a>
+  <nav id="modtabs" class="modtabs" aria-label="Modules"></nav>
+  <div id="headRight" class="gh-right"></div>
+</header>
+<nav id="pagetabs" class="pagetabs" aria-label="Pages"></nav>
+
+<main class="stage">
+  <div id="map" class="map" aria-label="Map" role="region"></div>
+
+  <aside id="pagePanel" class="page-panel" data-size="half" aria-label="Page">
+    <button id="sheetHandle" class="sheet-handle" type="button" aria-label="Show more of the page"><span></span></button>
+    <div id="pageBody" class="page-body" tabindex="-1"></div>
+  </aside>
+
+  <aside id="recordPanel" class="record-panel" aria-label="Record" hidden></aside>
+
+  <div id="toolRail" class="tool-rail" role="toolbar" aria-label="Map tools" aria-orientation="vertical"></div>
+
+  <section id="attrTable" class="attr-table" aria-label="Attribute table" hidden></section>
+</main>
+
+<div id="signin" class="signin" hidden></div>
+</body>
+</html>

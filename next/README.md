@@ -1,0 +1,49 @@
+# Otto (new) — a GIS-centric rebuild
+
+A fresh Otto built around the map. It lives in `next/` beside the current app (`/index.html`), which keeps working
+on the old database while this one is built.
+
+- **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
+  Schema: `supabase/migrations/` (9 migrations, all applied). No data migrated yet.
+- **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
+- **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
+
+## Layout
+```
+┌ header ─ Otto · Map Money Plan Body Kitchen Things People Places Docs More · [search] · Ask Otto · account ┐
+├ page tabs ─ Overview · <one tab per table> ──────────────────────────────────────────────────────────────┤
+│ ┌ page panel ┐                 THE MAP (always there)                   ┌ tool rail ┐ ┌ record panel ┐ │
+│ │ overview / │                                                          │ layers     │ │ fields       │ │
+│ │ data table │                                                          │ basemap    │ │ show on map  │ │
+│ │ / layers   │                                                          │ locate fit │ │ linked       │ │
+│ └────────────┘  ┌ attribute table (features of one layer) ┐            │ 3D  table  │ └──────────────┘ │
+└─────────────────┴──────────────────────────────────────────┴────────────────────────────────────────────┘
+```
+iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · half · full), records open full screen.
+
+## Files
+| File | What |
+|---|---|
+| `js/modules.js` | **The app's structure**: modules → pages → table, columns, sort, search, filter, map layers; `ENTITIES` = every record type. Add a page here and it appears. |
+| `js/main.js` | Shell + router. Routes: `#/<module>/<page>[/<entity>:<id>]`. Back = one level up the address. |
+| `js/map.js` | The map: basemaps, layers from `layer_geojson()`, feature click → record, highlight, locate, fit, 2D↔3D, day filter. |
+| `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
+| `js/ui/pages.js` | Overview, data table, Layers, Day, Settings pages. |
+| `js/ui/record.js` | Record side panel with the Linked strip. |
+| `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map. |
+| `js/ui/search.js` | Header search: records (`search_all`) + addresses (Nominatim). `/` focuses it. |
+| `js/ui/signin.js` | Sign in / create the account. |
+
+## First run
+1. Open `next/` (GitHub Pages: `/Otto/next/` once merged to `main`).
+2. "First time? Create the account" with your email. If Supabase asks, confirm the email, then sign in.
+3. In the Supabase dashboard for project "Otto": Authentication → turn **off** new sign-ups, turn **on** leaked-password protection.
+
+## Tests
+```
+next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cache
+node next/tests/shell_test.mjs      # iPhone 390×844
+WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
+```
+The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
+uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.

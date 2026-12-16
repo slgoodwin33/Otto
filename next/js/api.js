@@ -1,0 +1,102 @@
+// Supabase access: auth (password grant + refresh), PostgREST reads/writes, RPC.
+// No SDK: plain fetch keeps the app dependency-free and easy to stub in tests.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const SESSION_KEY = 'otto.next.session';
+let session = load();
+const listeners = new Set();
+
+function load() { try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || null; } catch { return null; } }
+function save(s) {
+  session = s;
+  try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); } catch { /* private mode */ }
+  listeners.forEach(fn => fn(session));
+}
+export function onAuth(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export function currentUser() { return session?.user || null; }
+export function signedIn() { return !!session?.access_token; }
+
+async function authCall(path, body) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error_description || data.msg || data.message || `Request failed (${res.status})`);
+  return data;
+}
+function fromToken(d) {
+  return { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at, user: d.user && { id: d.user.id, email: d.user.email } };
+}
+export async function signIn(email, password) {
+  save(fromToken(await authCall('token?grant_type=password', { email, password })));
+}
+export async function signUp(email, password) {
+  const d = await authCall('signup', { email, password });
+  if (d.access_token) { save(fromToken(d)); return { confirmed: true }; }
+  return { confirmed: false };   // email confirmation is on: the user confirms, then signs in
+}
+export function signOut() {
+  const token = session?.access_token;
+  save(null);
+  if (token) fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` } }).catch(() => {});
+}
+
+let refreshing = null;
+async function ensureFresh() {
+  if (!session) return false;
+  if (!session.expires_at || Date.now() / 1000 < session.expires_at - 60) return true;
+  refreshing ||= (async () => {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: session.refresh_token })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d.access_token) { save({ ...fromToken(d), user: fromToken(d).user || session.user }); return true; }
+        if ([400, 401, 403].includes(res.status)) { save(null); return false; }
+      } catch { /* network blip (iOS app switch): retry */ }
+      await new Promise(r => setTimeout(r, 600 * (i + 1)));
+    }
+    return true;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function headers(extra) {
+  return { apikey: SUPABASE_KEY, Authorization: `Bearer ${session?.access_token || SUPABASE_KEY}`, ...extra };
+}
+
+async function request(method, path, { query, body, prefer, signal } = {}) {
+  await ensureFresh();
+  const qs = query ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== '')).toString() : '';
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}${qs}`, {
+    method, signal,
+    headers: headers({ ...(body ? { 'Content-Type': 'application/json' } : {}), ...(prefer ? { Prefer: prefer } : {}) }),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401) { save(null); throw new Error('Signed out'); }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new Error(data?.message || `${method} ${path} failed (${res.status})`);
+  const range = res.headers.get('content-range');
+  return { data, total: range && range.includes('/') ? Number(range.split('/')[1]) : null };
+}
+
+// select rows: select('transactions', { select: 'id,code', order: 'posted_on.desc', limit: 100, 'merchant': 'ilike.*x*' })
+export async function select(table, query = {}, { count = false, signal } = {}) {
+  return request('GET', table, { query, prefer: count ? 'count=exact' : undefined, signal });
+}
+export async function countRows(table, filter = {}) {
+  const { total } = await request('GET', table, { query: { select: 'id', limit: 1, ...filter }, prefer: 'count=exact' });
+  return total ?? 0;
+}
+export async function rpc(fn, args = {}, { signal } = {}) {
+  return (await request('POST', `rpc/${fn}`, { body: args, signal })).data;
+}
+export async function insert(table, row) {
+  return (await request('POST', table, { body: row, prefer: 'return=representation' })).data?.[0];
+}
+export async function update(table, id, patch) {
+  return (await request('PATCH', table, { query: { id: `eq.${id}` }, body: patch, prefer: 'return=representation' })).data?.[0];
+}
