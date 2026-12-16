@@ -99,6 +99,52 @@ ArcGIS Online/Pro (feature services, layer catalog, attribute table), OwnTracks 
 | `app_secrets` | `private.secrets` | |
 | `data_registry`, `tags`, `transaction_tags`, `spending_snapshots(+_lines)` | — | registry replaced by this doc; tags are `text[]` columns; snapshot was a one-off |
 
+## Migration readiness (checked against real data, 2026-12-16)
+Every constrained column was compared with the real values in the old database (read-only). Where real data
+didn't fit, the **design** was fixed in migration `0010` instead of forcing the data:
+`things.category` gained `accessory` (2 assets), `pantry_items.storage` gained `counter` (2 items), and
+`tasks.completed_at` became **`closed_at`** (5 cancelled tasks carry their close date): open → none, done → required,
+cancelled → optional.
+
+**Dry run** (one read-only query applying the mappings below): 181 tasks, 13 projects, 36 assets → **0 rule
+violations, 0 dangling references**. 34 of 36 assets have a position (own lat/lng or a saved place).
+
+**Crosswalk:** `private.legacy_ids (old_table, old_id, old_code, new_table, new_id)` records where each old row went,
+so foreign keys (task → asset, transaction → account, asset → location …) are rebuilt from it, and old codes stay findable.
+**Task codes:** the schema allows both. Recommended: migrated tasks **keep their `TD-` code** (notes and chats cite
+them); new tasks get `T-`. Prefixes can't collide.
+
+| Old value | New value |
+|---|---|
+| `todos.priority` high / medium / low / null | `tasks.priority` 1 / 2 / 3 / 4 (new default 4 = none) |
+| `todos.completed_at` | `tasks.closed_at` |
+| `todos.due_date` | `tasks.due_on` |
+| `todos.category` (school, social, errands, money, personal, exercise) | `tasks.calendar_id` → `calendars` built from `plan_categories` (label + color) |
+| `todos.domain_tag` / `area_id` | `tasks.area_id` → `life_areas` (from `areas`; domain tags system, vehicle, personal, finance, education, health map onto them) |
+| `todos.asset_id` | `tasks.thing_id` via the crosswalk |
+| `todo_projects` (extra projects) | `links` task → project, relation `also_in` |
+| `projects.kind` finite / ongoing | project / ongoing |
+| `projects.status` open / done | active / done |
+| `assets.category` Musical Instrument, Sporting Goods, Accessory, Electronics, Furniture, Jewelry, Vehicle | instrument, sporting, accessory, electronics, furniture, jewelry, vehicle |
+| `assets.estimated_value`, `purchase_price` (dollars) | `estimated_value_cents`, `purchase_price_cents` (× 100) |
+| `assets.location_lat/lng`, `location` (geography), `location_id` | `things.lat/lng`, `things.place_id` |
+| `assets.item`, `owner` ("Samuel") | `things.name`, `belongs_to` null (null = his) |
+| `asset_electronics` / `asset_instruments` columns | `things.serial_number` + `things.attributes` JSON |
+| `accounts.account_type` checking / credit card | checking / credit |
+| `people.category` + `relationship` | `circle`: Mother, Father, Grandmother, Mom's boyfriend → family; Girlfriend → partner; Friend → friend; Boss, faculty contact → work |
+| `gifts.direction` want / give | wishlist / give |
+| `financial_goals.goal_type` savings, emergency_fund · `priority` high | `goals.kind` savings · `priority` 1 |
+| `ideas.status` raw / exploring | new / testing |
+| `next_steps.status` suggested / dismissed | open / dismissed |
+| `visits.status` declined | ignored |
+| `receipts.kind` dining / clothing | restaurant / retail |
+| `meal_log.kind` eating_out / off_plan | restaurant / other (no plan item) |
+| `pantry_items.status` in_stock · `location` | have · `storage` |
+| `recipes.status` want_to_try | to_try |
+| `meal_plans.status` draft | planned |
+| `daily_activity.distance_walking_running_qty` (mi) | `daily_metrics.distance_m` (× 1609.344) |
+| `location_points.speed_kmh` | `speed_mps` (÷ 3.6) |
+
 ## Not done yet (next steps)
 1. **Data migration** — table by table using the map above, old DB read-only, verify counts and totals against the old DB.
 2. **Edge functions** for the new project (plaid-*, health-ingest, location-ingest, calendar-sync, otto-chat, doc-extract, otto-tools): ported to the new table names, deployed only with Samuel's OK.
