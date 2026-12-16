@@ -126,7 +126,7 @@ a { color: var(--accent); }
 .sheet-handle { display: none; }
 .record-panel { right: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--record-w); display: flex; flex-direction: column; z-index: 6; }
 .tool-rail {
-  position: absolute; right: var(--gap); top: var(--gap); display: flex; flex-direction: column; gap: 2px; padding: 4px; z-index: 4;
+  position: absolute; right: var(--gap); top: var(--gap); display: flex; flex-direction: column; gap: 2px; padding: 4px; z-index: 6;
   background: rgba(21, 23, 19, 0.92); border: 1px solid var(--line); border-radius: var(--radius);
 }
 body.record-open .tool-rail { right: calc(var(--record-w) + var(--gap) * 2); }
