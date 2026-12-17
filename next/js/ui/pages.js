@@ -56,7 +56,10 @@ const PAGE_SIZE = 100;
 
 function cell(row, col) {
   let v = get(row, col.key);
-  if ((v == null || v === '') && col.fallback) v = get(row, col.fallback);
+  if ((v == null || v === '') && col.fallback) {
+    v = get(row, col.fallback);
+    if (col.negateFallback && v != null) v = -v;   // a linked payment is stored negative (money out)
+  }
   switch (col.type) {
     case 'money': return h('td.num', { class: Number(v) > 0 ? 'num pos' : 'num' }, money(v));
     case 'num': return h('td.num', v == null ? '' : Number(v).toLocaleString());

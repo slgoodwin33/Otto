@@ -4,13 +4,13 @@ A fresh Otto built around the map. It lives in `next/` beside the current app (`
 on the old database while this one is built.
 
 - **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (9 migrations, all applied). No data migrated yet.
+  Schema: `supabase/migrations/` (12 migrations: 0001–0010 applied; 0011 and 0012 tested locally, waiting on Samuel's OK). No data migrated yet.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 
 ## Layout
 ```
-┌ header ─ Otto · Map Money Plan Body Kitchen Things People Places Docs More · [search] · Ask Otto · account ┐
+┌ header ─ Otto · Map Money Plan Body Kitchen Assets People Places Docs More · [search] · Ask Otto · account ┐
 ├ page tabs ─ Overview · <one tab per table> ──────────────────────────────────────────────────────────────┤
 │ ┌ page panel ┐                 THE MAP (always there)                   ┌ tool rail ┐ ┌ record panel ┐ │
 │ │ overview / │                                                          │ layers     │ │ fields       │ │

@@ -1,11 +1,58 @@
-// Record side panel: right side on iPad/desktop, a sheet on iPhone. Shows every filled field,
-// "Show on map" when the record has a location, and the Linked strip (public.links).
+// Record side panel: right side on iPad/desktop, a sheet on iPhone. Two tabs:
+//   Details: the layout sections of the record's activity (tasks) or asset type (assets), every
+//            field shown, empty ones too, then the record's own filled fields.
+//   Linked:  records linked through public.links, plus open tasks on an asset.
+// "Show on map" appears when the record has a location.
 import { h, clear, icon, humanize, money, date, dateTime } from '../util.js';
 import { select } from '../api.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import * as M from '../map.js';
 
-const HIDDEN = new Set(['id', 'owner_id', 'geom', 'boundary', 'route', 'flight_area', 'search', 'content', 'attributes']);
+const HIDDEN = new Set(['id', 'owner_id', 'geom', 'boundary', 'route', 'flight_area', 'search', 'content', 'attributes', 'fields', 'layout',
+  'properties']);
+const TYPE_LABEL = { text: 'Text', longtext: 'Long text', number: 'Number', money: 'Money', date: 'Date', bool: 'Yes / no',
+  choice: 'Choice', multichoice: 'Choices', url: 'Link', thing: 'Asset', person: 'Person', place: 'Place' };
+const REF_ENTITY = { thing: 'thing', person: 'person', place: 'place' };
+
+// One value of a layout field, shown by its type.
+function fieldValue(f, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return h('span.muted', '—');
+  switch (f.type) {
+    case 'money': return money(v);
+    case 'date': return date(v);
+    case 'bool': return v ? 'Yes' : 'No';
+    case 'number': return `${Number(v).toLocaleString()}${f.unit ? ` ${f.unit}` : ''}`;
+    case 'multichoice': return v.join(', ');
+    case 'url': return h('a', { href: v, target: '_blank', rel: 'noopener' }, v.replace(/^https?:\/\//, ''));
+    case 'thing': case 'person': case 'place': {
+      const r = routeFor(REF_ENTITY[f.type], v);
+      return r ? h('a', { href: r }, `${humanize(f.type)} #${v}`) : `#${v}`;
+    }
+    default: return String(v);
+  }
+}
+
+// Layout sections with values (a task's activity, an asset's type).
+function layoutSections(layout, values) {
+  return (layout?.sections || []).map(sec => h('section.block',
+    h('h3', sec.title),
+    sec.fields?.length
+      ? h('dl.fields', sec.fields.flatMap(f => [h('dt', f.label), h('dd', fieldValue(f, values?.[f.key]))]))
+      : h('p.muted', 'No fields in this section yet.')));
+}
+
+// The layout itself (activity or asset type record): which fields its records get.
+function layoutPreview(layout) {
+  const secs = layout?.sections || [];
+  if (!secs.length) return [h('section.block', h('h3', 'Field layout'), h('p.muted', 'No fields yet. Records of this kind show only their standard fields.'))];
+  return secs.map(sec => h('section.block', h('h3', sec.title),
+    h('dl.fields', (sec.fields || []).flatMap(f => [h('dt', f.label),
+      h('dd', [TYPE_LABEL[f.type] || f.type, f.unit ? ` (${f.unit})` : '', f.required ? ' · required' : '',
+        f.options?.length ? ` · ${f.options.join(', ')}` : ''].join(''))]))));
+}
+
+let tabSeq = 0;
+const KIND_LABEL = { thing: 'Asset', asset_type: 'Asset type', vehicle_log: 'Vehicle log' };
 
 function value(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
@@ -28,7 +75,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const close = () => nav(closeHref);
   clear(panel,
     h('div.record-head',
-      h('span.record-kind', humanize(entity)),
+      h('span.record-kind', KIND_LABEL[entity] || humanize(entity)),
       h('span.spacer'),
       h('button.icon-btn', { type: 'button', 'aria-label': 'Close record', onClick: close }, icon('close', 18))),
     h('div.record-body', h('p.muted', 'Loading…')));
@@ -52,24 +99,70 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   if (geom) M.highlight(geom); else M.highlight(null);
 
   const fields = Object.entries(row)
-    .filter(([k]) => !HIDDEN.has(k) && k !== meta.title && k !== 'code')
+    .filter(([k]) => !HIDDEN.has(k) && k !== meta.title && k !== 'code' && k !== meta.layoutFrom && !k.endsWith('_id'))
     .map(([k, v]) => [k, value(k, v)])
     .filter(([, v]) => v != null);
   const details = Object.entries(row).filter(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) && !v.name && !v.title && !HIDDEN.has(k));
 
-  const linked = h('ul.linked', h('li.muted', 'Loading…'));
-  clear(body,
-    h('h2.record-title', String(title).replace(/_/g, ' ')),
-    row.code ? h('p.record-code', row.code) : null,
-    geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
-    h('dl.fields', fields.flatMap(([k, v]) => [h('dt', humanize(k)), h('dd', v)])),
+  const source = meta.layoutFrom ? row[meta.layoutFrom] : null;
+  const sections = source ? layoutSections(source.layout, row[meta.valuesIn]) : [];
+  const ownFields = [
+    h('section.block', sections.length ? h('h3', meta.layoutFrom === 'activity' ? 'Task' : 'Asset') : null,
+      h('dl.fields', fields.flatMap(([k, v]) => [h('dt', humanize(k)), h('dd', v)]))),
     details.map(([k, obj]) => h('section.block', h('h3', humanize(k)),
       h('dl.fields', Object.entries(obj).filter(([dk]) => !HIDDEN.has(dk) && dk !== 'thing_id')
         .map(([dk, dv]) => [dk, value(dk, dv)]).filter(([, dv]) => dv != null)
-        .flatMap(([dk, dv]) => [h('dt', humanize(dk)), h('dd', dv)])))),
-    row.content ? h('section.block', h('h3', 'Text'), h('p.prewrap', row.content.slice(0, 2000))) : null,
-    h('section.block', h('h3', 'Linked'), linked));
+        .flatMap(([dk, dv]) => [h('dt', humanize(dk)), h('dd', dv)]))))
+  ];
 
+  const linked = h('ul.linked', h('li.muted', 'Loading…'));
+  const tasksList = entity === 'thing' ? h('ul.linked', h('li.muted', 'Loading…')) : null;
+  const n = ++tabSeq;
+  const tabs = [
+    { key: 'details', label: 'Details', panel: h('div', { role: 'tabpanel' },
+      sections, meta.showsLayout ? layoutPreview(row.layout) : null, ownFields,
+      row.content ? h('section.block', h('h3', 'Text'), h('p.prewrap', row.content.slice(0, 2000))) : null) },
+    { key: 'linked', label: 'Linked', panel: h('div', { role: 'tabpanel', hidden: true },
+      tasksList ? h('section.block', h('h3', 'Open tasks'), tasksList) : null,
+      meta.linkable === false ? null : h('section.block', h('h3', 'Linked records'), linked)) }
+  ];
+  const tablist = h('div.record-tabs', { role: 'tablist', 'aria-label': 'Record sections' });
+  const select_ = (i, focus) => tabs.forEach((t, j) => {
+    t.btn.setAttribute('aria-selected', String(i === j));
+    t.btn.tabIndex = i === j ? 0 : -1;
+    t.panel.hidden = i !== j;
+    if (i === j && focus) t.btn.focus();
+  });
+  tabs.forEach((t, i) => {
+    t.btn = h('button.record-tab', { type: 'button', role: 'tab', id: `rt${n}-${t.key}`, 'aria-controls': `rp${n}-${t.key}`,
+      onClick: () => select_(i),
+      onKeydown: e => {
+        const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (k) { e.preventDefault(); select_((i + k + tabs.length) % tabs.length, true); }
+      } }, t.label);
+    t.panel.id = `rp${n}-${t.key}`;
+    t.panel.setAttribute('aria-labelledby', t.btn.id);
+    tablist.append(t.btn);
+  });
+  select_(0);
+
+  clear(body,
+    h('h2.record-title', String(title).replace(/_/g, ' ')),
+    row.code ? h('p.record-code', row.code) : null,
+    source?.name ? h('p.record-class', [source.group?.name || source.area?.name, source.name].filter(Boolean).join(' › ')) : null,
+    geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
+    tablist, tabs.map(t => t.panel));
+
+  if (tasksList) {
+    try {
+      const { data } = await select('tasks', { select: 'id,code,title,due_on,activity:activities(name)', thing_id: `eq.${id}`,
+        status: 'eq.open', order: 'due_on.asc.nullslast', limit: 50 });
+      clear(tasksList, data.length ? data.map(t => h('li', h('a', { href: routeFor('task', t.id) }, `${t.code} ${t.title}`),
+        h('span.muted', ` · ${[t.activity?.name, t.due_on ? date(t.due_on) : null].filter(Boolean).join(' · ')}`)))
+        : h('li.muted', 'No open tasks on this asset.'));
+    } catch { clear(tasksList, h('li.muted', 'Tasks unavailable.')); }
+  }
+  if (meta.linkable === false) return;
   try {
     const or = `(and(from_type.eq.${entity},from_id.eq.${id}),and(to_type.eq.${entity},to_id.eq.${id}))`;
     const { data } = await select('links', { select: 'id,from_type,from_id,to_type,to_id,relation,note', or, limit: 50 });

@@ -32,22 +32,76 @@ The old schema grew to ~85 tables over 6 weeks of fast building. A read-only sur
 | Views | all `security_invoker = true`, so RLS applies to whoever reads them. |
 | Secrets | `private` schema (not exposed by the API): `private.bank_tokens`, `private.secrets`. |
 
-## Modules and tables (73 tables, 16 views)
+## Samuel's design rules (Dec 16–17)
+1. **Each fact is stored once.** Never two amounts for one payment: the amount and date of a payment live on the
+   `transaction`; a record that points at its payment (`transaction_id`) carries its own amount only until it is
+   linked (checked by the database). Balances live only in `balance_snapshots` (latest row = current, `v_accounts`).
+   "Last paid" is read from the bill's own payments (`transactions.recurring_id`, `v_recurring`). A goal tied to an
+   account reads its progress from that account (`v_goals`). Anything that can be computed (price per gallon, a
+   receipt's subtotal) is not stored.
+2. **A table exists only for something important to him or for a feature the app has.** Tables with no data in the
+   old Otto and no feature yet were dropped in `0011` (laundry loads, wear log, outfits, card rewards, person dates,
+   saved map views); each comes back designed with its feature.
+3. **Every task has an activity; every asset has a type** (migration `0012`, below).
+4. **Task codes are `T-`**, migrated tasks included; old `TD-` codes are kept in `private.legacy_ids.old_code`.
+
+## Activity library and asset classification (`0012`)
+- **Assets:** portfolio (the person) › `asset_groups` (Electronics, Instruments…) › `asset_types` (Laptop, Electric
+  guitar…) › `things` (each asset, `asset_type_id` required) › attributes (`things.attributes`). Each asset type has
+  a **layout**: the attribute fields its assets get, in sections. Type-level facts (closet slot, warmth, wash
+  defaults) go in `asset_types.properties`, so closet types are asset types in the Clothing group and
+  `garment_types` is gone. `v_assets` gives every asset with its type and group.
+- **Activities:** `activities` belong to a life area (Work, School, Errands & car…), can be tied to the kind of
+  asset they're done on (Oil change → Car), and have a **layout** of fields. Every task has an activity
+  (`tasks.activity_id`, required) and keeps its values in `tasks.fields`; the task's area is its activity's (no
+  second copy on the task). Quick capture uses an "Unsorted" activity until the task is sorted.
+- **Layout format** (both): `{"sections": [{"title": "Parts", "fields": [{"key": "oil", "label": "Oil", "type":
+  "choice", "options": ["0W-20", "5W-30"], "required": true}]}]}`. Field types: text, longtext, number (with
+  `unit`), money (cents), date, bool, choice, multichoice, url, thing, person, place. The database checks every
+  layout and every set of values (known keys, right types, required fields), and an asset type or activity must
+  belong to the same person as the record using it.
+- **In the app:** a record opens with **Details** and **Linked** tabs. Details shows the activity's (or asset
+  type's) sections with every field, then the record's own fields; Linked shows linked records and, for an asset,
+  its open tasks. Assets › Groups & types and Plan › Activities list the libraries. Open tasks show on the map at
+  their place, else at their asset.
+- Borrowed from: ArcGIS Utility Network (asset group › asset type with per-type attributes), Snipe-IT (custom
+  fieldsets per category), Cityworks work order templates / Maximo job plans (activity library with custom fields
+  tied to asset types), Notion/Airtable (one field format rendered as form sections).
+
+**Starter library, from his real data** (created during the data migration, editable after):
+
+| Asset group | Asset types (old `sub_category` → type) |
+|---|---|
+| Electronics | Laptop, Television, Gaming, Audio, Wearable, Drone (old `asset_electronics` columns → Laptop/… fields: model number, storage, express service code, year made, warranty) |
+| Instruments | Electric guitar, Acoustic guitar, Amplifier, Effects pedal, Instrument accessory (old `asset_instruments.body_wood_type` → Body wood field) |
+| Sporting goods | Hockey, Cycling, Winter sports |
+| Furniture | Bedroom |
+| Jewelry & watches | Watch |
+| Accessories | Bag, Other accessory |
+| Vehicles | Car (VIN, plate, year on `vehicles`; odometer from the vehicle log) |
+| Clothing | the 67 old clothing types (T-shirt, Jeans, Parka…), `category`/warmth/wash defaults → `properties` |
+
+Activities start as one **General** activity per life area (from the old `plan_categories`: Work, Exercise, School,
+Personal, Hannah, Errands & car, Money & admin, Friends & family, Meals, Sleep & downtime) plus **Unsorted**; each
+migrated task lands in its area's General activity, and Samuel splits out real activities (Oil change, Homework,
+Pay a bill…) with their fields as he designs them.
+
+## Modules and tables
 **Foundation** — `profiles` (one row per user, auto-created on sign-up; time zone, basemap, home place), `life_areas` (PARA), enum `entity_type` (every record kind).
 
-**GIS core** — `places` (with `parent_id` for sub-places like Dad's house › Garage, TD-00007), `zones`, `devices` (phone, trackers; Traccar model, TD-00178), `location_points` (raw GPS, dedupe on device+time), `visits`, `map_layers` (layer catalog), `map_layer_prefs`, `map_views` (bookmarks).
+**GIS core** — `places` (with `parent_id` for sub-places like Dad's house › Garage, TD-00007), `zones`, `devices` (phone, trackers; Traccar model, TD-00178), `location_points` (raw GPS, dedupe on device+time), `visits`, `map_layers` (layer catalog), `map_layer_prefs`.
 
-**Money** — `bank_connections` (+ `private.bank_tokens`), `accounts`, `balance_snapshots`, `categories` (1-level nesting), `category_rules`, `provider_category_map`, `transactions`, `budget_periods` + `budget_lines`, `recurring` (bills + subscriptions + income, by `kind`), `receipts` + `receipt_lines`, `goals` (any numeric goal), `card_rewards`, `credit_reports` (factors as JSON), `invoices`, `sync_runs` (all feeds).
+**Money** — `bank_connections` (+ `private.bank_tokens`), `accounts`, `balance_snapshots`, `categories` (1-level nesting), `category_rules`, `provider_category_map`, `transactions`, `budget_periods` + `budget_lines`, `recurring` (bills + subscriptions + income, by `kind`), `receipts` + `receipt_lines`, `goals` (any numeric goal), `credit_reports` (factors as JSON), `invoices`, `sync_runs` (all feeds).
 
-**Plan** — `projects`, `tasks` (`T-` codes, optional `place_id` for location-based tasks, `calendar_id`, RRULE), `task_dependencies`, `next_steps`, `calendars` (Apple Calendar colors), `events`, `ideas`.
+**Plan** — `activities` (the activity library), `projects`, `tasks` (`T-` codes, required activity + its `fields`, optional `place_id` for location-based tasks, `calendar_id`, RRULE), `task_dependencies`, `next_steps`, `calendars` (Apple Calendar colors), `events`, `ideas`.
 
 **Body** — `daily_metrics`, `sleep_nights`, `workouts` (with GPS `route`), `exercises` (13 muscles as a check), `workout_sets`, `body_measurements`, `checkins`.
 
 **Kitchen** — `foods`, `food_units`, `pantry_items`, `recipes`, `recipe_ingredients`, `meal_plans`, `meal_plan_items`, `meals` (with `place_id` for meals out), `shopping_list_items`.
 
-**Things** — `things` (one supertype for everything owned, own lat/lng or its place's), `vehicles` (1:1 detail), `vehicle_logs` (fuel + service + repair), `garments` (1:1 detail), `garment_types`, `outfits`, `outfit_items`, `wear_log`, `laundry_loads`, `laundry_load_items`.
+**Assets** — `asset_groups`, `asset_types` (with attribute layout), `things` (every asset: own lat/lng or its place's), `vehicles` (1:1 detail: VIN, plate, year), `vehicle_logs` (fuel, service, repair, odometer…), `garments` (1:1 closet detail).
 
-**People** — `people` (drone clients are people with circle `client`), `person_dates`, `interactions`, `gifts`.
+**People** — `people` (drone clients are people with circle `client`), `interactions`, `gifts`.
 
 **Docs, travel, school, drone, apartments** — `documents` (generated full-text `search`), `trips`, `trip_items`, `courses`, `assignments`, `flights`, `listings`.
 
@@ -72,7 +126,7 @@ ArcGIS Online/Pro (feature services, layer catalog, attribute table), OwnTracks 
 | `asset_locations` | `location_points` (+ `devices` with `thing_id`) | empty today |
 | `visits` | `visits` | `lon` → `lng`, `location_id` → `place_id` |
 | `plaid_items` | `bank_connections` + `private.bank_tokens` | tokens move to the private schema |
-| `accounts`, `balance_snapshots`, `card_rewards` | same names | `account_type` → `type` (check list), `interest_rate` → `apr`, `cashback_rate` → `rate_pct` |
+| `accounts`, `balance_snapshots` | same names | `account_type` → `type` (check list), `interest_rate` → `apr`; current balance → today's snapshot (`card_rewards` is empty and waits for its feature) |
 | `transaction_categories`, `category_rules`, `plaid_category_map` | `categories`, `category_rules`, `provider_category_map` | `parent_category` text → `parent_id`; `category_type` → `kind` |
 | `transactions` | `transactions` | `transaction_date` → `posted_on`, `location_lat/lon` → `lat/lng`, `plaid_transaction_id` → `external_id`, `plaid_category_*` → `provider_category*` |
 | `budget_periods`, `budget_allocations` | `budget_periods`, `budget_lines` | `week_start/end` → `starts_on/ends_on` |
@@ -82,17 +136,17 @@ ArcGIS Online/Pro (feature services, layer catalog, attribute table), OwnTracks 
 | `credit_snapshots` + `credit_factors` | `credit_reports` | factors folded into JSON |
 | `plaid_sync_log`, `job_runs` | `sync_runs` | |
 | `drone_invoices` | `invoices` | client → `people` |
-| `projects`, `todos`, `todo_dependencies`, `next_steps`, `ideas`, `areas` | `projects`, `tasks`, `task_dependencies`, `next_steps`, `ideas`, `life_areas` | **decide:** keep `TD-` codes for history or renumber as `T-` (TD-00095). `priority` text → 1–4. `todo_projects` → `links`. `domain_tag` → `area_id` |
+| `projects`, `todos`, `todo_dependencies`, `next_steps`, `ideas`, `areas` | `projects`, `tasks`, `task_dependencies`, `next_steps`, `ideas`, `life_areas` | renumbered as `T-` (old `TD-` code kept in the crosswalk). `priority` text → 1–4. `todo_projects` → `links`. Each task → its area's General activity |
 | `calendar_events`, `plan_categories` | `events`, `calendars` | `routine_blocks` is deprecated and is **not** carried over |
 | `daily_activity` | `daily_metrics` | distance converted to metres |
 | `sleep_nights`, `workouts`, `exercises`, `workout_sets`, `body_measurements`, `daily_checkins` | same idea | `checkin_date` → `on_date` |
 | `food_items`, `food_unit_conversions`, `pantry_items`, `recipes`, `recipe_ingredients`, `meal_plans`, `meal_plan_items`, `grocery_list_items` | `foods`, `food_units`, `pantry_items`, `recipes`, `recipe_ingredients`, `meal_plans`, `meal_plan_items`, `shopping_list_items` | |
 | `meal_log` + `meal_items` | `meals` (`items` JSON) | |
-| `assets` + `asset_electronics` + `asset_instruments` | `things` (+ `attributes` JSON) | dollars → cents; `location_lat/lng` → `lat/lng`; `location_id` → `place_id` |
-| `vehicles`, `asset_vehicles` | `things` (category `vehicle`) + `vehicles` | |
+| `assets` + `asset_electronics` + `asset_instruments` | `things` + `asset_types` (from `category` › `sub_category`) + `attributes` | dollars → cents; `location_lat/lng` → `lat/lng`; `location_id` → `place_id` |
+| `vehicles`, `asset_vehicles` | `things` (type Car) + `vehicles` | make/model → `things.brand/model`; mileage → an odometer log |
 | `vehicle_services`, `vehicle_maintenance`, `fuel_logs` | `vehicle_logs` | |
-| `wardrobe_items`, `clothing_types`, `saved_outfits`, `saved_outfit_items`, `wear_log`, `laundry_loads` | `things` (category `clothing`) + `garments`, `garment_types`, `outfits`, `outfit_items`, `wear_log`, `laundry_loads` + `laundry_load_items` | `laundry_loads.item_ids[]` → rows |
-| `people`, `person_events`, `interactions`, `gifts` | `people`, `person_dates`, `interactions`, `gifts` | `category` → `circle`; `gift_ideas` text → `gifts` rows; `interactions.gift_cents` → `gifts` |
+| `wardrobe_items`, `clothing_types` | `things` (Clothing types) + `garments` | `clothing_types` → `asset_types`; outfits, wear log and laundry loads are empty and wait for their feature |
+| `people`, `interactions`, `gifts` | `people`, `interactions`, `gifts` | `category` → `circle`; `gift_ideas` text → `gifts` rows; `interactions.gift_cents` → `gifts` |
 | `documents` | `documents` | files copied between storage buckets into `<user id>/…` |
 | `trips`, `trip_items`, `courses`, `assignments`, `drone_flights`, `drone_clients`, `apartment_listings` | `trips`, `trip_items`, `courses`, `assignments`, `flights`, `people`, `listings` | `education`, `housing_search` deprecated → not carried |
 | `chat_actions` | `ai_actions` | |
@@ -111,8 +165,8 @@ violations, 0 dangling references**. 34 of 36 assets have a position (own lat/ln
 
 **Crosswalk:** `private.legacy_ids (old_table, old_id, old_code, new_table, new_id)` records where each old row went,
 so foreign keys (task → asset, transaction → account, asset → location …) are rebuilt from it, and old codes stay findable.
-**Task codes:** the schema allows both. Recommended: migrated tasks **keep their `TD-` code** (notes and chats cite
-them); new tasks get `T-`. Prefixes can't collide.
+**Task codes:** every task gets a `T-` code (Samuel, Dec 16), migrated ones too; the old `TD-` code stays in the
+crosswalk so notes and chats that cite it can still be traced.
 
 | Old value | New value |
 |---|---|
@@ -120,16 +174,16 @@ them); new tasks get `T-`. Prefixes can't collide.
 | `todos.completed_at` | `tasks.closed_at` |
 | `todos.due_date` | `tasks.due_on` |
 | `todos.category` (school, social, errands, money, personal, exercise) | `tasks.calendar_id` → `calendars` built from `plan_categories` (label + color) |
-| `todos.domain_tag` / `area_id` | `tasks.area_id` → `life_areas` (from `areas`; domain tags system, vehicle, personal, finance, education, health map onto them) |
+| `todos.domain_tag` / `area_id` | the task's activity (`activities.area_id` → `life_areas`, from `areas`) |
 | `todos.asset_id` | `tasks.thing_id` via the crosswalk |
 | `todo_projects` (extra projects) | `links` task → project, relation `also_in` |
 | `projects.kind` finite / ongoing | project / ongoing |
 | `projects.status` open / done | active / done |
-| `assets.category` Musical Instrument, Sporting Goods, Accessory, Electronics, Furniture, Jewelry, Vehicle | instrument, sporting, accessory, electronics, furniture, jewelry, vehicle |
-| `assets.estimated_value`, `purchase_price` (dollars) | `estimated_value_cents`, `purchase_price_cents` (× 100) |
+| `assets.category` › `sub_category` | `asset_groups` › `asset_types` (starter library above) |
+| `assets.estimated_value`, `purchase_price` (dollars) | `estimated_value_cents`, `purchase_price_cents` (× 100; price only when no transaction is linked) |
 | `assets.location_lat/lng`, `location` (geography), `location_id` | `things.lat/lng`, `things.place_id` |
 | `assets.item`, `owner` ("Samuel") | `things.name`, `belongs_to` null (null = his) |
-| `asset_electronics` / `asset_instruments` columns | `things.serial_number` + `things.attributes` JSON |
+| `asset_electronics` / `asset_instruments` columns | `things.serial_number` + `things.attributes`, keyed by the type's layout |
 | `accounts.account_type` checking / credit card | checking / credit |
 | `people.category` + `relationship` | `circle`: Mother, Father, Grandmother, Mom's boyfriend → family; Girlfriend → partner; Friend → friend; Boss, faculty contact → work |
 | `gifts.direction` want / give | wishlist / give |
@@ -149,4 +203,7 @@ them); new tasks get `T-`. Prefixes can't collide.
 1. **Data migration** — table by table using the map above, old DB read-only, verify counts and totals against the old DB.
 2. **Edge functions** for the new project (plaid-*, health-ingest, location-ingest, calendar-sync, otto-chat, doc-extract, otto-tools): ported to the new table names, deployed only with Samuel's OK.
 3. **Auth settings** (dashboard): after creating the one account, turn off new sign-ups and turn on leaked-password protection.
-4. Garment types (67 rows) come over with the data.
+4. Clothing types (67 rows) come over as asset types with the data.
+5. Editing in the app: add/edit records, and an editor for activity and asset-type layouts (today they're read-only).
+6. Feeds: a car GPS tracker or other device posts into `devices` + `location_points` (location-ingest), so an asset can move on the map.
+7. 3D models of assets (after the map home page).

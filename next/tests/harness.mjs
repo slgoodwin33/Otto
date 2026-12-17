@@ -46,12 +46,24 @@ export const fixtures = {
     { id: 12, code: 'TX-00012', posted_on: '2026-12-13', merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, category: { name: 'Dining' }, account: { name: 'ZZ Card' }, lat: null, lng: null },
     { id: 13, code: 'TX-00013', posted_on: '2026-12-12', merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, category: { name: 'Income' }, account: { name: 'ZZ Checking' } }
   ],
-  accounts: [
-    { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', type: 'checking', mask: '1234', current_balance_cents: 123456, balance_updated_at: '2026-12-15T12:00:00Z', status: 'open' },
-    { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', type: 'credit', mask: '9876', current_balance_cents: -64577, balance_updated_at: '2026-12-15T12:00:00Z', status: 'open' }
+  v_accounts: [
+    { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', type: 'checking', mask: '1234', balance_cents: 123456, balance_at: '2026-12-15T12:00:00Z', status: 'open' },
+    { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', type: 'credit', mask: '9876', balance_cents: -64577, balance_at: '2026-12-15T12:00:00Z', status: 'open' }
   ],
-  tasks: [{ id: 5, code: 'T-00005', title: 'ZZ Buy lightbulbs', status: 'open', priority: 2, due_on: '2026-12-18', project: { title: 'ZZ Apartment' }, place: { name: 'ZZ Market' } }],
-  things: [{ id: 7, code: 'TH-00007', name: 'ZZ Guitar', category: 'instrument', brand: 'ZZ', model: 'Strat', status: 'owned', estimated_value_cents: 90000, place: { name: 'ZZ Home' } }],
+  accounts: [{ id: 1, name: 'ZZ Checking' }, { id: 2, name: 'ZZ Card' }],
+  tasks: [{ id: 5, code: 'T-00005', title: 'ZZ Restring guitar', status: 'open', priority: 2, due_on: '2026-12-18', thing_id: 7,
+    fields: { strings: 'Ernie Ball 10s', cost: 899 },
+    activity: { name: 'ZZ Restring', area: { name: 'ZZ Errands' }, layout: { sections: [
+      { title: 'Parts', fields: [{ key: 'strings', label: 'Strings', type: 'text' }, { key: 'cost', label: 'Cost', type: 'money' }] },
+      { title: 'Check', fields: [{ key: 'tuned', label: 'Tuned after', type: 'bool' }] }] } },
+    project: { title: 'ZZ Apartment' }, place: { name: 'ZZ Market' }, thing: { name: 'ZZ Guitar' } }],
+  activities: [{ id: 3, code: 'AC-00003', name: 'ZZ Restring', description: 'New strings', area: { name: 'ZZ Errands' }, asset_type: { name: 'ZZ Electric guitar' },
+    layout: { sections: [{ title: 'Parts', fields: [{ key: 'strings', label: 'Strings', type: 'text' }, { key: 'cost', label: 'Cost', type: 'money' }] }] } }],
+  v_assets: [{ id: 7, code: 'TH-00007', name: 'ZZ Guitar', asset_group: 'ZZ Instruments', asset_type: 'ZZ Electric guitar', brand: 'ZZ', model: 'Strat', status: 'owned', estimated_value_cents: 90000, place_name: 'ZZ Home' }],
+  things: [{ id: 7, code: 'TH-00007', name: 'ZZ Guitar', brand: 'ZZ', model: 'Strat', status: 'owned', estimated_value_cents: 90000, place: { name: 'ZZ Home' },
+    attributes: { body_wood: 'Alder' },
+    asset_type: { name: 'ZZ Electric guitar', group: { name: 'ZZ Instruments' }, layout: { sections: [{ title: 'Specs', fields: [
+      { key: 'body_wood', label: 'Body wood', type: 'text' }, { key: 'frets', label: 'Frets', type: 'number' }] }] } } }],
   links: [{ id: 1, from_type: 'transaction', from_id: 11, to_type: 'place', to_id: 3, relation: 'bought_at', note: null }]
 };
 const empty = { type: 'FeatureCollection', features: [] };
@@ -95,6 +107,7 @@ async function fakeSupabase(route) {
     const table = p.slice('/rest/v1/'.length);
     let rows = fixtures[table] || [];
     if (query.id?.startsWith('eq.')) rows = rows.filter(r => String(r.id) === query.id.slice(3));
+    if (query.thing_id?.startsWith('eq.')) rows = rows.filter(r => String(r.thing_id) === query.thing_id.slice(3));
     if (query.or && table !== 'links') {
       const term = /ilike\.\*(.*?)\*/.exec(query.or)?.[1]?.toLowerCase() || '';
       rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(term));

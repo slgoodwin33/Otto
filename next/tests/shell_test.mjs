@@ -40,7 +40,7 @@ try {
 
   // Header + tabs
   const mods = await page.$$eval('#modtabs .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Things,People,Places,Docs,More', `module tabs: ${mods.join(' · ')}`);
+  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Places,Docs,More', `module tabs: ${mods.join(' · ')}`);
   ok(await page.getAttribute('#modtabs .modtab[data-mod=map]', 'aria-current') === 'page', 'Map tab is current');
   await page.waitForSelector('.layer-row');
   const groups = await page.$$eval('.layer-group h3', h => h.map(x => x.textContent));
@@ -96,8 +96,14 @@ try {
   await page.waitForSelector('.record-title');
   ok((await page.textContent('.record-title')) === 'ZZ Market Basket', 'record panel opens with the title');
   ok((await page.evaluate(() => location.hash)) === '#/money/transactions/transaction:11', 'route carries the record');
+  ok((await page.getAttribute('.record-tab:has-text("Details")', 'aria-selected')) === 'true', 'record opens on the Details tab');
+  await page.click('.record-tab:has-text("Linked")');
   await page.waitForFunction(() => document.querySelector('.linked a'));
-  ok((await page.textContent('.linked')).includes('Place #3'), 'Linked strip shows the linked place');
+  ok(await page.isVisible('.linked a'), 'Linked tab shows its list');
+  ok((await page.textContent('.linked')).includes('Place #3'), 'Linked tab shows the linked place');
+  await page.focus('.record-tab:has-text("Linked")');
+  await page.keyboard.press('ArrowLeft');
+  ok((await page.evaluate(() => document.activeElement.textContent)) === 'Details' && await page.isHidden('.linked'), 'arrow keys move between record tabs');
   ok(await page.isVisible('button:has-text("Show on map")'), 'record with a location offers Show on map');
   await scan('record');
   await shot('05-record');
@@ -141,7 +147,40 @@ try {
   // Things + phone sheet
   await page.goto('http://localhost:8765/index.html#/things/all');
   await page.waitForSelector('table.data tbody tr');
-  ok((await page.textContent('table.data')).includes('ZZ Guitar'), 'deep link to Things › All things');
+  ok((await page.textContent('table.data')).includes('ZZ Guitar'), 'deep link to Assets › All assets');
+  ok((await page.textContent('table.data')).includes('ZZ Electric guitar'), 'asset table shows group and type');
+
+  // Task record: the activity's layout as Details sections
+  await page.goto('http://localhost:8765/index.html#/plan/tasks/task:5');
+  await page.waitForSelector('.record-title');
+  const task = await page.textContent('.record-body');
+  ok((await page.textContent('.record-class')) === 'ZZ Errands › ZZ Restring', 'task shows its area › activity');
+  ok(task.includes('Parts') && task.includes('Ernie Ball 10s') && task.includes('$8.99'), 'Details shows the activity sections with values');
+  ok(task.includes('Check') && task.includes('Tuned after'), 'empty layout fields still show');
+  await scan('task-record');
+  await shot('10-task-record');
+
+  // Asset record: type layout + open tasks on the asset
+  await page.goto('http://localhost:8765/index.html#/things/all/thing:7');
+  await page.waitForSelector('.record-class');
+  ok((await page.textContent('.record-class')) === 'ZZ Instruments › ZZ Electric guitar', 'asset shows its group › type');
+  ok((await page.textContent('.record-body')).includes('Body wood'), 'asset Details shows the type attributes');
+  await page.click('.record-tab:has-text("Linked")');
+  await page.waitForSelector('.linked a:has-text("T-00005")');
+  ok(true, 'asset Linked tab lists its open tasks');
+  await scan('asset-record');
+  await shot('11-asset-record');
+  await page.click('.record-head button');
+
+  // Activity library
+  await page.goto('http://localhost:8765/index.html#/plan/activities');
+  await page.waitForSelector('table.data tbody tr');
+  await page.click('table.data tbody tr:has-text("ZZ Restring")');
+  await page.waitForSelector('.record-title');
+  ok((await page.textContent('.record-body')).includes('Money'), 'activity record previews its field layout');
+  await page.click('.record-head button');
+  await page.goto('http://localhost:8765/index.html#/things/all');
+  await page.waitForSelector('table.data tbody tr');
   if (!WIDE) {
     ok(await page.getAttribute('#pagePanel', 'data-size') === 'full', 'phone: table pages open the sheet full');
     await page.click('#sheetHandle');

@@ -3,7 +3,7 @@
 export const SUPABASE_URL = 'https://wjopvobliryldmnavwho.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_IM-qGPozlIbjn3pYbLUkAQ_8BflQh7-';
 
-export const APP_BUILD = 'next-2026-12-16.1';
+export const APP_BUILD = 'next-2026-12-17.1';
 
 export const MAPLIBRE_VERSION = '5.24.0';
 export const BASEMAPS = {
