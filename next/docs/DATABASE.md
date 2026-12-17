@@ -44,6 +44,9 @@ The old schema grew to ~85 tables over 6 weeks of fast building. A read-only sur
    saved map views); each comes back designed with its feature.
 3. **Every task has an activity; every asset has a type** (migration `0012`, below).
 4. **Task codes are `T-`**, migrated tasks included; old `TD-` codes are kept in `private.legacy_ids.old_code`.
+5. **Otto works fully without Claude.** Loading data (assets, layers, 3D models, records) is something he does
+   himself as a user, through the app's own features (Admin › Import, Add 3D model, …). Claude may help while Otto is
+   being designed, but every feature needs a path in the app. Models made elsewhere are downloaded and imported.
 
 ## Activity library and asset classification (`0012`)
 - **Assets:** portfolio (the person) › `asset_groups` (Electronics, Instruments…) › `asset_types` (Laptop, Electric
