@@ -3,9 +3,11 @@
 export const SUPABASE_URL = 'https://wjopvobliryldmnavwho.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_IM-qGPozlIbjn3pYbLUkAQ_8BflQh7-';
 
-export const APP_BUILD = 'next-2026-12-17.2';
+export const APP_BUILD = 'next-2026-12-17.3';
 
 export const MAPLIBRE_VERSION = '5.24.0';
+// Google <model-viewer> (Three.js inside): the 3D viewer, loaded the first time a model opens.
+export const MODEL_VIEWER_URL = 'https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
 export const BASEMAPS = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
   light: 'https://tiles.openfreemap.org/styles/positron',

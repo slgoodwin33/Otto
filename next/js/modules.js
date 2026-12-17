@@ -44,6 +44,7 @@ export const ENTITIES = {
   flight:      { table: 'flights',       title: 'location_name', module: 'more', page: 'drone', select: 'id,code,flown_on,location_name,lat,lng,duration_min,purpose,airspace_auth,deliverables,notes,client:people(name)' },
   listing:     { table: 'listings',      title: 'title', module: 'more',    page: 'apartments' },
   custom_layer: { table: 'custom_layers', title: 'name', module: 'admin',   page: 'layers', linkable: false },
+  model:       { table: 'models',        title: 'name',  module: 'admin',   page: 'models', select: '*,thing:things(name),place:places(name)' },
   feature:     { table: 'custom_features', title: 'code', module: 'admin',  page: 'layers', linkable: false, propsIn: 'properties',
                  select: 'id,properties,created_at,layer:custom_layers(name,title_property)',
                  titleOf: r => r.properties?.[r.layer?.title_property] ?? r.properties?.name ?? r.properties?.NAME ?? `${r.layer?.name || 'Feature'} #${r.id}` }
@@ -263,6 +264,9 @@ export const MODULES = [
       { key: 'layers', label: 'Map layers', kind: 'table', entity: 'custom_layer', table: 'custom_layers',
         select: 'id,code,name,group_name,geometry_type,created_at', order: 'sort.asc,name.asc', search: ['name'],
         columns: [T('name', 'Layer'), T('geometry_type', 'Geometry', 'badge'), T('group_name', 'Group'), T('created_at', 'Added', 'datetime')] },
+      { key: 'models', label: '3D models', kind: 'table', entity: 'model', table: 'models',
+        select: 'id,code,name,file_bytes,created_at,thing:things(name),place:places(name)', order: 'name.asc', search: ['name'],
+        columns: [T('name', 'Model'), T('thing.name', 'Asset', 'ref', { fallback: 'place.name' }), T('file_bytes', 'Bytes', 'num'), T('created_at', 'Added', 'datetime')] },
       { key: 'history', label: 'Import history', kind: 'admin', view: 'history' },
       { key: 'settings', label: 'Settings', kind: 'settings' }
     ]

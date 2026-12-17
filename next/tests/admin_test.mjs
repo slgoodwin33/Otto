@@ -24,7 +24,7 @@ try {
   await page.goto('http://localhost:8765/index.html#/admin');
   await page.waitForSelector('.tiles a.tile');
   const pages = await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent));
-  ok(pages.join(',') === 'Overview,Import,Asset types,Activities,Map layers,Import history,Settings', `Admin pages: ${pages.join(' · ')}`);
+  ok(pages.join(',') === 'Overview,Import,Asset types,Activities,Map layers,3D models,Import history,Settings', `Admin pages: ${pages.join(' · ')}`);
   await page.waitForFunction(() => document.querySelectorAll('.tiles .tile-num').length === 5);
   ok(true, 'overview shows data-health tiles');
   await scan('overview');

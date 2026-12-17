@@ -7,6 +7,7 @@ import { h, clear, icon, humanize, money, date, dateTime } from '../util.js';
 import { select } from '../api.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import * as M from '../map.js';
+import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'owner_id', 'geom', 'boundary', 'route', 'flight_area', 'search', 'content', 'attributes', 'fields', 'layout',
   'properties']);
@@ -117,13 +118,16 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
 
   const linked = h('ul.linked', h('li.muted', 'Loading…'));
   const tasksList = entity === 'thing' ? h('ul.linked', h('li.muted', 'Loading…')) : null;
+  const quick3d = h('span.quick3d');
+  const models = entity === 'thing' || entity === 'place' ? modelBlock({ kind: entity, id: Number(id), name: String(title) }, quick3d) : null;
   const n = ++tabSeq;
   const tabs = [
     { key: 'details', label: 'Details', panel: h('div', { role: 'tabpanel' },
+      entity === 'model' ? h('div.row-actions', h('button.btn.primary', { type: 'button', onClick: () => openViewer(row) }, 'View 3D model')) : null,
       sections, meta.showsLayout ? layoutPreview(row.layout) : null,
       meta.propsIn ? h('section.block', h('h3', 'Attributes'), h('dl.fields', Object.entries(row[meta.propsIn] || {})
         .filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [h('dt', k), h('dd', typeof v === 'object' ? JSON.stringify(v) : String(v))]))) : null,
-      ownFields,
+      ownFields, models,
       row.content ? h('section.block', h('h3', 'Text'), h('p.prewrap', row.content.slice(0, 2000))) : null) },
     { key: 'linked', label: 'Linked', panel: h('div', { role: 'tabpanel', hidden: true },
       tasksList ? h('section.block', h('h3', 'Open tasks'), tasksList) : null,
@@ -153,7 +157,9 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     h('h2.record-title', String(title).replace(/_/g, ' ')),
     row.code ? h('p.record-code', row.code) : null,
     source?.name ? h('p.record-class', [source.group?.name || source.area?.name, source.name].filter(Boolean).join(' › ')) : null,
-    geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
+    h('div.record-actions',
+      geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
+      quick3d),
     tablist, tabs.map(t => t.panel));
 
   if (tasksList) {

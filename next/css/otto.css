@@ -322,3 +322,24 @@ dialog h2 { margin-top: 0; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .history-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 a.tile { text-decoration: none; color: inherit; }
+
+/* ───────────── 3D model viewer ───────────── */
+.record-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.quick3d:empty { display: none; }
+.viewer3d {
+  width: min(1100px, 100vw); height: min(820px, 100dvh); max-width: 100vw; max-height: 100dvh; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink);
+  display: none; flex-direction: column;
+}
+.viewer3d[open] { display: flex; }
+.viewer3d::backdrop { background: rgba(5, 6, 4, 0.72); }
+.v3d-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+.v3d-head h2 { font-size: 18px; margin: 0; text-transform: none; }
+.v3d-head p { margin: 2px 0 0; font-size: 13px; }
+.v3d-stage { position: relative; flex: 1; min-height: 0; background: radial-gradient(circle at 50% 40%, #23271F, #0B0C0A 70%); }
+.v3d-stage model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+.v3d-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.v3d-status.error { color: #FFB4A6; }
+.v3d-ar { position: absolute; right: 12px; bottom: 12px; }
+.v3d-hint { margin: 0; padding: 8px 16px calc(8px + var(--safe-bottom, 0px)); font-size: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 899px) { .viewer3d { width: 100vw; height: 100dvh; border-radius: 0; border: 0; } }

@@ -109,3 +109,26 @@ export async function insertMany(table, rows) {
 export async function remove(table, id) {
   await request('DELETE', table, { query: { id: `eq.${id}` }, prefer: 'return=minimal' });
 }
+
+// Storage (private buckets, one folder per user id).
+export async function uploadFile(bucket, path, file, contentType) {
+  await ensureFresh();
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    method: 'POST', headers: headers({ 'Content-Type': contentType || file.type || 'application/octet-stream', 'x-upsert': 'false' }), body: file
+  });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    throw new Error(d.message || d.error || `Upload failed (${res.status})`);
+  }
+  return path;
+}
+export async function downloadBlob(bucket, path, { signal } = {}) {
+  await ensureFresh();
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: headers(), signal });
+  if (!res.ok) throw new Error(`Could not load the file (${res.status})`);
+  return res.blob();
+}
+export async function removeFile(bucket, path) {
+  await ensureFresh();
+  await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE', headers: headers() });
+}

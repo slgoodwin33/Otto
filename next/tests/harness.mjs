@@ -70,6 +70,8 @@ export const fixtures = {
     layout: { sections: [{ title: 'Specs', fields: [{ key: 'body_wood', label: 'Body wood', type: 'text' }] }] } }],
   life_areas: [{ id: 4, code: 'AR-00004', key: 'errands', name: 'ZZ Errands', sort: 0 }],
   imports: [],
+  models: [{ id: 9, code: 'MD-00009', thing_id: 7, place_id: null, name: 'ZZ Guitar model', file_path: 'u1/thing-7/zz-guitar.glb', file_bytes: 2048,
+    created_at: '2026-12-17T20:00:00Z', thing: { name: 'ZZ Guitar' }, place: null }],
   custom_layers: [],
   custom_features: []
 };
@@ -84,12 +86,35 @@ const layerFC = {
   zones: empty, things: { type: 'FeatureCollection', features: [pt(7, -70.88, 42.5584, { code: 'TH-00007', title: 'ZZ Guitar', kind: 'instrument' })] }
 };
 
+// A tiny valid GLB (a coloured box), for the 3D viewer tests.
+export function makeGLB() {
+  const P = [-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1].map(v => v * 0.5);
+  const I = [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 3,7,6, 3,6,2, 1,2,6, 1,6,5, 0,4,7, 0,7,3];
+  const pos = Buffer.from(new Float32Array(P).buffer), idx = Buffer.from(new Uint16Array(I).buffer);
+  const bin = Buffer.concat([pos, idx, Buffer.alloc((4 - (pos.length + idx.length) % 4) % 4)]);
+  const gltf = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.84, 1, 0.24, 1], metallicFactor: 0, roughnessFactor: 0.6 } }],
+    buffers: [{ byteLength: bin.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: pos.length, target: 34962 }, { buffer: 0, byteOffset: pos.length, byteLength: idx.length, target: 34963 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+      { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' }] };
+  let json = Buffer.from(JSON.stringify(gltf));
+  json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)]);
+  const header = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
+  header.writeUInt32LE(0x46546C67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(12 + 8 + json.length + 8 + bin.length, 8);
+  jh.writeUInt32LE(json.length, 0); jh.writeUInt32LE(0x4E4F534A, 4);
+  bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(0x004E4942, 4);
+  return Buffer.concat([header, jh, json, bh, bin]);
+}
+
 export const calls = [];   // every Supabase request the app made: { method, path, query, body }
 
 async function fakeSupabase(route) {
   const req = route.request();
   const url = new URL(req.url());
-  const body = req.postData() ? JSON.parse(req.postData()) : null;
+  let body = null;
+  try { body = req.postData() ? JSON.parse(req.postData()) : null; } catch { body = '(binary)'; }   // storage uploads are files
   const p = url.pathname;
   const query = Object.fromEntries(url.searchParams);
   calls.push({ method: req.method(), path: p, query, body });
@@ -101,6 +126,11 @@ async function fakeSupabase(route) {
     return json({ access_token: 'test-token', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: body?.email || 'test@example.com' } });
   }
   if (p.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204 });
+  if (p.startsWith('/storage/v1/object/')) {
+    const cors = { 'access-control-allow-origin': '*' };
+    if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'model/gltf-binary', headers: cors, body: makeGLB() });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ Key: p.slice('/storage/v1/object/'.length) }) });
+  }
 
   if (p === '/rest/v1/rpc/layer_geojson') return json(layerFC[body.p_layer] || empty);
   if (p === '/rest/v1/rpc/custom_layer_geojson') return json({ type: 'FeatureCollection', features: fixtures.custom_features
@@ -135,7 +165,10 @@ async function fakeSupabase(route) {
     const table = p.slice('/rest/v1/'.length);
     let rows = fixtures[table] || [];
     if (query.id?.startsWith('eq.')) rows = rows.filter(r => String(r.id) === query.id.slice(3));
-    if (query.thing_id?.startsWith('eq.')) rows = rows.filter(r => String(r.thing_id) === query.thing_id.slice(3));
+    for (const [k, v] of Object.entries(query)) {   // simple eq. filters on columns the fixture rows have
+      if (k === 'id' || k.includes('.') || !String(v).startsWith('eq.')) continue;
+      rows = rows.filter(r => !(k in r) || String(r[k]) === String(v).slice(3));
+    }
     if (query.or && table !== 'links') {
       const term = /ilike\.\*(.*?)\*/.exec(query.or)?.[1]?.toLowerCase() || '';
       rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(term));
@@ -163,6 +196,7 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
   await context.route('https://unpkg.com/maplibre-gl@*/dist/maplibre-gl.css', r => r.fulfill({ path: path.join(cache, 'maplibre-gl.css'), contentType: 'text/css' }));
   await context.route('https://tiles.openfreemap.org/**', r => r.request().url().includes('/styles/')
     ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(blankStyle) }) : r.fulfill({ status: 404 }));
+  await context.route('https://unpkg.com/@google/model-viewer@*/dist/model-viewer.min.js', r => r.fulfill({ path: path.join(cache, 'model-viewer.min.js'), contentType: 'text/javascript' }));
   await context.route('https://server.arcgisonline.com/**', r => r.fulfill({ status: 404 }));
   await context.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify([{ lat: '42.5601', lon: '-70.8755', display_name: '191 Cabot Street, Beverly, Essex County, Massachusetts, 01915, United States' }]) }));

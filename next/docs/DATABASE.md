@@ -83,6 +83,17 @@ health), Import, Asset types and Activities (the layout editors), Map layers, Im
 - Borrowed: OpenGov/Cityworks asset admin (bulk import into a type with a mapping, rollback log), ArcGIS Online
   "add layer from file".
 
+## 3D models (`0014`)
+Any asset or place can have real 3D models (his Jetta, the Ackworth farmhouse). `models` (MD-) belongs to exactly one
+asset or place (`thing_id` or `place_id`, removed with it) and points at a `.glb`/`.gltf` file in the private Storage
+bucket `models` (≤ 50 MB, path starts with his user id, so only he can read it). One fact one place: the file's
+size is stored once (`file_bytes`); nothing about the shape is copied into the table.
+- In the app: tap the asset on the map → record → **3D model** (next to Show on map) opens a full-screen viewer
+  (Google `<model-viewer>`, loaded only when first used): drag to turn, pinch to zoom, Reset view, and
+  "View in your space" (AR Quick Look on iPhone). The Details tab has Add / Replace 3D model; Admin › 3D models
+  lists them all. Files are checked before upload (glTF header; a `.gltf` must be self-contained).
+- Borrowed: Sketchfab/ArcGIS Scene viewer pattern (one model per feature, orbit + reset), Google model-viewer.
+
 **Starter library, from his real data** (created during the data migration, editable after):
 
 | Asset group | Asset types (old `sub_category` → type) |
@@ -221,4 +232,4 @@ crosswalk so notes and chats that cite it can still be traced.
 4. Clothing types (67 rows) come over as asset types with the data.
 5. Editing in the app: add/edit records, and an editor for activity and asset-type layouts (today they're read-only).
 6. Feeds: a car GPS tracker or other device posts into `devices` + `location_points` (location-ingest), so an asset can move on the map.
-7. 3D models of assets (after the map home page).
+7. 3D models: placing a model on the map itself (at the asset's location, in the 3D map view).
