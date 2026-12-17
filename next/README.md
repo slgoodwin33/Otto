@@ -4,13 +4,13 @@ A fresh Otto built around the map. It lives in `next/` beside the current app (`
 on the old database while this one is built.
 
 - **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (12 migrations: 0001–0010 applied; 0011 and 0012 tested locally, waiting on Samuel's OK). No data migrated yet.
+  Schema: `supabase/migrations/` (13 migrations: 0001–0010 applied; 0011–0013 tested locally, waiting on Samuel's OK). No data migrated yet.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 
 ## Layout
 ```
-┌ header ─ Otto · Map Money Plan Body Kitchen Assets People Places Docs More · [search] · Ask Otto · account ┐
+┌ header ─ Otto · Map Money Plan Body Kitchen Assets People Places Docs More Admin · [search] · Ask Otto · account ┐
 ├ page tabs ─ Overview · <one tab per table> ──────────────────────────────────────────────────────────────┤
 │ ┌ page panel ┐                 THE MAP (always there)                   ┌ tool rail ┐ ┌ record panel ┐ │
 │ │ overview / │                                                          │ layers     │ │ fields       │ │
@@ -44,6 +44,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cache
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
+node next/tests/admin_test.mjs      # Admin: layout editor, CSV/GeoJSON import, history + undo (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
 uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.

@@ -274,4 +274,4 @@ create view public.map_tasks with (security_invoker = true) as
     and coalesce(p.geom, th.geom, tp.geom) is not null;
 
 update public.map_layers set title = 'Open tasks' where key = 'tasks';
-update public.map_layers set title = 'Assets' where key = 'things';
+update public.map_layers set title = 'Assets', group_name = 'Assets' where key = 'things';

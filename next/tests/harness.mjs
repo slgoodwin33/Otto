@@ -64,8 +64,16 @@ export const fixtures = {
     attributes: { body_wood: 'Alder' },
     asset_type: { name: 'ZZ Electric guitar', group: { name: 'ZZ Instruments' }, layout: { sections: [{ title: 'Specs', fields: [
       { key: 'body_wood', label: 'Body wood', type: 'text' }, { key: 'frets', label: 'Frets', type: 'number' }] }] } } }],
-  links: [{ id: 1, from_type: 'transaction', from_id: 11, to_type: 'place', to_id: 3, relation: 'bought_at', note: null }]
+  links: [{ id: 1, from_type: 'transaction', from_id: 11, to_type: 'place', to_id: 3, relation: 'bought_at', note: null }],
+  asset_groups: [{ id: 1, code: 'AG-00001', name: 'ZZ Instruments', sort: 0 }],
+  asset_types: [{ id: 2, code: 'AT-00002', group_id: 1, name: 'ZZ Electric guitar', sort: 0, group: { name: 'ZZ Instruments' },
+    layout: { sections: [{ title: 'Specs', fields: [{ key: 'body_wood', label: 'Body wood', type: 'text' }] }] } }],
+  life_areas: [{ id: 4, code: 'AR-00004', key: 'errands', name: 'ZZ Errands', sort: 0 }],
+  imports: [],
+  custom_layers: [],
+  custom_features: []
 };
+let nextId = 100;
 const empty = { type: 'FeatureCollection', features: [] };
 const pt = (id, lng, lat, props) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { id, ...props } });
 const layerFC = {
@@ -95,6 +103,13 @@ async function fakeSupabase(route) {
   if (p.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204 });
 
   if (p === '/rest/v1/rpc/layer_geojson') return json(layerFC[body.p_layer] || empty);
+  if (p === '/rest/v1/rpc/custom_layer_geojson') return json({ type: 'FeatureCollection', features: fixtures.custom_features
+    .filter(f => f.layer_id === body.p_layer).map(f => ({ type: 'Feature', id: f.id, geometry: f.geojson, properties: { id: f.id, title: f.properties.trail || `#${f.id}` } })) });
+  if (p === '/rest/v1/rpc/undo_import') {
+    const imp = fixtures.imports.find(i => i.id === body.p_import);
+    if (imp) imp.undone_at = new Date().toISOString();
+    return json(imp?.row_count ?? 0);
+  }
   if (p === '/rest/v1/rpc/search_all') {
     const q = String(body.q).toLowerCase();
     const rows = [
@@ -102,6 +117,19 @@ async function fakeSupabase(route) {
       ...fixtures.places.map(x => ({ entity: 'place', id: x.id, code: x.code, title: x.name, subtitle: x.address, module: 'places', lat: x.lat, lng: x.lng }))
     ].filter(r => (r.title || '').toLowerCase().includes(q));
     return json(rows);
+  }
+  if (p.startsWith('/rest/v1/') && req.method() === 'POST') {
+    const table = p.slice('/rest/v1/'.length);
+    const defaults = { custom_layers: { group_name: 'My layers', sort: 0 } }[table] || {};   // database column defaults
+    const rows = (Array.isArray(body) ? body : [body]).map(r => ({ id: nextId++, code: `ZZ-${nextId}`, created_at: new Date().toISOString(), ...defaults, ...r }));
+    (fixtures[table] ||= []).push(...rows);
+    return json(/return=representation/.test(req.headers().prefer || '') ? rows : null, 201);
+  }
+  if (p.startsWith('/rest/v1/') && req.method() === 'PATCH') {
+    const table = p.slice('/rest/v1/'.length);
+    const row = (fixtures[table] || []).find(r => `eq.${r.id}` === query.id);
+    if (row) Object.assign(row, body);
+    return json(row ? [row] : []);
   }
   if (p.startsWith('/rest/v1/')) {
     const table = p.slice('/rest/v1/'.length);

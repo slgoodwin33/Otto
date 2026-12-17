@@ -55,13 +55,22 @@ export async function initMap(container) {
 
 // Layer catalog (public.map_layers) — needs a signed-in user; called again after sign-in.
 export async function loadCatalog() {
+  const before = catalog.map(l => l.key);
   try {
     const { data: rows } = await select('map_layers', { select: '*', order: 'sort.asc' });
     catalog = rows || [];
   } catch (e) { console.warn('map_layers', e); catalog = []; }
+  // Layers he added in Admin › Import (public.custom_layers), served by custom_layer_geojson.
+  try {
+    const { data: mine } = await select('custom_layers', { select: 'id,name,group_name,geometry_type,style,sort', order: 'sort.asc,name.asc' });
+    catalog = catalog.concat((mine || []).map(l => ({ key: `my_${l.id}`, custom_id: l.id, title: l.name, group_name: l.group_name,
+      module: 'admin', geometry_type: l.geometry_type, entity: 'feature', style: l.style, default_visible: false, time_aware: false, sort: 1000 + l.sort })));
+  } catch (e) { console.warn('custom_layers', e); }
   let stored = null;
   try { stored = JSON.parse(localStorage.getItem(LS_LAYERS)); } catch { /* ignore */ }
   enabled = new Set(Array.isArray(stored) ? stored : catalog.filter(l => l.default_visible).map(l => l.key));
+  // layers that are gone (an undone import) leave the map too
+  for (const key of before) if (!catalog.some(l => l.key === key)) { removeLayer(key); enabled.delete(key); data.delete(key); }
   if (map?.isStyleLoaded()) addAllLayers();
   emit();
 }
@@ -220,6 +229,15 @@ function addLayer(l) {
   }
 }
 
+function removeLayer(key) {
+  if (!map) return;
+  for (const sub of ['fill', 'line', 'pt', 'label']) {
+    const lid = `${srcId(key)}-${sub}`;
+    if (map.getLayer(lid)) map.removeLayer(lid);
+  }
+  if (map.getSource(srcId(key))) map.removeSource(srcId(key));
+}
+
 function setVisibility(key) {
   if (!map || !map.isStyleLoaded()) return;
   const vis = enabled.has(key) ? 'visible' : 'none';
@@ -256,7 +274,9 @@ async function loadLayer(key) {
   const dx = (e - w) * pad, dy = (n - s) * pad;
   const args = { p_layer: key, p_bbox: [w - dx, s - dy, e + dx, n + dy], ...(l.time_aware ? dayWindow() : {}) };
   try {
-    const fc = await rpc('layer_geojson', args, { signal: ctl.signal });
+    const fc = l.custom_id
+      ? await rpc('custom_layer_geojson', { p_layer: l.custom_id, p_bbox: args.p_bbox }, { signal: ctl.signal })
+      : await rpc('layer_geojson', args, { signal: ctl.signal });
     data.set(key, fc || { type: 'FeatureCollection', features: [] });
     map.getSource(srcId(key))?.setData(data.get(key));
     emit();

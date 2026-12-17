@@ -40,7 +40,7 @@ try {
 
   // Header + tabs
   const mods = await page.$$eval('#modtabs .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Places,Docs,More', `module tabs: ${mods.join(' · ')}`);
+  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Places,Docs,More,Admin', `module tabs: ${mods.join(' · ')}`);
   ok(await page.getAttribute('#modtabs .modtab[data-mod=map]', 'aria-current') === 'page', 'Map tab is current');
   await page.waitForSelector('.layer-row');
   const groups = await page.$$eval('.layer-group h3', h => h.map(x => x.textContent));
@@ -192,7 +192,7 @@ try {
   await page.goto('http://localhost:8765/index.html#/body/workouts');
   await page.waitForSelector('.empty:not([hidden])');
   ok((await page.textContent('.empty')).includes('No workouts yet'), 'empty tables explain themselves');
-  await page.goto('http://localhost:8765/index.html#/more/settings');
+  await page.goto('http://localhost:8765/index.html#/admin/settings');
   await page.waitForSelector('dl.fields');
   ok((await page.textContent('dl.fields')).includes('test@example.com'), 'settings shows the signed-in account');
   await scan('settings');

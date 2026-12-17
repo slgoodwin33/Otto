@@ -100,3 +100,12 @@ export async function insert(table, row) {
 export async function update(table, id, patch) {
   return (await request('PATCH', table, { query: { id: `eq.${id}` }, body: patch, prefer: 'return=representation' })).data?.[0];
 }
+// Bulk insert (PostgREST takes an array). Returns how many rows went in; batch large loads (~400 rows).
+export async function insertMany(table, rows) {
+  if (!rows.length) return 0;
+  await request('POST', table, { body: rows, prefer: 'return=minimal' });
+  return rows.length;
+}
+export async function remove(table, id) {
+  await request('DELETE', table, { query: { id: `eq.${id}` }, prefer: 'return=minimal' });
+}

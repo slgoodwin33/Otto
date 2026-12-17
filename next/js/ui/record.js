@@ -92,7 +92,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const body = panel.querySelector('.record-body');
   if (!row) { clear(body, h('p', 'This record was not found.'), h('p.muted', 'It may have been removed, or it belongs to someone else.')); return; }
 
-  const title = row[meta.title] ?? row.description ?? row.code ?? `#${id}`;
+  const title = meta.titleOf ? meta.titleOf(row) : row[meta.title] ?? row.description ?? row.code ?? `#${id}`;
   const feature = M.findFeature(entity, id);
   const lat = row.lat ?? null, lng = row.lng ?? null;
   const geom = feature?.geometry || (lat != null && lng != null ? { type: 'Point', coordinates: [lng, lat] } : null);
@@ -120,7 +120,10 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const n = ++tabSeq;
   const tabs = [
     { key: 'details', label: 'Details', panel: h('div', { role: 'tabpanel' },
-      sections, meta.showsLayout ? layoutPreview(row.layout) : null, ownFields,
+      sections, meta.showsLayout ? layoutPreview(row.layout) : null,
+      meta.propsIn ? h('section.block', h('h3', 'Attributes'), h('dl.fields', Object.entries(row[meta.propsIn] || {})
+        .filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [h('dt', k), h('dd', typeof v === 'object' ? JSON.stringify(v) : String(v))]))) : null,
+      ownFields,
       row.content ? h('section.block', h('h3', 'Text'), h('p.prewrap', row.content.slice(0, 2000))) : null) },
     { key: 'linked', label: 'Linked', panel: h('div', { role: 'tabpanel', hidden: true },
       tasksList ? h('section.block', h('h3', 'Open tasks'), tasksList) : null,

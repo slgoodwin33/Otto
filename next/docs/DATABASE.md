@@ -68,6 +68,21 @@ The old schema grew to ~85 tables over 6 weeks of fast building. A read-only sur
   fieldsets per category), Cityworks work order templates / Maximo job plans (activity library with custom fields
   tied to asset types), Notion/Airtable (one field format rendered as form sections).
 
+## Administration (`0013`)
+Like OpenGov's asset administration, without users or roles (one user). The **Admin** tab has: Overview (data
+health), Import, Asset types and Activities (the layout editors), Map layers, Import history, Settings.
+- `imports` logs every batch (file, kind, asset type, column → field mapping, row count). Each asset an import
+  creates points back at it (`things.import_id`); `undo_import(id)` removes the whole batch and marks it undone.
+- `custom_layers` + `custom_features`: reference layers that aren't assets (parcels, trails, a boundary), from
+  GeoJSON in WGS 84, one geometry type per layer, every column kept as an attribute (`properties`). The database
+  checks each feature's geometry against its layer. `custom_layer_geojson(layer, bbox)` serves them like
+  `layer_geojson`, and they appear in the Layers panel under "My layers".
+- Import in the app: CSV (header row; quoted commas fine) or GeoJSON → assets of one type, with columns matched to
+  fields automatically (synonyms like Make → Brand, Value → Estimated value), values checked by type (money, dates
+  like 12/17/2026, choices…), bad rows listed and skipped, then inserted in batches of 400.
+- Borrowed: OpenGov/Cityworks asset admin (bulk import into a type with a mapping, rollback log), ArcGIS Online
+  "add layer from file".
+
 **Starter library, from his real data** (created during the data migration, editable after):
 
 | Asset group | Asset types (old `sub_category` → type) |

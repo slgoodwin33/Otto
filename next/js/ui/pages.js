@@ -5,6 +5,7 @@ import { MODULES, ENTITIES } from '../modules.js';
 import * as M from '../map.js';
 import { APP_BUILD, SUPABASE_URL } from '../config.js';
 import { openAttributeTable } from './attribute-table.js';
+import { renderAdmin } from './admin.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
@@ -13,6 +14,7 @@ export function renderPage(mod, page, nav) {
     case 'layers': return layersPage(nav);
     case 'day': return dayPage();
     case 'settings': return settingsPage();
+    case 'admin': return renderAdmin(mod, page, nav);
     default: return h('p.muted', 'Nothing here yet.');
   }
 }

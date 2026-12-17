@@ -70,7 +70,7 @@ function route() {
     els.panel.dataset.kind = page.kind;
     document.body.dataset.pageKind = page.kind;
     els.panel.setAttribute('aria-label', `${mod.label}: ${page.label}`);
-    if (window.matchMedia('(max-width: 899px)').matches) setSheet(page.kind === 'table' ? 'full' : 'half');
+    if (window.matchMedia('(max-width: 899px)').matches) setSheet(page.kind === 'table' || page.kind === 'admin' ? 'full' : 'half');
     document.title = `${page.label === 'Overview' ? mod.label : page.label} · Otto`;
   }
   const recKey = record ? `${record.entity}:${record.id}` : null;

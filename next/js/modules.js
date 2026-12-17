@@ -42,7 +42,11 @@ export const ENTITIES = {
   trip:        { table: 'trips',         title: 'name',  module: 'more',    page: 'trips' },
   course:      { table: 'courses',       title: 'title', module: 'more',    page: 'school' },
   flight:      { table: 'flights',       title: 'location_name', module: 'more', page: 'drone', select: 'id,code,flown_on,location_name,lat,lng,duration_min,purpose,airspace_auth,deliverables,notes,client:people(name)' },
-  listing:     { table: 'listings',      title: 'title', module: 'more',    page: 'apartments' }
+  listing:     { table: 'listings',      title: 'title', module: 'more',    page: 'apartments' },
+  custom_layer: { table: 'custom_layers', title: 'name', module: 'admin',   page: 'layers', linkable: false },
+  feature:     { table: 'custom_features', title: 'code', module: 'admin',  page: 'layers', linkable: false, propsIn: 'properties',
+                 select: 'id,properties,created_at,layer:custom_layers(name,title_property)',
+                 titleOf: r => r.properties?.[r.layer?.title_property] ?? r.properties?.name ?? r.properties?.NAME ?? `${r.layer?.name || 'Feature'} #${r.id}` }
 };
 
 const overview = { key: 'overview', label: 'Overview', kind: 'overview' };
@@ -245,7 +249,21 @@ export const MODULES = [
         columns: [T('flown_on', 'Date', 'date'), T('location_name', 'Where'), T('client.name', 'Client', 'ref'), T('purpose', 'Purpose'), T('duration_min', 'Min', 'num')] },
       { key: 'invoices', label: 'Invoices', kind: 'table', entity: 'invoice', table: 'invoices',
         select: 'id,code,number,issued_on,due_on,amount_cents,status,client:people(name)', order: 'issued_on.desc',
-        columns: [T('number', 'No.'), T('client.name', 'Client', 'ref'), T('issued_on', 'Issued', 'date'), T('amount_cents', 'Amount', 'money'), T('status', 'Status', 'badge')] },
+        columns: [T('number', 'No.'), T('client.name', 'Client', 'ref'), T('issued_on', 'Issued', 'date'), T('amount_cents', 'Amount', 'money'), T('status', 'Status', 'badge')] }
+    ]
+  },
+  {
+    // Administration (like OpenGov's asset administration; one user, so no users or roles).
+    key: 'admin', label: 'Admin',
+    pages: [
+      { key: 'overview', label: 'Overview', kind: 'admin', view: 'overview' },
+      { key: 'import', label: 'Import', kind: 'admin', view: 'import' },
+      { key: 'asset-types', label: 'Asset types', kind: 'admin', view: 'library', library: 'asset' },
+      { key: 'activities', label: 'Activities', kind: 'admin', view: 'library', library: 'activity' },
+      { key: 'layers', label: 'Map layers', kind: 'table', entity: 'custom_layer', table: 'custom_layers',
+        select: 'id,code,name,group_name,geometry_type,created_at', order: 'sort.asc,name.asc', search: ['name'],
+        columns: [T('name', 'Layer'), T('geometry_type', 'Geometry', 'badge'), T('group_name', 'Group'), T('created_at', 'Added', 'datetime')] },
+      { key: 'history', label: 'Import history', kind: 'admin', view: 'history' },
       { key: 'settings', label: 'Settings', kind: 'settings' }
     ]
   }
