@@ -9,6 +9,7 @@ import { MODULES, findModule, findPage } from './modules.js';
 import * as M from './map.js';
 import { renderPage } from './ui/pages.js';
 import { openRecord, closeRecord } from './ui/record.js';
+import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
@@ -133,12 +134,16 @@ async function boot() {
   buildRail();
   els.handle.addEventListener('click', cycleSheet);
   setSheet('half');
-  M.onFeatureClick((entity, id) => {
+  M.onFeatureClick((entity, id, layerKey, lngLat, props) => {
     const { mod, page } = parse();
-    nav(`#/${mod.key}/${page.key}/${entity}:${id}`);
+    const open = () => nav(`#/${mod.key}/${page.key}/${entity}:${id}`);
+    if (!lngLat) return open();
+    if (window.matchMedia('(max-width: 899px)').matches && els.panel.dataset.size !== 'peek') setSheet('peek');
+    showPopup(M.getMap(), { entity, id, lngLat, props }, open);
   });
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.querySelector('.feat-pop') && !document.querySelector('dialog[open]')) { closePopup(); return; }
     if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && document.activeElement?.id !== 'globalSearch') {
       const { mod, page } = parse(); nav(`#/${mod.key}/${page.key}`);
     }

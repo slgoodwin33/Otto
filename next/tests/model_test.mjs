@@ -69,6 +69,34 @@ try {
   await page.waitForFunction(() => document.getElementById('toast')?.textContent.includes('separate files'));
   ok(true, '.gltf with external files is refused (export as one .glb)');
 
+  // Map popup: tap the asset on the map → fields, Open record, View 3D model
+  await page.goto('http://localhost:8765/index.html#/things/overview');
+  await page.waitForFunction(() => !!window.__ottoMap?.getLayer('L-things-pt'));
+  await page.evaluate(() => { const m = window.__ottoMap; m.jumpTo({ center: [-70.88, 42.5584], zoom: 15 });
+    // move the asset into the part of the map not covered by the page panel (left on desktop, bottom sheet on phone)
+    const c = m.getCanvas().getBoundingClientRect();
+    m.panBy(innerWidth >= 900 ? [-c.width * 0.25, 0] : [0, c.height * 0.28], { animate: false }); });
+  await page.waitForTimeout(600);
+  const pt = await page.evaluate(() => { const r = window.__ottoMap.getCanvas().getBoundingClientRect();
+    const p = window.__ottoMap.project([-70.88, 42.5584]); return { x: r.left + p.x, y: r.top + p.y }; });
+  await page.mouse.click(pt.x, pt.y);
+  await page.waitForSelector('.feat-pop .pop-actions button:has-text("View 3D model")');
+  const popText = await page.textContent('.feat-pop');
+  ok(popText.includes('ZZ Guitar') && popText.includes('Brand'), 'tapping an asset shows a popup with its fields');
+  const btns = await page.$$eval('.feat-pop .pop-actions button', b => b.map(x => x.textContent));
+  ok(btns.join(',') === 'Open record,View 3D model', `popup has just two buttons: ${btns.join(' · ')}`);
+  ok(!(await page.isVisible('.record-title')), 'the record page does not open until asked');
+  await scan('popup');
+  await shot('03-popup');
+  await page.click('.feat-pop button:has-text("View 3D model")');
+  await page.waitForSelector('dialog.viewer3d[data-loaded="true"]', { timeout: 20000 });
+  ok(true, 'View 3D model in the popup opens the viewer');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.viewer3d', { state: 'detached' });
+  await page.click('.feat-pop button:has-text("Open record")');
+  await page.waitForSelector('.record-title');
+  ok((await page.evaluate(() => location.hash)) === '#/things/overview/thing:7' && !(await page.$('.feat-pop')), 'Open record opens the full record and closes the popup');
+
   // Admin › 3D models
   await page.goto('http://localhost:8765/index.html#/admin/models');
   await page.waitForSelector('table.data tbody tr');
@@ -81,7 +109,7 @@ try {
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   failures++;
-  console.error('  ✗ crashed:', e.message);
+  console.error('  ✗ crashed:', e.message, (e.stack || '').split('\n').find(l => l.includes('model_test')));
   await shot('crash').catch(() => {});
   if (errors.length) console.error('  page errors:', errors.join(' | '));
 } finally {

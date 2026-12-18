@@ -4,7 +4,7 @@ A fresh Otto built around the map. It lives in `next/` beside the current app (`
 on the old database while this one is built.
 
 - **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (14 migrations: 0001–0010 applied; 0011–0014 tested locally, approved, not yet applied). No data migrated yet.
+  Schema: `supabase/migrations/` (14 migrations, all applied to the Otto project). No data migrated yet.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 
@@ -45,7 +45,7 @@ next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cach
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
 node next/tests/admin_test.mjs      # Admin: layout editor, CSV/GeoJSON import, history + undo (WIDE=1 too)
-node next/tests/model_test.mjs      # 3D viewer, add a model, file checks (WIDE=1 too)
+node next/tests/model_test.mjs      # map popup, 3D viewer, add a model, file checks (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
 uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.

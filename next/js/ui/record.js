@@ -69,6 +69,29 @@ function value(k, v) {
   return String(v);
 }
 
+// The filled fields of a record as [label, value] pairs: the layout's values first (activity or asset
+// type), then the record's own fields. Used by the map popup.
+export function recordFields(entity, row) {
+  const meta = ENTITIES[entity] || {};
+  const source = meta.layoutFrom ? row[meta.layoutFrom] : null;
+  const vals = (meta.valuesIn && row[meta.valuesIn]) || {};
+  const out = [];
+  if (source?.name) out.push([meta.layoutFrom === 'activity' ? 'Activity' : 'Type',
+    [source.group?.name || source.area?.name, source.name].filter(Boolean).join(' › ')]);
+  for (const f of (source?.layout?.sections || []).flatMap(s => s.fields || [])) {
+    const v = vals[f.key];
+    if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) out.push([f.label, fieldValue(f, v)]);
+  }
+  if (meta.propsIn) for (const [k, v] of Object.entries(row[meta.propsIn] || {}))
+    if (v != null && v !== '' && typeof v !== 'object') out.push([k, String(v)]);
+  for (const [k, v] of Object.entries(row)) {
+    if (HIDDEN.has(k) || k === meta.title || k === 'code' || k === meta.layoutFrom || k.endsWith('_id') || /_at$/.test(k)) continue;
+    const shown = value(k, v);
+    if (shown != null) out.push([humanize(k), shown]);
+  }
+  return out;
+}
+
 export async function openRecord(panel, entity, id, nav, closeHref) {
   const meta = ENTITIES[entity];
   panel.hidden = false;

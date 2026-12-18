@@ -16,6 +16,9 @@ const data = new Map();           // layer key → last FeatureCollection
 let day = null;                   // 'YYYY-MM-DD' or null (all time)
 let basemap = localStorage.getItem(LS_BASEMAP) || 'dark';
 let featureHandler = () => {};
+// The style JSON is in and layers can be added. Not map.isStyleLoaded(): that is also false while any
+// source is still loading (a highlight, a layer refresh), which dropped every layer when Otto opened on a record link.
+let styleReady = false;
 const changeListeners = new Set();
 
 export function onFeatureClick(fn) { featureHandler = fn; }
@@ -42,8 +45,9 @@ export async function initMap(container) {
     dragRotate: false
   });
   map.touchZoomRotate.disableRotation();
+  if (location.hostname === 'localhost') window.__ottoMap = map;   // tests click features through it
   map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
-  map.on('style.load', () => { addAllLayers(); });
+  map.on('style.load', () => { styleReady = true; addAllLayers(); });
   map.on('moveend', debounce(() => {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
@@ -71,7 +75,7 @@ export async function loadCatalog() {
   enabled = new Set(Array.isArray(stored) ? stored : catalog.filter(l => l.default_visible).map(l => l.key));
   // layers that are gone (an undone import) leave the map too
   for (const key of before) if (!catalog.some(l => l.key === key)) { removeLayer(key); enabled.delete(key); data.delete(key); }
-  if (map?.isStyleLoaded()) addAllLayers();
+  if (styleReady) addAllLayers();
   emit();
 }
 
@@ -103,6 +107,7 @@ export function setBasemap(name) {
   if (!BASEMAPS[name] || !map) return;
   basemap = name;
   try { localStorage.setItem(LS_BASEMAP, name); } catch { /* ignore */ }
+  styleReady = false;
   map.setStyle(BASEMAPS[name]);   // style.load re-adds our layers
   document.documentElement.dataset.basemap = name;
   emit();
@@ -183,7 +188,7 @@ const srcId = key => `L-${key}`;
 const bound = new Set();   // layer ids with click/hover handlers (these survive setStyle)
 
 function addAllLayers() {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!map || !styleReady) return;
   for (const l of catalog) addLayer(l);
   if (!map.getSource('highlight')) {
     map.addSource('highlight', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -222,7 +227,7 @@ function addLayer(l) {
     bound.add(lid);
     map.on('click', lid, e => {
       const f = e.features?.[0];
-      if (f && l.entity) featureHandler(l.entity, f.id ?? f.properties?.id, l.key);
+      if (f && l.entity) featureHandler(l.entity, f.id ?? f.properties?.id, l.key, e.lngLat, f.properties || {});
     });
     map.on('mouseenter', lid, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', lid, () => { map.getCanvas().style.cursor = ''; });
@@ -239,7 +244,7 @@ function removeLayer(key) {
 }
 
 function setVisibility(key) {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!map || !styleReady) return;
   const vis = enabled.has(key) ? 'visible' : 'none';
   for (const sub of ['fill', 'line', 'pt', 'label']) {
     const lid = `${srcId(key)}-${sub}`;
