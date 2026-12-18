@@ -2,12 +2,14 @@
 -- NOT a schema migration: it defines functions in a `migrate` schema and moves nothing by itself.
 -- Run it only after Samuel has seen the list (what moves, row counts, decisions) and said yes.
 --
--- How it runs (in the NEW database, as postgres, e.g. in the SQL editor):
+-- How it runs (Samuel's choice, Dec 18: no database password anywhere):
 --   1. Samuel creates his account in the new app (every row is owned by his user).
---   2. He stores the old database's connection string in the new project's Vault, so no one
---      handles the password:  select vault.create_secret('<connection string>', 'old_otto_db_url');
---      (Supabase dashboard of the OLD project → Connect → Session pooler; it can be removed after.)
---   3. select * from migrate.load();                       -- copies every old row into migrate.src (raw JSON)
+--   2. A session with SQL access to both projects runs each read query in next/supabase/data/old_otto_read_queries.sql
+--      on the OLD project (plain SELECTs: the old database is only read). Each returns one line of SQL,
+--      `select * from migrate.add(...)` or `select * from migrate.expect(...)`, to run as-is on the NEW project.
+--      migrate.add checks the batch's md5, so a batch that was cut or changed on the way is refused.
+--      (Alternative, not used: migrate.load() pulls everything over dblink with a Vault connection string.)
+--   3. select * from migrate.check();                      -- every table loaded, counts as the old database had them
 --   4. select * from migrate.run('<his user id>', true);   -- dry run: does everything, reports, rolls back
 --   5. select * from migrate.run('<his user id>', false);  -- the real run (refuses if he already has data)
 --   6. select * from migrate.report('<his user id>');      -- counts and money totals, old vs new, any time
@@ -20,7 +22,10 @@
 create schema if not exists migrate;
 revoke all on schema migrate from public, anon, authenticated;
 
-create table if not exists migrate.src (old_table text not null, data jsonb not null);
+create table if not exists migrate.src (old_table text not null, data jsonb not null, batch text);
+alter table migrate.src add column if not exists batch text;
+-- What the old database had (from read query 0): rows per table and the money totals, for migrate.check().
+create table if not exists migrate.expected (old_table text primary key, row_count bigint not null, sum_cents bigint);
 create index if not exists src_table_idx on migrate.src (old_table);
 -- Old rows left out on purpose (Samuel, Dec 18), with the reason. migrate.rows() never returns them.
 create table if not exists migrate.skip (old_table text not null, old_key text not null, reason text not null,
@@ -62,6 +67,43 @@ begin
   end loop;
   return query select s.old_table, count(*) from migrate.src s group by 1 order by 1;
 end $$;
+
+-- ───────────── 1b. Load from JSON batches (old_otto_read_queries.sql), no connection between the databases ─────────────
+-- A batch: {"b": "<batch name>", "tables": {"<old table>": {"c": [column names], "r": [[values in column order], …]}}}.
+-- Loading the same batch again replaces it, so a batch can be re-run safely.
+create or replace function migrate.add(p jsonb, p_md5 text) returns table (old_table text, batch text, row_count bigint)
+language plpgsql set search_path = '' as $$
+declare t text; tb jsonb;
+begin
+  if md5(p::text) is distinct from p_md5 then
+    raise exception 'Batch % was changed or cut on the way (md5 % ≠ %): run its read query again', p->>'b', md5(p::text), p_md5;
+  end if;
+  for t, tb in select key, value from jsonb_each(p->'tables') loop
+    if not t = any (migrate.tables()) then raise exception 'Unknown old table %', t; end if;
+    delete from migrate.src s where s.old_table = t and s.batch = p->>'b';
+    insert into migrate.src (old_table, data, batch)
+    select t, (select jsonb_object_agg(c.k, r.v -> (c.o::int - 1)) from jsonb_array_elements_text(tb->'c') with ordinality c(k, o)), p->>'b'
+    from jsonb_array_elements(tb->'r') r(v);
+  end loop;
+  return query select s.old_table, s.batch, count(*) from migrate.src s where s.batch = p->>'b' group by 1, 2 order by 1;
+end $$;
+create or replace function migrate.expect(p jsonb) returns bigint language plpgsql set search_path = '' as $$
+begin
+  truncate migrate.expected;
+  insert into migrate.expected select key, (value->>'n')::bigint, (value->>'cents')::bigint from jsonb_each(p);
+  return (select count(*) from migrate.expected);
+end $$;
+-- Loaded vs the old database: one line per table, ok = true when the rows (and money totals) match.
+create or replace function migrate.check() returns table (old_table text, old_rows bigint, loaded_rows bigint, old_cents bigint, loaded_cents bigint, ok boolean)
+language sql stable set search_path = '' as $$
+  select e.old_table, e.row_count, coalesce(l.n, 0), e.sum_cents, l.cents,
+    e.row_count = coalesce(l.n, 0) and (e.sum_cents is null or e.sum_cents = l.cents)
+  from migrate.expected e
+  left join (select s.old_table, count(*) n,
+      sum(coalesce(s.data->>'amount_cents', s.data->>'current_balance_cents')::bigint) cents
+    from migrate.src s group by 1) l on l.old_table = e.old_table
+  order by 6, 1
+$$;
 
 -- ───────────── helpers ─────────────
 create or replace function migrate.skipped(t text, k text) returns boolean language sql stable as $$
@@ -189,7 +231,12 @@ begin
       r->>'last_error', migrate.ts(r,'last_synced_at'), coalesce(migrate.ts(r,'created_at'), now()))
     returning id into nid;
     perform migrate.put('plaid_items', r->>'id', 'bank_connections', nid);
-    insert into private.bank_tokens (connection_id, access_token, sync_cursor) values (nid, r->>'access_token', r->>'sync_cursor');
+    -- The bank's access token is never copied through chat: the connection comes over as needing a new login.
+    if r->>'access_token' is not null then
+      insert into private.bank_tokens (connection_id, access_token, sync_cursor) values (nid, r->>'access_token', r->>'sync_cursor');
+    else
+      update bank_connections set status = 'needs_login', last_error = 'Link the bank again in the new Otto' where id = nid;
+    end if;
   end loop;
 
   for r in select * from migrate.rows('accounts') loop
@@ -794,7 +841,10 @@ begin
      or exists (select 1 from public.things where owner_id = p_owner) then
     raise exception 'This account already has tasks, transactions or assets: migrate into an empty account';
   end if;
-  if not exists (select 1 from migrate.src) then raise exception 'migrate.src is empty: run migrate.load() first'; end if;
+  if not exists (select 1 from migrate.src) then raise exception 'migrate.src is empty: load the batches first'; end if;
+  if exists (select 1 from migrate.check() c where not c.ok) then
+    raise exception 'Loaded rows do not match the old database: see select * from migrate.check()';
+  end if;
   begin
     perform migrate.work(p_owner);
     select jsonb_agg(jsonb_build_object('step', m.step, 'old_rows', m.old_rows, 'new_rows', m.new_rows)) into rep from migrate.report(p_owner) m;

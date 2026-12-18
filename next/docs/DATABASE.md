@@ -238,15 +238,25 @@ crosswalk so notes and chats that cite it can still be traced.
 Written Dec 18; Samuel said go on Dec 18 (copy only, the old database is never changed). Installed in the new
 project (migration `data_migration_tools`, fetched from this file at a pinned commit and checked by md5). It is not a schema migration: it adds a
 `migrate` schema (functions + a raw copy of the old rows) to the new project and moves nothing by itself.
-1. Samuel creates his account at /Otto/next/ (every row is owned by his user id).
-2. He puts the old project's connection string in the new project's Vault as `old_otto_db_url` (dashboard; no one
-   else handles the password).
-3. `select * from migrate.load();` copies every old table server to server (dblink) into `migrate.src` as JSON.
-4. `select * from migrate.run('<user id>');` is a dry run: it does everything, returns old vs new counts per table and
-   the money checks (sum of transactions, latest balances), then undoes it all.
-5. `select * from migrate.run('<user id>', false);` is the real run. It refuses if he already has tasks,
+No database password is used anywhere (Samuel, Dec 18): a session with SQL access to both projects carries the data.
+1. Samuel's account exists in the new Otto (user id `8ba72df9-…`); every row is owned by it.
+2. **Batches 1–9** in `supabase/data/old_otto_read_queries.sql`: run each on the OLD project (plain SELECTs; the old
+   database is only read). Each returns one line, `select * from migrate.add($otto${…}$otto$::jsonb, '<md5>');`: run
+   it as-is on the NEW project. Batch 1 = the 56 small tables (~156 KB); 2 todos; 3 transactions (~380 KB);
+   4–5 daily_activity; 6–9 location_points (~450 KB each). migrate.add refuses a batch whose md5 doesn't match (cut
+   or changed on the way); running a batch again replaces it.
+3. **Query 0** (last) on OLD returns `select migrate.expect('{…}');`: rows per table and the money totals. Run it on NEW.
+4. On NEW: `select * from migrate.check();` — one line per table, `ok` when rows (and transaction / balance cents)
+   match. A table that grew meanwhile (bank sync, a location point): re-run its batch and query 0.
+5. `select * from migrate.run('<user id>');` is a dry run: it does everything, returns old vs new counts per table
+   and the money checks (sum of transactions, latest balances), then undoes it all. It refuses if check isn't all ok.
+6. `select * from migrate.run('<user id>', false);` is the real run. It refuses if he already has tasks,
    transactions or assets. Codes start at 00001 (T-00001…) in the old creation order.
-6. `migrate.report('<user id>')` repeats the check any time; `private.legacy_ids` holds every old id and code.
+7. `migrate.report('<user id>')` repeats the check any time; `private.legacy_ids` holds every old id and code;
+   `migrate.skip` lists what was left out and why. Afterwards `drop schema migrate cascade` removes the staging copy.
+Not carried: `plaid_items.access_token` (bank secrets never pass through chat; the bank comes over as "needs
+login" and is linked again in the new Otto), the PostGIS/search columns, and unused columns of the four big tables.
+(`migrate.load()` is the other way, server to server over dblink with a Vault connection string; not used.)
 
 Decisions built in (from the real data, Dec 18): a $0 "fixed" bill → amount from past payments; a card payment
 "from the account balance" → paid from checking, target = the card; a subscription that duplicates a bill merges
@@ -264,7 +274,7 @@ app_secrets, and empty tables. Tested locally on fake rows covering each case: d
 run counts and money totals match, RLS shows the rows to the owner only.
 
 ## Not done yet (next steps)
-1. **Data migration** — approved Dec 18 and installed (above); runs once the old connection string is in Vault.
+1. **Data migration** — approved Dec 18 and installed (above); loaded by JSON batches, no password.
 2. **Edge functions** for the new project (plaid-*, health-ingest, location-ingest, calendar-sync, otto-chat, doc-extract, otto-tools): ported to the new table names, deployed only with Samuel's OK.
 3. **Auth settings** (dashboard): after creating the one account, turn off new sign-ups and turn on leaked-password protection.
 4. Clothing types (67 rows) come over as asset types with the data.
