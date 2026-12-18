@@ -1,5 +1,5 @@
-// The app's structure in one place. Every module tab has an Overview page first, then one page
-// per table (TD-00183). Table pages declare what to load; the UI is generated from this.
+// The app's structure in one place. A module with several tables opens on an Overview dashboard
+// (trends as charts there, no separate Trends tab), then one page per table (TD-00183). Table pages declare what to load; the UI is generated from this.
 //
 // Column types: text · date · datetime · money · num · bool · badge · ref (dotted path into an embed)
 
@@ -55,7 +55,6 @@ export const ENTITIES = {
 
 // Each data-heavy module opens on an Overview dashboard (charts and key numbers), then one dense
 // table per record type (Samuel's review, Dec 18).
-const overview = { key: 'overview', label: 'Overview', kind: 'overview' };
 const dash = name => ({ key: 'overview', label: 'Overview', kind: 'dashboard', dash: name });
 
 const TX = { key: 'transactions', label: 'Transactions', kind: 'table', entity: 'transaction', table: 'transactions',
@@ -124,7 +123,7 @@ export const MODULES = [
         select: 'id,code,activity_type,started_at,duration_s,active_kcal,distance_m,avg_hr_bpm,source', order: 'started_at.desc', search: ['activity_type'],
         columns: [T('started_at', 'When', 'datetime'), T('activity_type', 'Workout', 'badge'), T('duration_s', 'Time', 'seconds'),
           T('distance_m', 'Miles', 'miles'), T('active_kcal', 'kcal', 'num'), T('avg_hr_bpm', 'Avg HR', 'num'), T('source', 'Source')] },
-      { key: 'trends', label: 'Trends', kind: 'table', table: 'daily_metrics', above: 'trends',
+      { key: 'daily', label: 'Daily', kind: 'table', table: 'daily_metrics',
         select: 'id,on_date,steps,active_kcal,distance_m,resting_hr_bpm,hrv_ms', order: 'on_date.desc',
         columns: [T('on_date', 'Day', 'date'), T('steps', 'Steps', 'num'), T('distance_m', 'Miles', 'miles'), T('active_kcal', 'Active kcal', 'num'),
           T('resting_hr_bpm', 'Resting HR', 'num'), T('hrv_ms', 'HRV ms', 'num')] }
@@ -207,7 +206,6 @@ export const MODULES = [
   {
     key: 'docs', label: 'Docs',
     pages: [
-      overview,
       { key: 'documents', label: 'Documents', kind: 'table', entity: 'document', table: 'documents',
         select: 'id,code,name,kind,issuer,expires_on,tags', order: 'name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'issuer'],
         columns: [T('name', 'Document'), T('kind', 'Kind', 'badge'), T('issuer', 'Issuer'), T('expires_on', 'Expires', 'date')] }

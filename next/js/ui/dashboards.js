@@ -1,5 +1,5 @@
 // Overview dashboards (charts and key numbers) for the data-heavy modules, Plan's Today page,
-// and the visuals that sit above a table (Sleep: last 14 nights; Trends: last 30 days).
+// and the visuals that sit above a table (Sleep: last 14 nights).
 // Everything is read with the user's own session (RLS), aggregated here in the browser.
 import { h, clear, money, date, localToday } from '../util.js';
 import { select, countRows } from '../api.js';
@@ -73,7 +73,7 @@ function moneyDash() {
 function healthDash() {
   const { root, body } = shell('Health');
   Promise.all([
-    select('daily_metrics', { select: 'on_date,steps,resting_hr_bpm', on_date: `gte.${daysAgo(29)}`, order: 'on_date.asc' }),
+    select('daily_metrics', { select: 'on_date,steps,resting_hr_bpm,hrv_ms', on_date: `gte.${daysAgo(29)}`, order: 'on_date.asc' }),
     select('sleep_nights', { select: 'night_of,asleep_min', night_of: `gte.${daysAgo(13)}`, order: 'night_of.asc' }),
     select('workouts', { select: 'id,activity_type,started_at,duration_s', started_at: `gte.${daysAgo(29)}`, order: 'started_at.desc' })
   ]).then(([{ data: daily }, { data: sleep }, { data: wk }]) => {
@@ -90,6 +90,7 @@ function healthDash() {
         card(null, bars('Steps, last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.steps ?? 0, tick: dayTick(d, 7, i, 30) })), { fmt: n0 })),
         card(null, sleepBars(n14, byNight)),
         card(null, line('Resting heart rate, last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.resting_hr_bpm ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}` })),
+        card(null, line('HRV (ms), last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.hrv_ms ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}`, color: 'var(--chart-3)' })),
         card('Latest workouts', recentList(wk.slice(0, 6), w => (w.activity_type || 'Workout').replace(/_/g, ' '),
           w => `#/health/history/workout:${w.id}`, w => `${date(w.started_at, { month: 'short', day: 'numeric' })} · ${hm((w.duration_s || 0) / 60)}`))));
     if (!daily.length && !sleep.length && !wk.length) emptyNote(body, 'health data');
@@ -189,15 +190,6 @@ export function renderAbove(name) {
           kpis([{ label: 'Average asleep', value: hm(avg(data.map(s => s.asleep_min))) || '–' },
             { label: 'Average deep', value: hm(avg(data.map(s => s.deep_min))) || '–' },
             { label: 'Average REM', value: hm(avg(data.map(s => s.rem_min))) || '–' }])));
-      }).catch(() => box.remove());
-  } else if (name === 'trends') {
-    select('daily_metrics', { select: 'on_date,steps,resting_hr_bpm,hrv_ms', on_date: `gte.${daysAgo(29)}`, order: 'on_date.asc' })
-      .then(({ data }) => {
-        const d30 = lastDays(30), by = new Map(data.map(d => [d.on_date, d]));
-        clear(box, h('div.above-grid',
-          bars('Steps, last 30 days', d30.map((d, i) => ({ label: date(d), value: by.get(d)?.steps ?? 0, tick: dayTick(d, 7, i, 30) })), { fmt: n0 }),
-          line('Resting heart rate', d30.map((d, i) => ({ label: date(d), value: by.get(d)?.resting_hr_bpm ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}` }),
-          line('HRV (ms)', d30.map((d, i) => ({ label: date(d), value: by.get(d)?.hrv_ms ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}`, color: 'var(--chart-3)' })));
       }).catch(() => box.remove());
   }
   return box;

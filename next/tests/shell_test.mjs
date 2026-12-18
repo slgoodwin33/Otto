@@ -248,7 +248,10 @@ try {
   // Health
   await page.goto('http://localhost:8765/index.html#/health');
   await page.waitForSelector('.page-dash .kpi');
-  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Food,Sleep,History,Trends', 'Health tabs');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Food,Sleep,History,Daily', 'Health tabs');
+  await page.waitForSelector('.page-dash figure.chart');
+  const healthCharts = await page.$$eval('.page-dash .chart-title', a => a.map(x => x.textContent).join(' | '));
+  ok(/Steps/.test(healthCharts) && /Resting heart rate/.test(healthCharts) && /HRV/.test(healthCharts), `Health trends on the Overview: ${healthCharts}`);
   await scan('health');
   await shot('13-health');
   await page.click('#pagetabs .pagetab:has-text("Sleep")');
