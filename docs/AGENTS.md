@@ -1,6 +1,6 @@
 # Running several code sessions at once
 
-Otto is one `index.html` deployed straight from `main`, so parallel sessions mainly need to avoid (1) picking the
+Old Otto is one file, `old/index.html` (moved from the root on Dec 18; the root now opens the new Otto in `next/`), deployed straight from `main`, so parallel sessions mainly need to avoid (1) picking the
 same task, (2) editing the same lines and (3) shipping the same build number. This is the protocol every code
 session follows. It sits on top of CLAUDE.md.
 

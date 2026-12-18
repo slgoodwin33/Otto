@@ -42,7 +42,7 @@ function buildHeader() {
   mountSearch(els.headRight, nav);
   els.headRight.append(
     h('button.ask', { type: 'button', 'aria-label': 'Ask Otto', onClick: openAsk }, icon('sparkle', 18), h('span', 'Ask Otto')),
-    h('a.icon-btn.account', { href: '#/more/settings', 'aria-label': 'Account and settings', title: 'Account' }, icon('user', 20)));
+    h('a.icon-btn.account', { href: '#/admin/settings', 'aria-label': 'Account and settings', title: 'Account' }, icon('user', 20)));
 }
 
 function setTabs(mod, page) {
@@ -121,8 +121,10 @@ function openAsk() {
   if (!dlg) {
     dlg = h('dialog#askDialog', { 'aria-labelledby': 'askTitle' },
       h('h2#askTitle', 'Ask Otto'),
-      h('p', 'Otto chat will connect to this new database after the data migration. Until then, keep using Ask Otto in the current app.'),
-      h('form', { method: 'dialog' }, h('button.btn.primary', 'OK')));
+      h('p', 'Otto chat will connect to this new database after the data migration. Until then, Ask Otto, bank sync and the old Home are in the old Otto.'),
+      h('form.row-actions', { method: 'dialog' },
+        h('a.btn.ghost', { href: '../old/' }, 'Open old Otto'),
+        h('button.btn.primary', 'OK')));
     document.body.append(dlg);
   }
   dlg.showModal();

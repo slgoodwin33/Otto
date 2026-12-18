@@ -1,6 +1,6 @@
 // Shared Playwright harness (repo-relative; replaces the old chat-sandbox paths). Node + the preinstalled Chromium.
 //   node tests/plan_test.mjs        (each *_test.mjs imports { launch } from here)
-// - serves index.html from http://localhost:8765 (passkeys need a secure origin), with iPhone safe areas 47/34 px
+// - serves old/index.html (the old app) from http://localhost:8765 (passkeys need a secure origin), with iPhone safe areas 47/34 px
 // - routes Supabase REST to tests/fixtures.json (python3 tests/fixtures_gen.py), honouring eq/gte/lte/gt/lt/is/in filters
 //   and select=… is ignored (fixtures already mirror the real selects); PATCH/POST/DELETE are recorded in `writes`
 // - Leaflet and axe-core come from tests/.cache (npm pack, see setup.sh)
@@ -24,7 +24,7 @@ function ensureDeps(){
 }
 
 function serve(port = 8765){
-  let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  let html = fs.readFileSync(path.join(root, 'old', 'index.html'), 'utf8');
   html = html.replace(/env\(safe-area-inset-top(?:,\s*0px)?\)/g, '47px').replace(/env\(safe-area-inset-bottom(?:,\s*0px)?\)/g, '34px')
              .replace('<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>', '');
   const srv = http.createServer((req, res)=>{
