@@ -31,6 +31,7 @@ export function serve(port = 8765) {
 
 // ───────────── fake data (tests only) ─────────────
 const P = (id, code, name, kind, lat, lng) => ({ id, code, name, kind, address: `${id} Test St`, lat, lng, radius_m: 100, archived_at: null });
+const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
 export const fixtures = {
   map_layers: [
     { key: 'track', title: 'Route', group_name: 'Your day', module: 'map', geometry_type: 'line', entity: null, style: { color: '#D7FF3D' }, default_visible: true, time_aware: true, sort: 10 },
@@ -42,9 +43,9 @@ export const fixtures = {
   ],
   places: [P(1, 'PL-00001', 'ZZ Home', 'home', 42.5584, -70.8800), P(2, 'PL-00002', 'ZZ Work', 'work', 42.5490, -70.8770), P(3, 'PL-00003', 'ZZ Market', 'store', 42.5700, -70.8950)],
   transactions: [
-    { id: 11, code: 'TX-00011', posted_on: '2026-12-14', merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, category: { name: 'Groceries' }, account: { name: 'ZZ Checking' }, lat: 42.57, lng: -70.895, place: { name: 'ZZ Market' } },
-    { id: 12, code: 'TX-00012', posted_on: '2026-12-13', merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, category: { name: 'Dining' }, account: { name: 'ZZ Card' }, lat: null, lng: null },
-    { id: 13, code: 'TX-00013', posted_on: '2026-12-12', merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, category: { name: 'Income' }, account: { name: 'ZZ Checking' } }
+    { id: 11, code: 'TX-00011', posted_on: '2026-12-14', merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, account_id: 1, category: { name: 'Groceries' }, account: { name: 'ZZ Checking' }, lat: 42.57, lng: -70.895, place: { name: 'ZZ Market' } },
+    { id: 12, code: 'TX-00012', posted_on: '2026-12-13', merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, account_id: 2, category: { name: 'Dining' }, account: { name: 'ZZ Card' }, lat: null, lng: null },
+    { id: 13, code: 'TX-00013', posted_on: '2026-12-12', merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, account_id: 1, category: { name: 'Income' }, account: { name: 'ZZ Checking' } }
   ],
   v_accounts: [
     { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', type: 'checking', mask: '1234', balance_cents: 123456, balance_at: '2026-12-15T12:00:00Z', status: 'open' },
@@ -67,6 +68,7 @@ export const fixtures = {
   links: [{ id: 1, from_type: 'transaction', from_id: 11, to_type: 'place', to_id: 3, relation: 'bought_at', note: null }],
   asset_groups: [{ id: 1, code: 'AG-00001', name: 'ZZ Instruments', sort: 0 }],
   asset_types: [{ id: 2, code: 'AT-00002', group_id: 1, name: 'ZZ Electric guitar', sort: 0, group: { name: 'ZZ Instruments' },
+    class: { id: 1, name: 'ZZ Instruments', color: null, sort: 0, portfolio: { name: 'ZZ Personal' } },
     layout: { sections: [{ title: 'Specs', fields: [{ key: 'body_wood', label: 'Body wood', type: 'text' }] }] } }],
   life_areas: [{ id: 4, code: 'AR-00004', key: 'errands', name: 'ZZ Errands', sort: 0 }],
   imports: [],
@@ -74,6 +76,14 @@ export const fixtures = {
     created_at: '2026-12-17T20:00:00Z', thing: { name: 'ZZ Guitar' }, place: null }],
   enrollments: [{ id: 1, code: 'EN-00001', school: 'ZZ State College', status: 'attended', starts_on: '2022-09-01', ends_on: '2022-12-31', credits_earned: null,
     notes: 'ZZ fall only', place: null, project: null, created_at: '2026-12-18T00:00:00Z', updated_at: '2026-12-18T00:00:00Z' }],
+  portfolios: [{ id: 1, code: 'PF-00001', name: 'ZZ Personal', description: 'Things he owns' }],
+  projects: [{ id: 1, code: 'PR-00001', title: 'ZZ Finish degree', kind: 'project', status: 'active', target_date: null, parent_id: null },
+    { id: 2, code: 'PR-00002', title: 'ZZ Transfer paperwork', kind: 'project', status: 'active', target_date: null, parent_id: 1, parent: { title: 'ZZ Finish degree' } }],
+  people: [{ id: 1, code: 'PE-00001', name: 'ZZ Alex Rivera', relationship: 'Friend', circle: 'friend', phone: '+1 978 555 0101', email: 'zz.alex@example.com', birthday: null, last_seen_on: null },
+    { id: 2, code: 'PE-00002', name: 'ZZ Mom', relationship: 'Mother', circle: 'family', phone: null, email: null, birthday: '1970-03-04', last_seen_on: null }],
+  sleep_nights: [0, 1, 2, 3].map(n => ({ id: 30 + n, night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_at: `${ago(n)}T11:00:00Z`,
+    in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
+  daily_metrics: [0, 1, 2].map(n => ({ id: 40 + n, on_date: ago(n), steps: 8000 + n * 900, active_kcal: 420, distance_m: 6000, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
   custom_layers: [],
   custom_features: []
 };
@@ -85,7 +95,8 @@ const layerFC = {
   track: { type: 'FeatureCollection', features: [{ type: 'Feature', id: 9480, geometry: { type: 'LineString', coordinates: [[-70.88, 42.5584], [-70.877, 42.549], [-70.895, 42.57]] }, properties: { id: 9480, code: '2026-12-15', title: 'Tue Dec 15', kind: 'track' } }] },
   visits: { type: 'FeatureCollection', features: [pt(21, -70.877, 42.549, { code: 'VS-00021', title: 'ZZ Work', kind: 'confirmed' })] },
   spending: { type: 'FeatureCollection', features: [pt(11, -70.895, 42.57, { code: 'TX-00011', title: 'ZZ Market Basket', subtitle: '$42.50', kind: 'Groceries', amount_cents: -4250 })] },
-  zones: empty, things: { type: 'FeatureCollection', features: [pt(7, -70.88, 42.5584, { code: 'TH-00007', title: 'ZZ Guitar', kind: 'instrument' })] }
+  zones: empty, things: { type: 'FeatureCollection', features: [pt(7, -70.88, 42.5584, { code: 'TH-00007', title: 'ZZ Guitar', kind: 'ZZ Instruments',
+    asset_class_id: 1, asset_class: 'ZZ Instruments', asset_group_id: 2, asset_group: 'ZZ Electric guitar', portfolio: 'ZZ Personal' })] }
 };
 
 // A tiny valid GLB (a coloured box), for the 3D viewer tests.

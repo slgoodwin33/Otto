@@ -4,17 +4,17 @@ A fresh Otto built around the map. It lives in `next/` beside the current app (`
 on the old database while this one is built.
 
 - **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (15 migrations, all applied to the Otto project). Data migration: `supabase/data/migrate_old_otto.sql`.
+  Schema: `supabase/migrations/` (16 migrations, all applied to the Otto project). Data migration: `supabase/data/migrate_old_otto.sql`.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 
 ## Layout
 ```
-┌ header ─ Otto · Map Money Plan Body Kitchen Assets People Places Docs More Admin · [search] · Ask Otto · account ┐
-├ page tabs ─ Overview · <one tab per table> ──────────────────────────────────────────────────────────────┤
+┌ header ─ Otto · [search, centered] · Ask Otto · account / Map Money Plan Health Kitchen Assets People Docs More Admin ┐
+├ page tabs ─ Overview (dashboard) · <one dense table per record type> ──────────────────────────────────────────────────────────────┤
 │ ┌ page panel ┐                 THE MAP (always there)                   ┌ tool rail ┐ ┌ record panel ┐ │
-│ │ overview / │                                                          │ layers     │ │ fields       │ │
-│ │ data table │                                                          │ basemap    │ │ show on map  │ │
+│ │ overview / │                                                          │ Layers     │ │ fields       │ │
+│ │ data table │                                                          │ Basemaps   │ │ show on map  │ │
 │ │ / layers   │                                                          │ locate fit │ │ linked       │ │
 │ └────────────┘  ┌ attribute table (features of one layer) ┐            │ 3D  table  │ └──────────────┘ │
 └─────────────────┴──────────────────────────────────────────┴────────────────────────────────────────────┘
@@ -28,8 +28,11 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/main.js` | Shell + router. Routes: `#/<module>/<page>[/<entity>:<id>]`. Back = one level up the address. |
 | `js/map.js` | The map: basemaps, layers from `layer_geojson()`, feature click → record, highlight, locate, fit, 2D↔3D, day filter. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
-| `js/ui/pages.js` | Overview, data table, Layers, Day, Settings pages. |
-| `js/ui/record.js` | Record side panel with the Linked strip. |
+| `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
+| `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
+| `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
+| `js/ui/panel.js` | Record panel on wide screens: drag by its header, resize from the corner, dock back; remembered. |
+| `js/ui/record.js` | Record side panel (Details · Linked) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map. |
 | `js/ui/search.js` | Header search: records (`search_all`) + addresses (Nominatim). `/` focuses it. |
 | `js/ui/signin.js` | Sign in / create the account. |

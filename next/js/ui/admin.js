@@ -1,7 +1,7 @@
 // Administration (Samuel, Dec 17): like OpenGov's asset administration, minus users and roles.
 //   Overview        data health: what's missing a location, unsorted tasks, layers, last imports
 //   Import          a CSV or GeoJSON file → assets of one type (column → field mapping), or a map layer
-//   Asset types     the asset library: groups › types and each type's attribute layout
+//   Asset groups    the asset library: classes › groups and each group's attribute layout
 //   Activities      the activity library: areas › activities and each activity's field layout
 //   Import history  every import, with Undo for the whole batch
 import { h, clear, date, dateTime, toast } from '../util.js';
@@ -145,7 +145,7 @@ function overview() {
       safe(countRows('custom_layers'))
     ]);
     clear(tiles, tile('Assets', '#/things/all', assets), tile('Assets with no location', '#/things/all', noLoc),
-      tile('Asset types', '#/admin/asset-types', types), tile('Unsorted tasks', '#/plan/tasks', unsorted),
+      tile('Asset groups', '#/admin/asset-types', types), tile('Unsorted tasks', '#/plan/tasks', unsorted),
       tile('Map layers you added', '#/admin/layers', layers));
     try {
       const { data } = await select('imports', { select: 'id,code,kind,file_name,row_count,created_at,undone_at', order: 'created_at.desc', limit: 5 });
@@ -251,9 +251,9 @@ function importPage() {
 
   function drawAssets(summary, seg) {
     const typeSel = h('select', { id: 'impType', onChange: e => { st.typeId = e.target.value; autoMap(); draw(); } },
-      h('option', { value: '' }, 'Choose an asset type…'),
+      h('option', { value: '' }, 'Choose an asset group…'),
       st.types.map(t => h('option', { value: t.id, selected: String(t.id) === String(st.typeId) }, `${t.group?.name || ''} › ${t.name}`)));
-    const parts = [summary, seg, field('Asset type', typeSel, st.types.length ? null : 'No asset types yet: add one under Admin › Asset types first.')];
+    const parts = [summary, seg, field('Asset group', typeSel, st.types.length ? null : 'No asset groups yet: add one under Admin › Asset groups first.')];
     if (st.typeId) {
       autoMap();
       const colOpts = sel => [h('option', { value: '' }, '— not imported —'), st.parsed.columns.map(c => h('option', { value: c, selected: c === sel }, c))];
@@ -345,11 +345,11 @@ function importPage() {
   return root;
 }
 
-// ───────────── Library: asset groups › types, areas › activities ─────────────
+// ───────────── Library: asset classes › asset groups, areas › activities ─────────────
 const LIBS = {
-  asset: { title: 'Asset types', item: 'asset type', table: 'asset_types',
-    parent: { table: 'asset_groups', key: 'group_id', label: 'Asset group', plural: 'Asset groups' },
-    intro: 'Each asset type has its own attribute fields, shown as sections on every asset of that type.' },
+  asset: { title: 'Asset groups', item: 'asset group', table: 'asset_types',
+    parent: { table: 'asset_groups', key: 'group_id', label: 'Asset class', plural: 'Asset classes' },
+    intro: 'Portfolio › Asset class › Asset group › Asset. Each asset group has its own attribute fields, shown as sections on every asset in it.' },
   activity: { title: 'Activities', item: 'activity', table: 'activities',
     parent: { table: 'life_areas', key: 'area_id', label: 'Area', plural: 'Areas' },
     intro: 'Every task has an activity. Its fields show as sections under Details on the task.' }
@@ -387,7 +387,7 @@ function libraryPage(kind) {
         return h('section.block', h('h3', p.name),
           items.length ? h('ul.lib-list', items.map(i => h('li', h('button.link', { type: 'button', onClick: () => editor(i) }, i.name),
             h('span.muted', ` · ${(i.layout?.sections || []).reduce((n, s) => n + s.fields.length, 0)} fields`))))
-            : h('p.muted', `No ${L.item === 'activity' ? 'activities' : 'asset types'} yet.`));
+            : h('p.muted', `No ${L.item === 'activity' ? 'activities' : 'asset groups'} yet.`));
       }));
   };
 
@@ -404,7 +404,7 @@ function libraryPage(kind) {
         field(L.parent.label, h('select', { id: 'libParent', onChange: e => { it[L.parent.key] = Number(e.target.value); } },
           st.parents.map(p => h('option', { value: p.id, selected: p.id === it[L.parent.key] }, p.name)))),
         kind === 'activity' ? [
-          field('Done on (asset type)', h('select', { id: 'libAssetType', onChange: e => { it.asset_type_id = e.target.value ? Number(e.target.value) : null; } },
+          field('Done on (asset group)', h('select', { id: 'libAssetType', onChange: e => { it.asset_type_id = e.target.value ? Number(e.target.value) : null; } },
             h('option', { value: '' }, 'Any / none'), st.assetTypes.map(t => h('option', { value: t.id, selected: t.id === it.asset_type_id }, t.name)))),
           field('Description', h('input', { id: 'libDesc', type: 'text', value: it.description || '', onInput: e => { it.description = e.target.value || null; } }))
         ] : null,

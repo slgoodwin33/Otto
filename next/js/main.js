@@ -13,11 +13,14 @@ import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
+import { makeMovable } from './ui/panel.js';
+import { BASEMAP_LIST } from './config.js';
 
 const $ = sel => document.querySelector(sel);
 const els = {
   modtabs: $('#modtabs'), pagetabs: $('#pagetabs'), panel: $('#pagePanel'), panelBody: $('#pageBody'),
-  record: $('#recordPanel'), signin: $('#signin'), rail: $('#toolRail'), headRight: $('#headRight'), handle: $('#sheetHandle')
+  record: $('#recordPanel'), signin: $('#signin'), rail: $('#toolRail'), headRight: $('#headRight'), headSearch: $('#headSearch'),
+  handle: $('#sheetHandle'), basemaps: $('#basemapPanel')
 };
 
 let current = { mod: null, page: null, rec: null };
@@ -39,7 +42,7 @@ function parse() {
 // ───────────── header ─────────────
 function buildHeader() {
   clear(els.modtabs, MODULES.map(m => h('a.modtab', { href: `#/${m.key}`, dataset: { mod: m.key } }, m.label)));
-  mountSearch(els.headRight, nav);
+  mountSearch(els.headSearch, nav);
   els.headRight.append(
     h('button.ask', { type: 'button', 'aria-label': 'Ask Otto', onClick: openAsk }, icon('sparkle', 18), h('span', 'Ask Otto')),
     h('a.icon-btn.account', { href: '#/admin/settings', 'aria-label': 'Account and settings', title: 'Account' }, icon('user', 20)));
@@ -71,7 +74,7 @@ function route() {
     els.panel.dataset.kind = page.kind;
     document.body.dataset.pageKind = page.kind;
     els.panel.setAttribute('aria-label', `${mod.label}: ${page.label}`);
-    if (window.matchMedia('(max-width: 899px)').matches) setSheet(page.kind === 'table' || page.kind === 'admin' ? 'full' : 'half');
+    if (window.matchMedia('(max-width: 899px)').matches) setSheet(FULL_KINDS.has(page.kind) ? 'full' : 'half');
     document.title = `${page.label === 'Overview' ? mod.label : page.label} · Otto`;
   }
   const recKey = record ? `${record.entity}:${record.id}` : null;
@@ -81,6 +84,9 @@ function route() {
   }
   current = { mod: mod.key, page: page.key, rec: recKey };
 }
+
+// Pages that are mostly a table or a dashboard open full height on iPhone and wide on iPad/desktop.
+const FULL_KINDS = new Set(['table', 'admin', 'dashboard', 'accounts', 'today']);
 
 // ───────────── iPhone sheet ─────────────
 const SIZES = ['peek', 'half', 'full'];
@@ -93,26 +99,41 @@ function cycleSheet() {
   setSheet(i >= 2 ? 'peek' : SIZES[i + 1]);
 }
 
-// ───────────── tool rail (right side of the map) ─────────────
+// ───────────── map tools: one panel, each button with a small label ─────────────
 function buildRail() {
-  const btn = (name, label, fn) => h('button.rail-btn', { type: 'button', 'aria-label': label, title: label, onClick: fn }, icon(name, 20));
-  const pitch = btn('pitch', '2D / 3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())));
-  pitch.setAttribute('aria-pressed', 'false');
+  const btn = (name, label, fn, extra = {}) => h('button.rail-btn', { type: 'button', onClick: fn, ...extra },
+    icon(name, 20), h('span.rail-label', label));
+  const pitch = btn('pitch', '3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())), { 'aria-pressed': 'false', 'aria-label': '3D view' });
+  const bm = btn('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
   clear(els.rail,
     btn('layers', 'Layers', () => nav('#/map/layers')),
-    btn('globe', 'Basemap: Dark, Light, Satellite', () => {
-      const order = ['dark', 'light', 'satellite'];
-      const next = order[(order.indexOf(M.getBasemap()) + 1) % order.length];
-      M.setBasemap(next); toast(`Basemap: ${next[0].toUpperCase()}${next.slice(1)}`);
-    }),
-    btn('locate', 'Show my location', () => M.locate().catch(e => toast(e.message, { error: true }))),
-    btn('fit', 'Fit to visible layers', () => M.fitAll()),
+    bm,
+    btn('locate', 'Locate', () => M.locate().catch(e => toast(e.message, { error: true })), { 'aria-label': 'Show my location' }),
+    btn('fit', 'Fit all', () => M.fitAll(), { 'aria-label': 'Fit map to visible layers' }),
     pitch,
-    btn('table', 'Attribute table', () => {
+    btn('table', 'Table', () => {
       if (!$('#attrTable').hidden) return closeAttributeTable();
-      const key = M.getCatalog().find(l => M.isEnabled(l.key))?.key || M.getCatalog()[0]?.key;
+      const key = M.getCatalog().find(l => M.isEnabled(l.key) && !l.hidden)?.key || M.getCatalog()[0]?.key;
       if (key) openAttributeTable(key, nav); else toast('Sign in to load layers');
-    }));
+    }, { 'aria-label': 'Attribute table' }));
+}
+
+// The Basemaps chooser (opens next to the tools panel)
+function toggleBasemaps(btn, force) {
+  const open = force ?? els.basemaps.hidden;
+  btn.setAttribute('aria-expanded', String(open));
+  if (!open) { els.basemaps.hidden = true; return; }
+  const draw = () => clear(els.basemaps,
+    h('div.bm-head', h('h2#basemapTitle', 'Basemaps'),
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close basemaps', onClick: () => { toggleBasemaps(btn, false); btn.focus(); } }, icon('close', 16))),
+    h('div.bm-list', { role: 'radiogroup', 'aria-labelledby': 'basemapTitle' }, BASEMAP_LIST.map(b => {
+      const on = M.getBasemap() === b.key;
+      return h('button.bm-opt', { type: 'button', role: 'radio', 'aria-checked': String(on), onClick: () => { M.setBasemap(b.key); draw(); } },
+        h('span.bm-thumb', { class: `bm-thumb ${b.key}`, 'aria-hidden': 'true' }), h('span.bm-name', b.label), h('span.bm-sub', b.sub));
+    })));
+  draw();
+  els.basemaps.hidden = false;
+  els.basemaps.querySelector('[aria-checked=true]')?.focus();
 }
 
 // ───────────── Ask Otto (placeholder until the assistant is wired to the new database) ─────────────
@@ -121,7 +142,7 @@ function openAsk() {
   if (!dlg) {
     dlg = h('dialog#askDialog', { 'aria-labelledby': 'askTitle' },
       h('h2#askTitle', 'Ask Otto'),
-      h('p', 'Otto chat will connect to this new database after the data migration. Until then, Ask Otto, bank sync and the old Home are in the old Otto.'),
+      h('p', 'Otto chat will connect to this new database after the data migration. Until then, Ask Otto and bank sync are in the old Otto.'),
       h('form.row-actions', { method: 'dialog' },
         h('a.btn.ghost', { href: '../old/' }, 'Open old Otto'),
         h('button.btn.primary', 'OK')));
@@ -136,6 +157,11 @@ async function boot() {
   buildRail();
   els.handle.addEventListener('click', cycleSheet);
   setSheet('half');
+  const movable = makeMovable(els.record);
+  els.record.addEventListener('panel:dock', () => movable.dock());
+  document.addEventListener('pointerdown', e => {
+    if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, .rail-btn[aria-controls=basemapPanel]')) toggleBasemaps(els.rail.querySelector('[aria-controls=basemapPanel]'), false);
+  });
   M.onFeatureClick((entity, id, layerKey, lngLat, props) => {
     const { mod, page } = parse();
     const open = () => nav(`#/${mod.key}/${page.key}/${entity}:${id}`);
@@ -145,6 +171,7 @@ async function boot() {
   });
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !els.basemaps.hidden) { const b = els.rail.querySelector('[aria-controls=basemapPanel]'); toggleBasemaps(b, false); b.focus(); return; }
     if (e.key === 'Escape' && document.querySelector('.feat-pop') && !document.querySelector('dialog[open]')) { closePopup(); return; }
     if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && document.activeElement?.id !== 'globalSearch') {
       const { mod, page } = parse(); nav(`#/${mod.key}/${page.key}`);

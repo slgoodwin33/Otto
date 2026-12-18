@@ -20,8 +20,9 @@
 
 <header class="gh">
   <a class="brand" href="#/map/layers" aria-label="Otto home: map"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">Otto</span></a>
-  <nav id="modtabs" class="modtabs" aria-label="Modules"></nav>
+  <div id="headSearch" class="gh-search"></div>
   <div id="headRight" class="gh-right"></div>
+  <nav id="modtabs" class="modtabs" aria-label="Modules"></nav>
 </header>
 <nav id="pagetabs" class="pagetabs" aria-label="Pages"></nav>
 
@@ -30,12 +31,13 @@
 
   <aside id="pagePanel" class="page-panel" data-size="half" aria-label="Page">
     <button id="sheetHandle" class="sheet-handle" type="button" aria-label="Show more of the page"><span></span></button>
-    <div id="pageBody" class="page-body" tabindex="-1"></div>
+    <div id="pageBody" class="page-body" tabindex="0" aria-label="Page content"></div>
   </aside>
 
   <aside id="recordPanel" class="record-panel" aria-label="Record" hidden></aside>
 
   <div id="toolRail" class="tool-rail" role="toolbar" aria-label="Map tools" aria-orientation="vertical"></div>
+  <div id="basemapPanel" class="basemap-panel" role="dialog" aria-labelledby="basemapTitle" hidden></div>
 
   <section id="attrTable" class="attr-table" aria-label="Attribute table" hidden></section>
 </main>

@@ -53,7 +53,7 @@ function layoutPreview(layout) {
 }
 
 let tabSeq = 0;
-const KIND_LABEL = { thing: 'Asset', asset_type: 'Asset type', vehicle_log: 'Vehicle log' };
+const KIND_LABEL = { thing: 'Asset', asset_type: 'Asset group', asset_class: 'Asset class', vehicle_log: 'Vehicle log' };
 
 function value(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
@@ -99,11 +99,16 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const close = () => nav(closeHref);
   clear(panel,
     h('div.record-head',
-      h('span.record-kind', KIND_LABEL[entity] || humanize(entity)),
+      h('button.rp-grip', { type: 'button', title: 'Drag to move. Arrow keys move, Shift + arrows resize.',
+        'aria-label': 'Move or resize panel: arrow keys move, Shift and arrow keys resize' }, icon('grip', 16)),
+      h('span.record-kind', meta?.label || KIND_LABEL[entity] || humanize(entity)),
       h('span.spacer'),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Close record', onClick: close }, icon('close', 18))),
-    h('div.record-body', h('p.muted', 'Loading…')));
-  panel.querySelector('.record-head button').focus({ preventScroll: true });
+      h('button.icon-btn.sm.rp-dock', { type: 'button', 'aria-label': 'Dock panel on the right', title: 'Dock on the right',
+        onClick: () => panel.dispatchEvent(new CustomEvent('panel:dock')) }, icon('dock', 16)),
+      h('button.icon-btn.rp-close', { type: 'button', 'aria-label': 'Close record', onClick: close }, icon('close', 18))),
+    h('div.record-body', h('p.muted', 'Loading…')),
+    h('span.rp-resize', { 'aria-hidden': 'true', title: 'Drag to resize' }));
+  panel.querySelector('.record-head .rp-close').focus({ preventScroll: true });
   if (!meta) { clear(panel.querySelector('.record-body'), h('p', `Unknown record type ${entity}.`)); return; }
 
   let row;

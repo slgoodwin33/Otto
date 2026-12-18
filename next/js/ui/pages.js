@@ -6,13 +6,16 @@ import * as M from '../map.js';
 import { APP_BUILD, SUPABASE_URL } from '../config.js';
 import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
+import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
     case 'overview': return overviewPage(mod, nav);
+    case 'dashboard': return renderDashboard(page.dash, nav);
+    case 'today': return renderToday();
+    case 'accounts': return accountsPage(mod, page, nav);
     case 'table': return tablePage(mod, page, nav);
     case 'layers': return layersPage(nav);
-    case 'day': return dayPage();
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
     default: return h('p.muted', 'Nothing here yet.');
@@ -69,12 +72,19 @@ function cell(row, col) {
     case 'datetime': return h('td.nowrap', dateTime(v));
     case 'bool': return h('td', v ? '✓' : '');
     case 'badge': return h('td', v == null ? '' : h('span.badge', String(v).replace(/_/g, ' ')));
+    case 'time': return h('td.nowrap', v ? new Date(v).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
+    case 'minutes': return h('td.num', hm(v));
+    case 'seconds': return h('td.num', v == null ? '' : hm(Number(v) / 60));
+    case 'miles': return h('td.num', miles(v));
+    case 'tel': return h('td.nowrap', v ? h('a', { href: `tel:${String(v).replace(/[^\d+]/g, '')}`, onClick: e => e.stopPropagation() }, v) : '');
+    case 'email': return h('td', v ? h('a', { href: `mailto:${v}`, onClick: e => e.stopPropagation() }, v) : '');
     default: return h('td', v == null ? '' : String(v));
   }
 }
 
-function tablePage(mod, page, nav) {
-  const state = { q: '', order: page.order, filterVal: '', rows: [], total: null, offset: 0 };
+// opts.fixed: extra PostgREST filters set by the page around the table (Accounts → its transactions).
+function tablePage(mod, page, nav, opts = {}) {
+  const state = { q: '', order: page.order, filterVal: '', rows: [], total: null, offset: 0, fixed: opts.fixed || {} };
   const body = h('tbody');
   const countEl = h('span.count', { 'aria-live': 'polite' });
   const more = h('button.btn.ghost', { type: 'button', hidden: true, onClick: () => load(true) }, 'Load more');
@@ -98,7 +108,7 @@ function tablePage(mod, page, nav) {
   async function load(append) {
     ctl?.abort(); ctl = new AbortController();
     if (!append) state.offset = 0;
-    const query = { select: page.select, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...(page.filter || {}) };
+    const query = { select: page.select, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...(page.filter || {}), ...state.fixed };
     if (state.q && page.search?.length) {
       const term = state.q.replace(/[(),*]/g, ' ').trim();
       if (term) query.or = `(${page.search.map(k => `${k}.ilike.*${term}*`).join(',')})`;
@@ -123,7 +133,11 @@ function tablePage(mod, page, nav) {
     for (const row of rows) {
       const id = row[page.idKey || 'id'];
       const tr = h('tr', { tabindex: page.entity ? '0' : null, class: page.entity ? 'clickable' : '' },
-        page.columns.map(col => cell(row, col)));
+        page.columns.map((col, i) => {
+          const td = cell(row, col);
+          if (i === 0 && page.avatar && row[page.avatar]) td.prepend(h('span.avatar', { 'aria-hidden': 'true' }, initials(row[page.avatar])));
+          return td;
+        }));
       if (page.entity && id != null) {
         const open = () => nav(`#/${mod.key}/${page.key}/${page.entity}:${id}`);
         tr.addEventListener('click', open);
@@ -147,10 +161,10 @@ function tablePage(mod, page, nav) {
     : null;
 
   let filterSel = null;
-  if (page.filterBy) {
+  if (page.filterBy && !opts.hideFilter) {
     filterSel = h('select.filter', { 'aria-label': `Filter by ${page.filterBy.label}`,
       onChange: e => { state.filterVal = e.target.value; load(false); } },
-      h('option', { value: '' }, `All ${page.filterBy.label.toLowerCase()}s`),
+      h('option', { value: '' }, `All ${page.filterBy.plural || page.filterBy.label.toLowerCase() + 's'}`),
       (page.filterBy.values || []).map(v => h('option', { value: v }, v.replace(/_/g, ' '))));
     if (page.filterBy.table) {
       select(page.filterBy.table, { select: `id,${page.filterBy.title}`, order: `${page.filterBy.title}.asc` })
@@ -160,12 +174,47 @@ function tablePage(mod, page, nav) {
 
   const layer = M.getCatalog().find(l => l.entity === page.entity);
   load(false);
-  return h('div.page.page-table',
+  const root = h('div.page.page-table',
+    opts.noTitle || !page.above ? null : renderAbove(page.above),
     h('div.toolbar', search, filterSel, h('span.spacer'), countEl,
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
         onClick: () => { M.ensureLayers([layer.key]); M.fitAll(); } }, icon('map', 16), 'Map') : null),
-    h('div.table-wrap', h('table.data', { 'aria-label': page.label }, thead, body)),
+    h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
     emptyEl, more);
+  root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
+  return root;
+}
+
+const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+
+// ───────────── Money › Accounts: account cards on top; one picks the transactions below ─────────────
+function accountsPage(mod, page, nav) {
+  const cards = h('div.acct-cards', { role: 'group', 'aria-label': 'Accounts' }, h('p.muted', 'Loading accounts…'));
+  const heading = h('h3', 'All transactions');
+  const tx = tablePage(mod, { ...page.tx, key: page.key }, nav, { hideFilter: true, noTitle: true });
+  let picked = null;
+  const pick = (a, btn) => {
+    picked = picked === a?.id ? null : a?.id ?? null;
+    cards.querySelectorAll('.acct-card').forEach(c => c.setAttribute('aria-pressed', String(c === btn && picked != null)));
+    heading.textContent = picked == null ? 'All transactions' : `Transactions · ${a.name}`;
+    tx.setFixed(picked == null ? {} : { account_id: `eq.${picked}` });
+  };
+  select('v_accounts', { select: 'id,code,name,institution,type,mask,balance_cents,balance_at,status', order: 'status.desc,type.asc,name.asc' })
+    .then(({ data }) => {
+      if (!data.length) return clear(cards, h('p.muted', 'No accounts yet.'));
+      clear(cards, data.map(a => {
+        const btn = h('button.acct-card', { type: 'button', 'aria-pressed': 'false', class: a.status === 'closed' ? 'acct-card closed' : 'acct-card',
+          onClick: () => pick(a, btn) },
+          h('span.acct-name', a.name),
+          h('span.acct-meta', [a.institution, a.type, a.mask ? `••${a.mask}` : null].filter(Boolean).join(' · ')),
+          h('span.acct-bal', money(a.balance_cents)),
+          h('span.acct-meta', a.status === 'closed' ? 'Closed' : a.balance_at ? `Updated ${date(a.balance_at, { month: 'short', day: 'numeric' })}` : ''));
+        btn.addEventListener('dblclick', () => nav(`#/${mod.key}/${page.key}/account:${a.id}`));
+        return btn;
+      }));
+    }).catch(e => clear(cards, h('p.error', 'Could not load accounts.'), h('p.muted', e.message)));
+  return h('div.page.page-accounts', h('h2.page-title', 'Accounts'), h('p.muted.dash-sub', 'Pick an account to see its transactions. Double-click one for its details.'),
+    cards, heading, tx);
 }
 
 // ───────────── Layers (contents pane) ─────────────
@@ -174,28 +223,19 @@ function layersPage(nav) {
   const draw = () => {
     const groups = new Map();
     for (const l of M.getCatalog()) {
+      if (l.hidden) continue;   // drawn through its asset-group layers
       if (!groups.has(l.group_name)) groups.set(l.group_name, []);
       groups.get(l.group_name).push(l);
     }
+    const assetGroups = [...groups].filter(([, ls]) => ls[0].asset);
+    const otherGroups = [...groups].filter(([, ls]) => !ls[0].asset);
     clear(root,
       h('h2.page-title', 'Layers'),
-      h('div.seg', { role: 'group', 'aria-label': 'Basemap' }, ['dark', 'light', 'satellite'].map(b =>
-        h('button', { type: 'button', 'aria-pressed': String(M.getBasemap() === b), onClick: () => M.setBasemap(b) }, b[0].toUpperCase() + b.slice(1)))),
-      M.getDay() ? h('p.day-note', `Showing ${date(M.getDay(), { weekday: 'short', month: 'short', day: 'numeric' })} on time layers · `,
-        h('button.link', { type: 'button', onClick: () => M.setDay(null) }, 'Show all time')) : null,
       M.getCatalog().length ? null : h('p.muted', 'Sign in to load the layer list.'),
-      [...groups].map(([g, layers]) => h('section.layer-group',
-        h('h3', g),
-        layers.map(l => {
-          const n = M.layerData(l.key)?.features?.length;
-          const id = `lyr-${l.key}`;
-          return h('div.layer-row',
-            h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
-            h('label', { for: id }, h('span.swatch', { class: `swatch ${l.geometry_type}`, style: { '--c': l.style?.color || 'var(--accent)' } }), l.title),
-            h('span.layer-n', M.isEnabled(l.key) && n != null ? String(n) : ''),
-            h('button.icon-btn.sm', { type: 'button', title: `Open ${l.title} attribute table`, 'aria-label': `Open ${l.title} attribute table`,
-              onClick: () => { M.ensureLayers([l.key]); openAttributeTable(l.key, nav); } }, icon('table', 16)));
-        })))
+      assetGroups.length ? h('h3.layer-head', 'Assets by class') : null,
+      assetGroups.map(([g, layers]) => layerSection(g, layers, nav, true)),
+      otherGroups.length ? h('h3.layer-head', 'Other layers') : null,
+      otherGroups.map(([g, layers]) => layerSection(g, layers, nav, false))
     );
   };
   draw();
@@ -204,32 +244,25 @@ function layersPage(nav) {
   return root;
 }
 
-// ───────────── Day (time filter for the map) ─────────────
-function dayPage() {
-  const root = h('div.page');
-  const shift = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
-  const draw = () => {
-    const d = M.getDay();
-    const timeLayers = M.getCatalog().filter(l => l.time_aware);
-    clear(root,
-      h('h2.page-title', 'Day'),
-      h('p.muted', 'Pick a day to see only that day on time layers (route, stops, purchases, events, workouts, meals).'),
-      h('div.day-picker',
-        h('button.icon-btn', { type: 'button', 'aria-label': 'Previous day', onClick: () => M.setDay(shift(d || localToday(), -1)) }, '‹'),
-        h('input', { type: 'date', value: d || '', 'aria-label': 'Day', onChange: e => M.setDay(e.target.value || null) }),
-        h('button.icon-btn', { type: 'button', 'aria-label': 'Next day', onClick: () => M.setDay(shift(d || localToday(), 1)) }, '›'),
-        h('button.btn.ghost.sm', { type: 'button', onClick: () => M.setDay(localToday()) }, 'Today'),
-        h('button.btn.ghost.sm', { type: 'button', onClick: () => M.setDay(null), disabled: !d }, 'All time')),
-      h('ul.day-list', timeLayers.map(l => h('li',
-        h('span.swatch', { class: `swatch ${l.geometry_type}`, style: { '--c': l.style?.color } }),
-        h('span', l.title),
-        h('span.layer-n', M.isEnabled(l.key) ? String(M.layerData(l.key)?.features?.length ?? '…') : 'off'))))
-    );
-  };
-  draw();
-  const off = M.onLayersChange(draw);
-  root.addEventListener('page:leave', off);
-  return root;
+function layerSection(g, layers, nav, isAsset) {
+  const all = layers.every(l => M.isEnabled(l.key));
+  const head = isAsset
+    ? h('div.layer-class',
+        h('input', { type: 'checkbox', id: `cls-${g}`, checked: all, 'aria-label': `All ${g} layers`,
+          onChange: e => layers.forEach(l => M.setLayer(l.key, e.target.checked)) }),
+        h('label', { for: `cls-${g}` }, g), h('span.layer-n', layers[0].portfolio || ''))
+    : h('h4.layer-class-name', g);
+  return h('section.layer-group', head,
+    layers.map(l => {
+      const n = M.featuresOf(l.key)?.length;
+      const id = `lyr-${l.key}`;
+      return h('div.layer-row', { class: isAsset ? 'layer-row child' : 'layer-row' },
+        h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
+        h('label', { for: id }, h('span.swatch', { class: `swatch ${l.geometry_type}`, style: { '--c': l.style?.color || 'var(--accent)' } }), l.title),
+        h('span.layer-n', M.isEnabled(l.key) && n != null ? String(n) : ''),
+        h('button.icon-btn.sm', { type: 'button', title: `Open ${l.title} attribute table`, 'aria-label': `Open ${l.title} attribute table`,
+          onClick: () => { M.ensureLayers([l.key]); openAttributeTable(l.key, nav); } }, icon('table', 16)));
+    }));
 }
 
 // ───────────── Settings ─────────────

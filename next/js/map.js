@@ -28,7 +28,15 @@ const emit = () => changeListeners.forEach(fn => fn());
 export function getMap() { return map; }
 export function getCatalog() { return catalog; }
 export function isEnabled(key) { return enabled.has(key); }
-export function layerData(key) { return data.get(key); }
+export function layerData(key) { return data.get(sourceOf(key)); }
+// Features a layer draws: an asset-group layer shows only its group's assets from the shared assets source.
+export function featuresOf(key) {
+  const l = catalog.find(x => x.key === key);
+  const fs = data.get(sourceOf(key))?.features;
+  if (!fs || !l?.asset) return fs;
+  return fs.filter(f => String(f.properties?.asset_group_id) === String(l.asset_group_id));
+}
+const sourceOf = key => catalog.find(x => x.key === key)?.source || key;
 export function getBasemap() { return basemap; }
 export function getDay() { return day; }
 
@@ -70,9 +78,30 @@ export async function loadCatalog() {
     catalog = catalog.concat((mine || []).map(l => ({ key: `my_${l.id}`, custom_id: l.id, title: l.name, group_name: l.group_name,
       module: 'admin', geometry_type: l.geometry_type, entity: 'feature', style: l.style, default_visible: false, time_aware: false, sort: 1000 + l.sort })));
   } catch (e) { console.warn('custom_layers', e); }
+  // Assets (ISO 55001 style): one layer per asset group, grouped in the panel by asset class.
+  // They all draw from the one assets source ('things') with a filter.
+  try {
+    const { data: groups } = await select('asset_types', { select: 'id,name,sort,class:asset_groups(id,name,color,sort,portfolio:portfolios(name))',
+      archived_at: 'is.null', order: 'sort.asc,name.asc' });
+    const palette = ['#E9B35C', '#5FB3F9', '#9BE38D', '#F28AB2', '#B49CF7', '#6FD3C7', '#F29E5F', '#C9D86B'];
+    const classIds = [...new Set((groups || []).map(g => g.class?.id))];
+    const assets = (groups || []).filter(g => g.class).map(g => ({
+      key: `asset_${g.id}`, title: g.name, group_name: g.class.name, portfolio: g.class.portfolio?.name || null, module: 'things',
+      geometry_type: 'point', entity: 'thing', source: 'things', asset: true, asset_group_id: g.id, default_visible: true, time_aware: false,
+      style: { color: g.class.color || palette[classIds.indexOf(g.class.id) % palette.length] },
+      sort: 500 + (g.class.sort || 0) * 100 + (g.sort || 0) }))
+      .sort((a, b) => a.sort - b.sort || a.group_name.localeCompare(b.group_name) || a.title.localeCompare(b.title));
+    if (assets.length) {
+      const base = catalog.find(l => l.key === 'things');
+      if (base) base.hidden = true;   // drawn through its group layers
+      catalog = catalog.concat(assets);
+    }
+  } catch (e) { console.warn('asset layers', e); }
   let stored = null;
   try { stored = JSON.parse(localStorage.getItem(LS_LAYERS)); } catch { /* ignore */ }
   enabled = new Set(Array.isArray(stored) ? stored : catalog.filter(l => l.default_visible).map(l => l.key));
+  // asset group layers that are new since the list was saved start visible
+  for (const l of catalog) if (l.asset && Array.isArray(stored) && !stored.includes(l.key) && !stored.includes(`-${l.key}`)) enabled.add(l.key);
   // layers that are gone (an undone import) leave the map too
   for (const key of before) if (!catalog.some(l => l.key === key)) { removeLayer(key); enabled.delete(key); data.delete(key); }
   if (styleReady) addAllLayers();
@@ -86,7 +115,11 @@ export function clearData() {
   emit();
 }
 
-function persist() { try { localStorage.setItem(LS_LAYERS, JSON.stringify([...enabled])); } catch { /* ignore */ } }
+function persist() {
+  // remember asset layers he turned off too ('-key'), so new groups can start on without undoing his choice
+  const off = catalog.filter(l => l.asset && !enabled.has(l.key)).map(l => `-${l.key}`);
+  try { localStorage.setItem(LS_LAYERS, JSON.stringify([...enabled, ...off])); } catch { /* ignore */ }
+}
 
 export function setLayer(key, on) {
   on ? enabled.add(key) : enabled.delete(key);
@@ -131,7 +164,7 @@ export function fitAll() {
   const b = new maplibregl.LngLatBounds();
   let any = false;
   for (const key of enabled) {
-    for (const f of data.get(key)?.features || []) {
+    for (const f of featuresOf(key) || []) {
       eachCoord(f.geometry, c => { b.extend(c); any = true; });
     }
   }
@@ -200,23 +233,27 @@ function addAllLayers() {
   refresh();
 }
 
+// Plain GIS symbols (Samuel's review): every layer is a point, a line or a polygon. No glow, no animation.
 function addLayer(l) {
   const id = srcId(l.key);
-  if (map.getSource(id)) return;
+  if (map.getLayer(`${id}-pt`) || map.getLayer(`${id}-line`) || map.getLayer(`${id}-fill`)) return;
   const color = l.style?.color || '#D7FF3D';
-  map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
-  const vis = enabled.has(l.key) ? 'visible' : 'none';
+  const src = srcId(l.source || l.key);
+  if (!map.getSource(src)) map.addSource(src, { type: 'geojson', data: data.get(l.source || l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
+  const vis = enabled.has(l.key) && !l.hidden ? 'visible' : 'none';
+  const filter = l.asset ? { filter: ['==', ['get', 'asset_group_id'], l.asset_group_id] } : {};
+  const stroke = basemap === 'light' ? '#1B1D18' : '#FFFFFF';
   if (l.geometry_type === 'polygon') {
-    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': color, 'fill-opacity': 0.14 } });
-    map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': color, 'line-width': 2 } });
+    map.addLayer({ id: `${id}-fill`, type: 'fill', source: src, ...filter, layout: { visibility: vis }, paint: { 'fill-color': color, 'fill-opacity': 0.2 } });
+    map.addLayer({ id: `${id}-line`, type: 'line', source: src, ...filter, layout: { visibility: vis }, paint: { 'line-color': color, 'line-width': 1.5 } });
   } else if (l.geometry_type === 'line') {
-    map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 5], 'line-opacity': 0.9 } });
+    map.addLayer({ id: `${id}-line`, type: 'line', source: src, ...filter, layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 16, 3] } });
   } else {
-    map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, layout: { visibility: vis },
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 4, 16, 8], 'circle-color': color,
-        'circle-stroke-color': '#0B0C0A', 'circle-stroke-width': 1.5 } });
-    map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 14, layout: { visibility: vis,
+    map.addLayer({ id: `${id}-pt`, type: 'circle', source: src, ...filter, layout: { visibility: vis },
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3.5, 16, 6], 'circle-color': color,
+        'circle-stroke-color': stroke, 'circle-stroke-width': 1 } });
+    map.addLayer({ id: `${id}-label`, type: 'symbol', source: src, ...filter, minzoom: 15, layout: { visibility: vis,
       'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true,
       'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': '#F2F5EA', 'text-halo-color': '#0B0C0A', 'text-halo-width': 1.4 } });
@@ -240,12 +277,13 @@ function removeLayer(key) {
     const lid = `${srcId(key)}-${sub}`;
     if (map.getLayer(lid)) map.removeLayer(lid);
   }
-  if (map.getSource(srcId(key))) map.removeSource(srcId(key));
+  const s = map.getStyle?.();
+  if (map.getSource(srcId(key)) && !s?.layers?.some(x => x.source === srcId(key))) map.removeSource(srcId(key));
 }
 
 function setVisibility(key) {
   if (!map || !styleReady) return;
-  const vis = enabled.has(key) ? 'visible' : 'none';
+  const vis = enabled.has(key) && !catalog.find(l => l.key === key)?.hidden ? 'visible' : 'none';
   for (const sub of ['fill', 'line', 'pt', 'label']) {
     const lid = `${srcId(key)}-${sub}`;
     if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', vis);
@@ -269,8 +307,9 @@ function dayWindow() {
 const inflight = new Map();
 async function loadLayer(key) {
   if (!map) return;
-  const l = catalog.find(x => x.key === key);
+  let l = catalog.find(x => x.key === key);
   if (!l) return;
+  if (l.source) { key = l.source; l = catalog.find(x => x.key === key); if (!l) return; }
   inflight.get(key)?.abort();
   const ctl = new AbortController(); inflight.set(key, ctl);
   const b = map.getBounds();
@@ -290,7 +329,7 @@ async function loadLayer(key) {
   }
 }
 
-export function refresh() { for (const key of enabled) loadLayer(key); }
+export function refresh() { for (const key of new Set([...enabled].map(sourceOf))) loadLayer(key); }
 
 export function highlight(geometry) {
   const src = map?.getSource('highlight');
@@ -302,7 +341,7 @@ export function highlight(geometry) {
 export function findFeature(entity, id) {
   for (const l of catalog) {
     if (l.entity !== entity) continue;
-    const f = data.get(l.key)?.features?.find(x => String(x.id) === String(id));
+    const f = data.get(sourceOf(l.key))?.features?.find(x => String(x.id) === String(id));
     if (f) return f;
   }
   return null;

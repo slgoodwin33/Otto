@@ -40,11 +40,15 @@ try {
 
   // Header + tabs
   const mods = await page.$$eval('#modtabs .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Places,Docs,More,Admin', `module tabs: ${mods.join(' · ')}`);
+  ok(mods.join(',') === 'Map,Money,Plan,Health,Kitchen,Assets,People,Docs,More,Admin', `module tabs: ${mods.join(' · ')}`);
   ok(await page.getAttribute('#modtabs .modtab[data-mod=map]', 'aria-current') === 'page', 'Map tab is current');
   await page.waitForSelector('.layer-row');
-  const groups = await page.$$eval('.layer-group h3', h => h.map(x => x.textContent));
-  ok(groups.includes('Your day') && groups.includes('Money'), `layer groups: ${groups.join(', ')}`);
+  await page.waitForSelector('.layer-class label');
+  const groups = await page.$$eval('.layer-class-name, .layer-class label', h => h.map(x => x.textContent));
+  ok(groups.includes('Your day') && groups.includes('Money') && groups.includes('ZZ Instruments'), `layer groups (assets by class first): ${groups.join(', ')}`);
+  ok(await page.isChecked('#lyr-asset_2'), 'asset group ZZ Electric guitar is a layer under its class');
+  const rail = await page.$$eval('#toolRail .rail-label', l => l.map(x => x.textContent));
+  ok(rail.join(',') === 'Layers,Basemaps,Locate,Fit all,3D,Table', `one tools panel with labels: ${rail.join(' · ')}`);
   await page.waitForFunction(() => window.maplibregl && document.querySelector('.maplibregl-canvas'));
   await page.waitForFunction(() => [...document.querySelectorAll('.layer-n')].some(e => e.textContent === '3'));
   ok(true, 'places layer reports 3 features from layer_geojson');
@@ -54,6 +58,22 @@ try {
   await scan('map-layers');
   await shot('02-map-layers');
 
+  // Basemaps chooser
+  await page.click('.rail-btn[aria-controls=basemapPanel]');
+  await page.waitForSelector('#basemapPanel:not([hidden]) .bm-opt');
+  ok((await page.textContent('#basemapTitle')) === 'Basemaps', 'Basemaps panel is titled Basemaps');
+  ok((await page.$$eval('.bm-opt .bm-name', n => n.map(x => x.textContent))).join(',') === 'Dark gray,Light gray,Streets,Imagery', 'four basemaps');
+  await scan('basemaps');
+  await shot('02b-basemaps');
+  await page.click('.bm-opt:has-text("Light gray")');
+  ok((await page.getAttribute('.bm-opt:has-text("Light gray")', 'aria-checked')) === 'true', 'picking a basemap marks it');
+  await page.keyboard.press('Escape');
+  ok(await page.isHidden('#basemapPanel'), 'Escape closes Basemaps');
+  await page.click('.rail-btn[aria-controls=basemapPanel]');
+  await page.click('.bm-opt:has-text("Dark gray")');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.layer-row'));
+
   // Toggle a layer
   await page.check('#lyr-spending');
   await page.waitForFunction(() => document.querySelector('#lyr-spending')?.closest('.layer-row')?.querySelector('.layer-n')?.textContent === '1');
@@ -61,12 +81,12 @@ try {
 
   // Money overview
   await page.click('#modtabs .modtab[data-mod=money]');
-  await page.waitForSelector('.tiles .tile');
-  await page.waitForFunction(() => [...document.querySelectorAll('.tile-num')].every(n => n.textContent !== '–'));
-  const tiles = await page.$$eval('.tile', t => t.map(x => x.textContent));
-  ok(tiles.some(t => t.startsWith('Transactions') && t.endsWith('3')), `Money overview counts: ${tiles.join(' | ')}`);
+  await page.waitForSelector('.page-dash .kpi');
+  const kp = await page.$$eval('.kpi', t => t.map(x => x.textContent));
+  ok(kp.some(t => t.startsWith('Cash') && t.includes('$1,235')), `Money dashboard key numbers: ${kp.join(' | ')}`);
+  ok((await page.$$('.page-dash figure.chart')).length >= 2, 'Money dashboard has charts');
   const pages = await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent));
-  ok(pages[0] === 'Overview' && pages.includes('Transactions') && pages.includes('Accounts'), `Money page tabs: ${pages.join(' · ')}`);
+  ok(pages.join(',') === 'Overview,Transactions,Accounts,Recurring', `Money page tabs: ${pages.join(' · ')}`);
   await scan('money-overview');
   await shot('03-money-overview');
 
@@ -91,6 +111,20 @@ try {
   const sortCall = calls.filter(c => c.path.endsWith('/transactions') && c.query.order?.startsWith('amount_cents')).pop();
   ok(!!sortCall, `sorting asks the server: ${sortCall?.query.order}`);
 
+  // Accounts: cards on top, one picks the transactions below
+  await page.click('#pagetabs .pagetab:has-text("Accounts")');
+  await page.waitForSelector('.acct-card');
+  ok((await page.$$('.acct-card')).length === 2, 'Accounts shows one card per account');
+  await page.waitForFunction(() => document.querySelectorAll('.page-accounts table.data tbody tr').length === 3);
+  await page.click('.acct-card:has-text("ZZ Card")');
+  await page.waitForFunction(() => document.querySelectorAll('.page-accounts table.data tbody tr').length === 1);
+  ok(calls.some(c => c.path.endsWith('/transactions') && c.query.account_id === 'eq.2'), 'picking a card filters its transactions');
+  ok((await page.getAttribute('.acct-card:has-text("ZZ Card")', 'aria-pressed')) === 'true', 'the picked card is marked');
+  await scan('accounts');
+  await shot('04b-accounts');
+  await page.click('#pagetabs .pagetab:has-text("Transactions")');
+  await page.waitForSelector('table.data tbody tr');
+
   // Record panel
   await page.click('table.data tbody tr:has-text("ZZ Market Basket")');
   await page.waitForSelector('.record-title');
@@ -107,6 +141,18 @@ try {
   ok(await page.isVisible('button:has-text("Show on map")'), 'record with a location offers Show on map');
   await scan('record');
   await shot('05-record');
+  if (WIDE) {   // move and dock the panel
+    const before = await page.$eval('#recordPanel', e => e.getBoundingClientRect().left);
+    const hb = await page.$eval('.record-kind', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width + 30, y: r.y + r.height / 2 }; });
+    await page.mouse.move(hb.x, hb.y); await page.mouse.down(); await page.mouse.move(hb.x - 300, hb.y + 80, { steps: 6 }); await page.mouse.up();
+    const after = await page.$eval('#recordPanel', e => e.getBoundingClientRect().left);
+    ok(Math.abs(before - after - 300) < 4, `dragging the header moves the panel (${Math.round(before)} → ${Math.round(after)})`);
+    await shot('05b-record-moved');
+    await page.focus('.rp-grip'); await page.keyboard.press('Shift+ArrowRight');
+    ok((await page.$eval('#recordPanel', e => e.getBoundingClientRect().width)) > 380, 'Shift + arrow on the grip resizes');
+    await page.click('.rp-dock');
+    ok(Math.abs((await page.$eval('#recordPanel', e => e.getBoundingClientRect().right)) - (1440 - 12)) < 3, 'Dock puts it back on the right');
+  }
   await page.keyboard.press('Escape');
   await page.waitForSelector('#recordPanel', { state: 'hidden' });
   ok(true, 'Escape closes the record (back one level)');
@@ -122,7 +168,7 @@ try {
   await page.click('#attrTable tbody tr:has-text("ZZ Work")');
   await page.waitForSelector('.record-title');
   ok((await page.evaluate(() => location.hash)).endsWith('place:2'), 'attribute table row opens the place record');
-  await page.click('.record-head button');
+  await page.click('.record-head .rp-close');
   await page.click('#attrTable .attr-head button[aria-label="Close attribute table"]');
 
   // Global search
@@ -136,7 +182,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForSelector('.record-title');
   ok((await page.evaluate(() => location.hash)).includes('transaction:11'), 'Enter opens the first result');
-  await page.click('.record-head button');
+  await page.click('.record-head .rp-close');
 
   // Address search
   await page.fill('#globalSearch', '191 Cabot');
@@ -170,15 +216,13 @@ try {
   ok(true, 'asset Linked tab lists its open tasks');
   await scan('asset-record');
   await shot('11-asset-record');
-  await page.click('.record-head button');
+  await page.click('.record-head .rp-close');
 
-  // Activity library
-  await page.goto('http://localhost:8765/index.html#/plan/activities');
-  await page.waitForSelector('table.data tbody tr');
-  await page.click('table.data tbody tr:has-text("ZZ Restring")');
+  // Activity library (Admin)
+  await page.goto('http://localhost:8765/index.html#/admin/activities/activity:3');
   await page.waitForSelector('.record-title');
   ok((await page.textContent('.record-body')).includes('Money'), 'activity record previews its field layout');
-  await page.click('.record-head button');
+  await page.click('.record-head .rp-close');
   await page.goto('http://localhost:8765/index.html#/things/all');
   await page.waitForSelector('table.data tbody tr');
   if (!WIDE) {
@@ -188,10 +232,44 @@ try {
     await shot('08-phone-sheet-peek');
   }
 
+  // Plan › Today
+  await page.goto('http://localhost:8765/index.html#/plan/today');
+  await page.waitForSelector('.page-dash .kpi');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Today,Tasks,Projects,Sub-projects', 'Plan tabs: Today, Tasks, Projects, Sub-projects');
+  await page.waitForSelector('.dash-sec tr:has-text("ZZ Restring guitar")');
+  ok(true, 'Today lists the task due');
+  await scan('today');
+  await shot('12-today');
+  await page.click('#pagetabs .pagetab:has-text("Sub-projects")');
+  await page.waitForSelector('.page-table table.data tbody tr');
+  ok((await page.textContent('.page-table table.data')).includes('ZZ Finish degree'), 'Sub-projects show what they are part of');
+  ok(calls.some(c => c.path.endsWith('/projects') && c.query.parent_id === 'not.is.null'), 'Sub-projects asks for projects with a parent');
+
+  // Health
+  await page.goto('http://localhost:8765/index.html#/health');
+  await page.waitForSelector('.page-dash .kpi');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Food,Sleep,History,Trends', 'Health tabs');
+  await scan('health');
+  await shot('13-health');
+  await page.click('#pagetabs .pagetab:has-text("Sleep")');
+  await page.waitForSelector('.above figure.chart');
+  ok((await page.textContent('.above')).includes('last 14 nights'), 'Sleep: last 14 nights above the table');
+  await page.waitForSelector('table.data tbody tr');
+  ok((await page.textContent('table.data tbody')).includes('7h 00m'), 'Sleep table shows hours and minutes');
+  await scan('sleep');
+  await shot('14-sleep');
+
+  // People = contacts list
+  await page.goto('http://localhost:8765/index.html#/people');
+  await page.waitForSelector('table.data tbody tr .avatar');
+  ok((await page.textContent('table.data')).includes('zz.alex@example.com'), 'People opens on the contacts list');
+  await scan('contacts');
+  await shot('15-contacts');
+
   // Empty state + settings
-  await page.goto('http://localhost:8765/index.html#/body/workouts');
+  await page.goto('http://localhost:8765/index.html#/health/history');
   await page.waitForSelector('.empty:not([hidden])');
-  ok((await page.textContent('.empty')).includes('No workouts yet'), 'empty tables explain themselves');
+  ok((await page.textContent('.empty')).includes('No history yet'), 'empty tables explain themselves');
   await page.goto('http://localhost:8765/index.html#/admin/settings');
   await page.waitForSelector('dl.fields');
   ok((await page.textContent('dl.fields')).includes('test@example.com'), 'settings shows the signed-in account');

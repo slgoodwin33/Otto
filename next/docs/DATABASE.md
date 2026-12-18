@@ -121,6 +121,21 @@ Personal, Hannah, Errands & car, Money & admin, Friends & family, Meals, Sleep &
 migrated task lands in its area's General activity, and Samuel splits out real activities (Oil change, Homework,
 Pay a bill…) with their fields as he designs them.
 
+## Asset hierarchy (`0016`, ISO 55001 style)
+Portfolio › Asset class › Asset group › Asset (with attributes), e.g. Water › Hydrants › one hydrant, or
+Personal › Electronics › Laptop › his MacBook. Tables kept their names so nothing else moves:
+
+| Level | Table | Code | App |
+|---|---|---|---|
+| Portfolio | `portfolios` (new) | PF- | Assets › Portfolios |
+| Asset class | `asset_groups` (+ `portfolio_id`) | AG- | Assets › Asset classes |
+| Asset group | `asset_types` (attribute layout) | AT- | Assets › Asset groups |
+| Asset | `things` | TH- | Assets › Assets |
+
+`map_things` adds `asset_class_id, asset_class, asset_group_id, asset_group, portfolio`. The map draws one layer per
+asset group, listed under its asset class in the layer panel (assets are points; lines and polygons for routes and zones).
+The same migration renamed the `body` layer group to Health and folded the old Places module into More.
+
 ## Modules and tables
 **Foundation** — `profiles` (one row per user, auto-created on sign-up; time zone, basemap, home place), `life_areas` (PARA), enum `entity_type` (every record kind).
 
@@ -130,11 +145,11 @@ Pay a bill…) with their fields as he designs them.
 
 **Plan** — `activities` (the activity library), `projects`, `tasks` (`T-` codes, required activity + its `fields`, optional `place_id` for location-based tasks, `calendar_id`, RRULE), `task_dependencies`, `next_steps`, `calendars` (Apple Calendar colors), `events`, `ideas`.
 
-**Body** — `daily_metrics`, `sleep_nights`, `workouts` (with GPS `route`), `exercises` (13 muscles as a check), `workout_sets`, `body_measurements`, `checkins`.
+**Health** (was Body) — `daily_metrics`, `sleep_nights`, `workouts` (with GPS `route`), `exercises` (13 muscles as a check), `workout_sets`, `body_measurements`, `checkins`.
 
 **Kitchen** — `foods`, `food_units`, `pantry_items`, `recipes`, `recipe_ingredients`, `meal_plans`, `meal_plan_items`, `meals` (with `place_id` for meals out), `shopping_list_items`.
 
-**Assets** — `asset_groups`, `asset_types` (with attribute layout), `things` (every asset: own lat/lng or its place's), `vehicles` (1:1 detail: VIN, plate, year), `vehicle_logs` (fuel, service, repair, odometer…), `garments` (1:1 closet detail).
+**Assets** — `portfolios`, `asset_groups` (asset classes), `asset_types` (asset groups, with attribute layout), `things` (every asset: own lat/lng or its place's), `vehicles` (1:1 detail: VIN, plate, year), `vehicle_logs` (fuel, service, repair, odometer…), `garments` (1:1 closet detail).
 
 **People** — `people` (drone clients are people with circle `client`), `interactions`, `gifts`.
 

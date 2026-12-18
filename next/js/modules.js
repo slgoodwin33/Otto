@@ -8,33 +8,35 @@ const T = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...ext
 // Every record type the app can open in the side panel. `entity` values match the
 // public.entity_type enum in the database.
 export const ENTITIES = {
-  place:       { table: 'places',        title: 'name',  module: 'places',  page: 'places' },
-  zone:        { table: 'zones',         title: 'name',  module: 'places',  page: 'zones' },
-  visit:       { table: 'visits',        title: 'place_name', module: 'places', page: 'visits', select: '*,place:places(name)' },
+  place:       { table: 'places',        title: 'name',  module: 'more',    page: 'places' },
+  zone:        { table: 'zones',         title: 'name',  module: 'more',    page: 'zones' },
+  visit:       { table: 'visits',        title: 'place_name', module: 'more', page: 'visits', select: '*,place:places(name)' },
   account:     { table: 'v_accounts',    title: 'name',  module: 'money',   page: 'accounts' },
   transaction: { table: 'transactions',  title: 'merchant', module: 'money', page: 'transactions', select: '*,category:categories(name),account:accounts(name),place:places(name)' },
   recurring:   { table: 'v_recurring',   title: 'name',  module: 'money',   page: 'recurring' },
-  receipt:     { table: 'v_receipts',    title: 'merchant', module: 'money', page: 'receipts' },
-  goal:        { table: 'v_goals',       title: 'name',  module: 'money',   page: 'goals' },
-  budget_period: { table: 'budget_periods', title: 'code', module: 'money', page: 'budget' },
+  receipt:     { table: 'v_receipts',    title: 'merchant', module: 'money', page: 'transactions' },
+  goal:        { table: 'v_goals',       title: 'name',  module: 'money',   page: 'overview' },
+  budget_period: { table: 'budget_periods', title: 'code', module: 'money', page: 'overview' },
   invoice:     { table: 'invoices',      title: 'number', module: 'more',   page: 'invoices' },
   task:        { table: 'tasks',         title: 'title', module: 'plan',    page: 'tasks', layoutFrom: 'activity', valuesIn: 'fields',
                  select: '*,activity:activities(name,layout,area:life_areas(name)),project:projects(title),place:places(name),thing:things(name)' },
-  activity:    { table: 'activities',    title: 'name',  module: 'plan',    page: 'activities', linkable: false, showsLayout: true,
+  activity:    { table: 'activities',    title: 'name',  module: 'admin',   page: 'activities', linkable: false, showsLayout: true,
                  select: '*,area:life_areas(name),asset_type:asset_types(name)' },
   project:     { table: 'projects',      title: 'title', module: 'plan',    page: 'projects' },
-  event:       { table: 'events',        title: 'title', module: 'plan',    page: 'calendar' },
-  idea:        { table: 'ideas',         title: 'title', module: 'plan',    page: 'ideas' },
-  workout:     { table: 'workouts',      title: 'activity_type', module: 'body', page: 'workouts', select: 'id,code,activity_type,started_at,ended_at,duration_s,active_kcal,distance_m,avg_hr_bpm,source,notes,created_at,updated_at' },
-  checkin:     { table: 'checkins',      title: 'on_date', module: 'body',  page: 'checkins' },
+  event:       { table: 'events',        title: 'title', module: 'plan',    page: 'today' },
+  idea:        { table: 'ideas',         title: 'title', module: 'plan',    page: 'today' },
+  workout:     { table: 'workouts',      title: 'activity_type', module: 'health', page: 'history', select: 'id,code,activity_type,started_at,ended_at,duration_s,active_kcal,distance_m,avg_hr_bpm,source,notes,created_at,updated_at' },
+  checkin:     { table: 'checkins',      title: 'on_date', module: 'health', page: 'overview' },
   food:        { table: 'foods',         title: 'name',  module: 'kitchen', page: 'foods' },
   recipe:      { table: 'recipes',       title: 'name',  module: 'kitchen', page: 'recipes' },
   meal:        { table: 'meals',         title: 'title', module: 'kitchen', page: 'meals' },
   meal_plan:   { table: 'meal_plans',    title: 'code',  module: 'kitchen', page: 'plans' },
   thing:       { table: 'things',        title: 'name',  module: 'things',  page: 'all', layoutFrom: 'asset_type', valuesIn: 'attributes',
                  select: '*,asset_type:asset_types(name,layout,group:asset_groups(name)),place:places(name),vehicle:vehicles(*),garment:garments(*)' },
-  asset_type:  { table: 'asset_types',   title: 'name',  module: 'things',  page: 'types', linkable: false, showsLayout: true,
+  asset_type:  { table: 'asset_types',   title: 'name',  module: 'things',  page: 'groups', label: 'Asset group', linkable: false, showsLayout: true,
                  select: '*,group:asset_groups(name)' },
+  asset_class: { table: 'asset_groups',  title: 'name',  module: 'things',  page: 'classes', linkable: false, label: 'Asset class', select: '*,portfolio:portfolios(name)' },
+  portfolio:   { table: 'portfolios',    title: 'name',  module: 'things',  page: 'portfolios', linkable: false },
   vehicle_log: { table: 'vehicle_logs',  title: 'kind',  module: 'things',  page: 'vehicle', select: '*,thing:things(name)' },
   person:      { table: 'people',        title: 'name',  module: 'people',  page: 'people', select: '*,place:places(name)' },
   gift:        { table: 'gifts',         title: 'title', module: 'people',  page: 'gifts' },
@@ -51,101 +53,87 @@ export const ENTITIES = {
                  titleOf: r => r.properties?.[r.layer?.title_property] ?? r.properties?.name ?? r.properties?.NAME ?? `${r.layer?.name || 'Feature'} #${r.id}` }
 };
 
+// Each data-heavy module opens on an Overview dashboard (charts and key numbers), then one dense
+// table per record type (Samuel's review, Dec 18).
 const overview = { key: 'overview', label: 'Overview', kind: 'overview' };
+const dash = name => ({ key: 'overview', label: 'Overview', kind: 'dashboard', dash: name });
+
+const TX = { key: 'transactions', label: 'Transactions', kind: 'table', entity: 'transaction', table: 'transactions',
+  select: 'id,code,posted_on,merchant,description,amount_cents,pending,category:categories(name),account:accounts(name)',
+  order: 'posted_on.desc,id.desc', filter: { removed_at: 'is.null' }, search: ['merchant', 'description'],
+  filterBy: { key: 'account_id', label: 'Account', table: 'accounts', title: 'name' },
+  columns: [T('posted_on', 'Date', 'date'), T('merchant', 'Merchant', 'text', { fallback: 'description' }), T('category.name', 'Category', 'ref'),
+    T('account.name', 'Account', 'ref'), T('amount_cents', 'Amount', 'money'), T('pending', 'Pending', 'bool')] };
 
 export const MODULES = [
   {
+    // The map is the home screen: Otto opens here.
     key: 'map', label: 'Map', layers: ['track', 'visits', 'places'],
     pages: [
-      { key: 'layers', label: 'Layers', kind: 'layers' },
-      { key: 'today', label: 'Day', kind: 'day' }
+      { key: 'layers', label: 'Layers', kind: 'layers' }
     ]
   },
   {
     key: 'money', label: 'Money', layers: ['spending'],
     pages: [
-      overview,
-      { key: 'transactions', label: 'Transactions', kind: 'table', entity: 'transaction', table: 'transactions',
-        select: 'id,code,posted_on,merchant,description,amount_cents,pending,category:categories(name),account:accounts(name)',
-        order: 'posted_on.desc,id.desc', filter: { removed_at: 'is.null' }, search: ['merchant', 'description'],
-        filterBy: { key: 'account_id', label: 'Account', table: 'accounts', title: 'name' },
-        columns: [T('posted_on', 'Date', 'date'), T('merchant', 'Merchant', 'text', { fallback: 'description' }), T('category.name', 'Category', 'ref'),
-          T('account.name', 'Account', 'ref'), T('amount_cents', 'Amount', 'money'), T('pending', 'Pending', 'bool')] },
-      { key: 'accounts', label: 'Accounts', kind: 'table', entity: 'account', table: 'v_accounts',
-        select: 'id,code,name,institution,type,mask,balance_cents,available_cents,balance_at,status',
-        order: 'type.asc,name.asc', search: ['name', 'institution'],
-        columns: [T('name', 'Account'), T('institution', 'Institution'), T('type', 'Type', 'badge'), T('mask', '••'),
-          T('balance_cents', 'Balance', 'money'), T('balance_at', 'Updated', 'datetime')] },
-      { key: 'budget', label: 'Budget', kind: 'table', entity: 'budget_period', table: 'v_budget_progress',
-        select: 'period_id,period_code,starts_on,ends_on,category,planned_cents,carried_in_cents,spent_cents,remaining_cents',
-        order: 'starts_on.desc,category.asc', idKey: 'period_id', search: ['category'],
-        columns: [T('starts_on', 'Week of', 'date'), T('category', 'Category'), T('planned_cents', 'Planned', 'money'),
-          T('carried_in_cents', 'Carried in', 'money'), T('spent_cents', 'Spent', 'money'), T('remaining_cents', 'Left', 'money')] },
+      dash('money'),
+      TX,
+      { key: 'accounts', label: 'Accounts', kind: 'accounts', tx: TX },
+      // Pending Samuel's call (Dec 18): he leans toward dropping Recurring.
       { key: 'recurring', label: 'Recurring', kind: 'table', entity: 'recurring', table: 'v_recurring',
         select: 'id,code,kind,name,expected_cents,cadence,due_on,autopay,status,last_paid_on',
         order: 'due_on.asc.nullslast', filter: { archived_at: 'is.null' }, search: ['name'],
         columns: [T('name', 'Name'), T('kind', 'Kind', 'badge'), T('expected_cents', 'Amount', 'money'), T('cadence', 'Every'),
-          T('due_on', 'Next', 'date'), T('last_paid_on', 'Last paid', 'date'), T('autopay', 'Autopay', 'bool')] },
-      { key: 'receipts', label: 'Receipts', kind: 'table', entity: 'receipt', table: 'v_receipts',
-        select: 'id,code,purchased_on,merchant,kind,amount_cents,transaction_id', order: 'purchased_on.desc', search: ['merchant'],
-        columns: [T('purchased_on', 'Date', 'date'), T('merchant', 'Store'), T('kind', 'Kind', 'badge'), T('amount_cents', 'Total', 'money')] },
-      { key: 'goals', label: 'Goals', kind: 'table', entity: 'goal', table: 'v_goals',
-        select: 'id,code,name,kind,unit,target_value,progress,target_date,status', order: 'priority.asc,target_date.asc', search: ['name'],
-        columns: [T('name', 'Goal'), T('kind', 'Kind', 'badge'), T('progress', 'Now', 'num'), T('target_value', 'Target', 'num'),
-          T('target_date', 'By', 'date'), T('status', 'Status', 'badge')] }
+          T('due_on', 'Next', 'date'), T('last_paid_on', 'Last paid', 'date'), T('autopay', 'Autopay', 'bool')] }
     ]
   },
   {
     key: 'plan', label: 'Plan', layers: ['tasks', 'events'],
     pages: [
-      overview,
+      { key: 'today', label: 'Today', kind: 'today' },
       { key: 'tasks', label: 'Tasks', kind: 'table', entity: 'task', table: 'tasks',
-        select: 'id,code,title,status,priority,due_on,scheduled_start,activity:activities(name),project:projects(title),place:places(name)',
+        select: 'id,code,title,status,priority,due_on,activity:activities(name),project:projects(title),place:places(name)',
         order: 'status.desc,due_on.asc.nullslast,priority.asc', filter: { archived_at: 'is.null' }, search: ['title', 'code'],
-        filterBy: { key: 'activity_id', label: 'Activity', table: 'activities', title: 'name' },
-        columns: [T('code', 'Code'), T('title', 'Task'), T('activity.name', 'Activity', 'ref'), T('status', 'Status', 'badge'), T('priority', 'P', 'num'),
-          T('due_on', 'Due', 'date'), T('project.title', 'Project', 'ref'), T('place.name', 'Place', 'ref')] },
-      { key: 'activities', label: 'Activities', kind: 'table', entity: 'activity', table: 'activities',
-        select: 'id,code,name,description,area:life_areas(name),asset_type:asset_types(name)',
-        order: 'sort.asc,name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'description'],
-        filterBy: { key: 'area_id', label: 'Area', table: 'life_areas', title: 'name' },
-        columns: [T('name', 'Activity'), T('area.name', 'Area', 'ref'), T('asset_type.name', 'Done on', 'ref'), T('description', 'About')] },
+        filterBy: { key: 'status', label: 'Status', plural: 'statuses', values: ['open', 'done', 'cancelled'] },
+        columns: [T('code', 'Code'), T('title', 'Task'), T('status', 'Status', 'badge'), T('priority', 'P', 'num'), T('due_on', 'Due', 'date'),
+          T('project.title', 'Project', 'ref'), T('activity.name', 'Activity', 'ref'), T('place.name', 'Place', 'ref')] },
       { key: 'projects', label: 'Projects', kind: 'table', entity: 'project', table: 'projects',
-        select: 'id,code,title,kind,status,target_date', order: 'status.asc,target_date.asc.nullslast', filter: { archived_at: 'is.null' }, search: ['title', 'code'],
+        select: 'id,code,title,kind,status,target_date', order: 'status.asc,target_date.asc.nullslast',
+        filter: { archived_at: 'is.null', parent_id: 'is.null' }, search: ['title', 'code'],
         columns: [T('code', 'Code'), T('title', 'Project'), T('kind', 'Kind', 'badge'), T('status', 'Status', 'badge'), T('target_date', 'Target', 'date')] },
-      { key: 'calendar', label: 'Calendar', kind: 'table', entity: 'event', table: 'events',
-        select: 'id,code,title,starts_at,ends_at,all_day,location_text,calendar:calendars(name)', order: 'starts_at.desc', search: ['title', 'location_text'],
-        columns: [T('starts_at', 'Starts', 'datetime'), T('title', 'Event'), T('calendar.name', 'Calendar', 'ref'), T('location_text', 'Where')] },
-      { key: 'ideas', label: 'Ideas', kind: 'table', entity: 'idea', table: 'ideas',
-        select: 'id,code,title,status,had_on,score_fit,score_money', order: 'had_on.desc.nullslast', search: ['title'],
-        columns: [T('code', 'Code'), T('title', 'Idea'), T('status', 'Status', 'badge'), T('had_on', 'Had', 'date')] }
+      { key: 'subprojects', label: 'Sub-projects', kind: 'table', entity: 'project', table: 'projects',
+        select: 'id,code,title,kind,status,target_date,parent:projects!parent_id(title)', order: 'status.asc,target_date.asc.nullslast',
+        filter: { archived_at: 'is.null', parent_id: 'not.is.null' }, search: ['title', 'code'],
+        columns: [T('code', 'Code'), T('title', 'Sub-project'), T('parent.title', 'Part of', 'ref'), T('status', 'Status', 'badge'), T('target_date', 'Target', 'date')] }
     ]
   },
   {
-    key: 'body', label: 'Body', layers: ['workouts'],
+    key: 'health', label: 'Health', layers: ['workouts'],
     pages: [
-      overview,
-      { key: 'daily', label: 'Daily', kind: 'table', table: 'daily_metrics',
+      dash('health'),
+      { key: 'food', label: 'Food', kind: 'table', entity: 'meal', table: 'meals',
+        select: 'id,code,eaten_on,meal_type,kind,title,vendor,servings', order: 'eaten_on.desc,id.desc', search: ['title', 'vendor'],
+        columns: [T('eaten_on', 'Day', 'date'), T('meal_type', 'Meal', 'badge'), T('title', 'What', 'text', { fallback: 'vendor' }), T('kind', 'Kind', 'badge'),
+          T('vendor', 'Where'), T('servings', 'Servings', 'num')] },
+      { key: 'sleep', label: 'Sleep', kind: 'table', table: 'sleep_nights', above: 'sleep',
+        select: 'id,night_of,bedtime,wake_at,in_bed_min,asleep_min,deep_min,rem_min,core_min,awake_min', order: 'night_of.desc',
+        columns: [T('night_of', 'Night of', 'date'), T('bedtime', 'Bed', 'time'), T('wake_at', 'Up', 'time'), T('asleep_min', 'Asleep', 'minutes'),
+          T('in_bed_min', 'In bed', 'minutes'), T('deep_min', 'Deep', 'minutes'), T('rem_min', 'REM', 'minutes'), T('core_min', 'Core', 'minutes'),
+          T('awake_min', 'Awake', 'minutes')] },
+      { key: 'history', label: 'History', kind: 'table', entity: 'workout', table: 'workouts',
+        select: 'id,code,activity_type,started_at,duration_s,active_kcal,distance_m,avg_hr_bpm,source', order: 'started_at.desc', search: ['activity_type'],
+        columns: [T('started_at', 'When', 'datetime'), T('activity_type', 'Workout', 'badge'), T('duration_s', 'Time', 'seconds'),
+          T('distance_m', 'Miles', 'miles'), T('active_kcal', 'kcal', 'num'), T('avg_hr_bpm', 'Avg HR', 'num'), T('source', 'Source')] },
+      { key: 'trends', label: 'Trends', kind: 'table', table: 'daily_metrics', above: 'trends',
         select: 'id,on_date,steps,active_kcal,distance_m,resting_hr_bpm,hrv_ms', order: 'on_date.desc',
-        columns: [T('on_date', 'Day', 'date'), T('steps', 'Steps', 'num'), T('active_kcal', 'Active kcal', 'num'),
-          T('distance_m', 'Distance m', 'num'), T('resting_hr_bpm', 'Resting HR', 'num'), T('hrv_ms', 'HRV', 'num')] },
-      { key: 'workouts', label: 'Workouts', kind: 'table', entity: 'workout', table: 'workouts',
-        select: 'id,code,activity_type,started_at,duration_s,active_kcal,distance_m,avg_hr_bpm', order: 'started_at.desc', search: ['activity_type'],
-        columns: [T('started_at', 'When', 'datetime'), T('activity_type', 'Activity', 'badge'), T('duration_s', 'Seconds', 'num'),
-          T('active_kcal', 'kcal', 'num'), T('distance_m', 'Metres', 'num'), T('avg_hr_bpm', 'Avg HR', 'num')] },
-      { key: 'sleep', label: 'Sleep', kind: 'table', table: 'sleep_nights',
-        select: 'id,night_of,bedtime,wake_at,asleep_min,deep_min,rem_min', order: 'night_of.desc',
-        columns: [T('night_of', 'Night of', 'date'), T('bedtime', 'Bed', 'datetime'), T('wake_at', 'Up', 'datetime'),
-          T('asleep_min', 'Asleep min', 'num'), T('deep_min', 'Deep', 'num'), T('rem_min', 'REM', 'num')] },
-      { key: 'checkins', label: 'Check-ins', kind: 'table', entity: 'checkin', table: 'checkins',
-        select: 'id,on_date,mood,energy,highlight', order: 'on_date.desc', search: ['highlight'],
-        columns: [T('on_date', 'Day', 'date'), T('mood', 'Mood', 'num'), T('energy', 'Energy', 'num'), T('highlight', 'Highlight')] }
+        columns: [T('on_date', 'Day', 'date'), T('steps', 'Steps', 'num'), T('distance_m', 'Miles', 'miles'), T('active_kcal', 'Active kcal', 'num'),
+          T('resting_hr_bpm', 'Resting HR', 'num'), T('hrv_ms', 'HRV ms', 'num')] }
     ]
   },
   {
     key: 'kitchen', label: 'Kitchen', layers: ['meals'],
     pages: [
-      overview,
+      dash('kitchen'),
       { key: 'pantry', label: 'Pantry', kind: 'table', table: 'pantry_items',
         select: 'id,quantity,unit,storage,status,best_before,food:foods(name,emoji)', order: 'storage.asc',
         columns: [T('food.name', 'Food', 'ref'), T('quantity', 'Qty', 'num'), T('unit', 'Unit'), T('storage', 'Where', 'badge'),
@@ -157,9 +145,6 @@ export const MODULES = [
       { key: 'plans', label: 'Meal plans', kind: 'table', entity: 'meal_plan', table: 'meal_plans',
         select: 'id,code,starts_on,ends_on,budget_cents,status', order: 'starts_on.desc',
         columns: [T('code', 'Code'), T('starts_on', 'Starts', 'date'), T('ends_on', 'Ends', 'date'), T('budget_cents', 'Budget', 'money'), T('status', 'Status', 'badge')] },
-      { key: 'meals', label: 'Meals', kind: 'table', entity: 'meal', table: 'meals',
-        select: 'id,code,eaten_on,meal_type,kind,title,vendor', order: 'eaten_on.desc', search: ['title', 'vendor'],
-        columns: [T('eaten_on', 'Day', 'date'), T('meal_type', 'Meal', 'badge'), T('title', 'What', 'text', { fallback: 'vendor' }), T('kind', 'Kind', 'badge')] },
       { key: 'shopping', label: 'Shopping', kind: 'table', table: 'shopping_list_items',
         select: 'id,label,quantity,unit,needed,est_price_cents,checked', order: 'checked.asc,label.asc', search: ['label'],
         columns: [T('label', 'Item'), T('quantity', 'Qty', 'num'), T('unit', 'Unit'), T('needed', 'For'), T('est_price_cents', 'Est.', 'money'), T('checked', 'Got it', 'bool')] },
@@ -169,19 +154,26 @@ export const MODULES = [
     ]
   },
   {
+    // ISO 55001-style hierarchy: Portfolio > Asset class (table asset_groups) > Asset group (table asset_types) > Asset (things).
     key: 'things', label: 'Assets', layers: ['things'],
     pages: [
-      overview,
-      { key: 'all', label: 'All assets', kind: 'table', entity: 'thing', table: 'v_assets',
+      dash('assets'),
+      { key: 'all', label: 'Assets', kind: 'table', entity: 'thing', table: 'v_assets',
         select: 'id,code,name,asset_group,asset_type,brand,model,status,estimated_value_cents,place_name',
         order: 'asset_group.asc,asset_type.asc,name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'brand', 'model', 'asset_type'],
-        filterBy: { key: 'asset_group_id', label: 'Asset group', table: 'asset_groups', title: 'name' },
-        columns: [T('name', 'Asset'), T('asset_group', 'Group', 'badge'), T('asset_type', 'Type'), T('brand', 'Brand'), T('model', 'Model'),
+        filterBy: { key: 'asset_group_id', label: 'Asset class', plural: 'asset classes', table: 'asset_groups', title: 'name' },
+        columns: [T('code', 'Code'), T('name', 'Asset'), T('asset_group', 'Class', 'badge'), T('asset_type', 'Group'), T('brand', 'Brand'), T('model', 'Model'),
           T('place_name', 'Where'), T('estimated_value_cents', 'Value', 'money'), T('status', 'Status', 'badge')] },
-      { key: 'types', label: 'Groups & types', kind: 'table', entity: 'asset_type', table: 'asset_types',
+      { key: 'groups', label: 'Asset groups', kind: 'table', entity: 'asset_type', table: 'asset_types',
         select: 'id,code,name,group:asset_groups(name)', order: 'sort.asc,name.asc', filter: { archived_at: 'is.null' }, search: ['name'],
-        filterBy: { key: 'group_id', label: 'Asset group', table: 'asset_groups', title: 'name' },
-        columns: [T('group.name', 'Group', 'ref'), T('name', 'Asset type'), T('code', 'Code')] },
+        filterBy: { key: 'group_id', label: 'Asset class', plural: 'asset classes', table: 'asset_groups', title: 'name' },
+        columns: [T('code', 'Code'), T('group.name', 'Asset class', 'ref'), T('name', 'Asset group')] },
+      { key: 'classes', label: 'Asset classes', kind: 'table', entity: 'asset_class', table: 'asset_groups',
+        select: 'id,code,name,portfolio:portfolios(name)', order: 'sort.asc,name.asc', filter: { archived_at: 'is.null' }, search: ['name'],
+        columns: [T('code', 'Code'), T('portfolio.name', 'Portfolio', 'ref'), T('name', 'Asset class')] },
+      { key: 'portfolios', label: 'Portfolios', kind: 'table', entity: 'portfolio', table: 'portfolios',
+        select: 'id,code,name,description', order: 'sort.asc,name.asc', filter: { archived_at: 'is.null' }, search: ['name'],
+        columns: [T('code', 'Code'), T('name', 'Portfolio'), T('description', 'About')] },
       { key: 'vehicle', label: 'Vehicle log', kind: 'table', entity: 'vehicle_log', table: 'vehicle_logs',
         select: 'id,code,on_date,kind,odometer_mi,cost_cents,shop,thing:things(name),transaction:transactions(amount_cents)', order: 'on_date.desc', search: ['shop', 'description'],
         columns: [T('on_date', 'Date', 'date'), T('thing.name', 'Vehicle', 'ref'), T('kind', 'Kind', 'badge'), T('odometer_mi', 'Odometer', 'num'),
@@ -189,18 +181,20 @@ export const MODULES = [
       { key: 'closet', label: 'Closet', kind: 'table', entity: 'thing', table: 'v_assets',
         select: 'id,code,name,asset_type,brand,color,garment:garments(laundry_status,last_worn_on,wears_since_wash)',
         order: 'name.asc', filter: { asset_group: 'eq.Clothing', archived_at: 'is.null' }, search: ['name', 'brand', 'asset_type'],
-        columns: [T('name', 'Piece'), T('asset_type', 'Type'), T('brand', 'Brand'), T('color', 'Color'), T('garment.laundry_status', 'Laundry', 'ref'),
+        columns: [T('name', 'Piece'), T('asset_type', 'Group'), T('brand', 'Brand'), T('color', 'Color'), T('garment.laundry_status', 'Laundry', 'ref'),
           T('garment.last_worn_on', 'Last worn', 'ref')] }
     ]
   },
   {
+    // A contacts list first (Samuel's review): no dashboard.
     key: 'people', label: 'People', layers: ['people'],
     pages: [
-      overview,
-      { key: 'people', label: 'People', kind: 'table', entity: 'person', table: 'people',
-        select: 'id,code,name,relationship,circle,birthday,last_seen_on,place:places(name)', order: 'name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'relationship'],
-        columns: [T('name', 'Name'), T('relationship', 'Who'), T('circle', 'Circle', 'badge'), T('birthday', 'Birthday', 'date'),
-          T('last_seen_on', 'Last seen', 'date'), T('place.name', 'Place', 'ref')] },
+      { key: 'people', label: 'Contacts', kind: 'table', entity: 'person', table: 'people', avatar: 'name',
+        select: 'id,code,name,relationship,circle,phone,email,birthday,last_seen_on', order: 'name.asc', filter: { archived_at: 'is.null' },
+        search: ['name', 'relationship', 'email', 'phone'],
+        filterBy: { key: 'circle', label: 'Circle', plural: 'circles', values: ['family', 'partner', 'friend', 'work', 'other'] },
+        columns: [T('name', 'Name'), T('relationship', 'Relationship'), T('circle', 'Circle', 'badge'), T('phone', 'Phone', 'tel'), T('email', 'Email', 'email'),
+          T('birthday', 'Birthday', 'date'), T('last_seen_on', 'Last seen', 'date')] },
       { key: 'interactions', label: 'Interactions', kind: 'table', table: 'interactions',
         select: 'id,happened_on,kind,notes,person:people(name)', order: 'happened_on.desc',
         columns: [T('happened_on', 'Date', 'date'), T('person.name', 'Person', 'ref'), T('kind', 'Kind', 'badge'), T('notes', 'Notes')] },
@@ -208,21 +202,6 @@ export const MODULES = [
         select: 'id,code,title,direction,status,occasion,occasion_on,price_cents,person:people(name),transaction:transactions(amount_cents)', order: 'occasion_on.asc.nullslast', search: ['title'],
         columns: [T('title', 'Gift'), T('person.name', 'For', 'ref'), T('direction', 'Kind', 'badge'), T('occasion', 'Occasion'),
           T('price_cents', 'Price', 'money', { fallback: 'transaction.amount_cents', negateFallback: true }), T('status', 'Status', 'badge')] }
-    ]
-  },
-  {
-    key: 'places', label: 'Places', layers: ['places', 'zones', 'visits'],
-    pages: [
-      overview,
-      { key: 'places', label: 'Places', kind: 'table', entity: 'place', table: 'places',
-        select: 'id,code,name,kind,address,lat,lng,radius_m', order: 'name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'address'],
-        columns: [T('name', 'Place'), T('kind', 'Kind', 'badge'), T('address', 'Address'), T('radius_m', 'Radius m', 'num')] },
-      { key: 'visits', label: 'Visits', kind: 'table', entity: 'visit', table: 'visits',
-        select: 'id,code,arrived_at,left_at,status,place_name,place:places(name)', order: 'arrived_at.desc',
-        columns: [T('arrived_at', 'Arrived', 'datetime'), T('left_at', 'Left', 'datetime'), T('place.name', 'Place', 'ref', { fallback: 'place_name' }), T('status', 'Status', 'badge')] },
-      { key: 'zones', label: 'Zones', kind: 'table', entity: 'zone', table: 'zones',
-        select: 'id,code,name,kind,notes', order: 'name.asc', search: ['name'],
-        columns: [T('name', 'Zone'), T('kind', 'Kind', 'badge'), T('notes', 'Notes')] }
     ]
   },
   {
@@ -237,6 +216,15 @@ export const MODULES = [
   {
     key: 'more', label: 'More', layers: ['trips', 'listings', 'flights'],
     pages: [
+      { key: 'places', label: 'Places', kind: 'table', entity: 'place', table: 'places',
+        select: 'id,code,name,kind,address,lat,lng,radius_m', order: 'name.asc', filter: { archived_at: 'is.null' }, search: ['name', 'address'],
+        columns: [T('code', 'Code'), T('name', 'Place'), T('kind', 'Kind', 'badge'), T('address', 'Address'), T('radius_m', 'Radius m', 'num')] },
+      { key: 'visits', label: 'Visits', kind: 'table', entity: 'visit', table: 'visits',
+        select: 'id,code,arrived_at,left_at,status,place_name,place:places(name)', order: 'arrived_at.desc',
+        columns: [T('arrived_at', 'Arrived', 'datetime'), T('left_at', 'Left', 'datetime'), T('place.name', 'Place', 'ref', { fallback: 'place_name' }), T('status', 'Status', 'badge')] },
+      { key: 'zones', label: 'Zones', kind: 'table', entity: 'zone', table: 'zones',
+        select: 'id,code,name,kind,notes', order: 'name.asc', search: ['name'],
+        columns: [T('name', 'Zone'), T('kind', 'Kind', 'badge'), T('notes', 'Notes')] },
       { key: 'trips', label: 'Trips', kind: 'table', entity: 'trip', table: 'trips',
         select: 'id,code,name,destination,starts_on,ends_on,status,budget_cents', order: 'starts_on.desc.nullslast', search: ['name', 'destination'],
         columns: [T('name', 'Trip'), T('destination', 'Where'), T('starts_on', 'From', 'date'), T('ends_on', 'To', 'date'), T('status', 'Status', 'badge')] },
@@ -263,7 +251,7 @@ export const MODULES = [
     pages: [
       { key: 'overview', label: 'Overview', kind: 'admin', view: 'overview' },
       { key: 'import', label: 'Import', kind: 'admin', view: 'import' },
-      { key: 'asset-types', label: 'Asset types', kind: 'admin', view: 'library', library: 'asset' },
+      { key: 'asset-types', label: 'Asset groups', kind: 'admin', view: 'library', library: 'asset' },
       { key: 'activities', label: 'Activities', kind: 'admin', view: 'library', library: 'activity' },
       { key: 'layers', label: 'Map layers', kind: 'table', entity: 'custom_layer', table: 'custom_layers',
         select: 'id,code,name,group_name,geometry_type,created_at', order: 'sort.asc,name.asc', search: ['name'],

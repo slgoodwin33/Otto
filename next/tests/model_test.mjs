@@ -70,8 +70,8 @@ try {
   ok(true, '.gltf with external files is refused (export as one .glb)');
 
   // Map popup: tap the asset on the map → fields, Open record, View 3D model
-  await page.goto('http://localhost:8765/index.html#/things/overview');
-  await page.waitForFunction(() => !!window.__ottoMap?.getLayer('L-things-pt'));
+  await page.goto('http://localhost:8765/index.html#/map/layers');
+  await page.waitForFunction(() => !!window.__ottoMap?.getLayer('L-asset_2-pt'));
   await page.evaluate(() => { const m = window.__ottoMap; m.jumpTo({ center: [-70.88, 42.5584], zoom: 15 });
     // move the asset into the part of the map not covered by the page panel (left on desktop, bottom sheet on phone)
     const c = m.getCanvas().getBoundingClientRect();
@@ -95,7 +95,7 @@ try {
   await page.waitForSelector('dialog.viewer3d', { state: 'detached' });
   await page.click('.feat-pop button:has-text("Open record")');
   await page.waitForSelector('.record-title');
-  ok((await page.evaluate(() => location.hash)) === '#/things/overview/thing:7' && !(await page.$('.feat-pop')), 'Open record opens the full record and closes the popup');
+  ok((await page.evaluate(() => location.hash)) === '#/map/layers/thing:7' && !(await page.$('.feat-pop')), 'Open record opens the full record and closes the popup');
 
   // Admin › 3D models
   await page.goto('http://localhost:8765/index.html#/admin/models');

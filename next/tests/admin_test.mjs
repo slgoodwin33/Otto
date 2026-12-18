@@ -24,14 +24,14 @@ try {
   await page.goto('http://localhost:8765/index.html#/admin');
   await page.waitForSelector('.tiles a.tile');
   const pages = await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent));
-  ok(pages.join(',') === 'Overview,Import,Asset types,Activities,Map layers,3D models,Import history,Settings', `Admin pages: ${pages.join(' · ')}`);
+  ok(pages.join(',') === 'Overview,Import,Asset groups,Activities,Map layers,3D models,Import history,Settings', `Admin pages: ${pages.join(' · ')}`);
   await page.waitForFunction(() => document.querySelectorAll('.tiles .tile-num').length === 5);
   ok(true, 'overview shows data-health tiles');
   await scan('overview');
   await shot('01-overview');
 
   // Asset types: edit a layout
-  await page.click('#pagetabs .pagetab:has-text("Asset types")');
+  await page.click('#pagetabs .pagetab:has-text("Asset groups")');
   await page.waitForSelector('.lib-list button:has-text("ZZ Electric guitar")');
   ok((await page.textContent('.page')).includes('ZZ Instruments'), 'library lists groups with their types');
   await scan('asset-types');
@@ -113,8 +113,8 @@ try {
   ok(layer?.geometry_type === 'line' && layer.title_property === 'trail', 'custom layer created as a line layer');
   ok(posts('custom_features').pop()?.body.length === 2, 'both features posted');
   await page.goto('http://localhost:8765/index.html#/map/layers');
-  await page.waitForSelector('.layer-group h3:has-text("My layers")');
-  ok((await page.textContent('.layer-group:has(h3:has-text("My layers"))')).includes('zz trails'), 'new layer appears in the Layers panel under My layers');
+  await page.waitForSelector('.layer-group h4:has-text("My layers")');
+  ok((await page.textContent('.layer-group:has(h4:has-text("My layers"))')).includes('zz trails'), 'new layer appears in the Layers panel under My layers');
   ok(calls.some(c => c.path === '/rest/v1/rpc/custom_layer_geojson'), 'layer features load from custom_layer_geojson');
   await shot('05-layer-on-map');
 

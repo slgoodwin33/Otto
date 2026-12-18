@@ -80,7 +80,9 @@ const ICONS = {
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
   expand: 'M4 14v6h6M20 10V4h-6',
-  minus: 'M5 12h14'
+  minus: 'M5 12h14',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  dock: 'M3 4h18v16H3zM15 4v16'
 };
 export function icon(name, size = 20) {
   const ns = 'http://www.w3.org/2000/svg';
