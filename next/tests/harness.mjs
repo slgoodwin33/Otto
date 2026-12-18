@@ -72,6 +72,8 @@ export const fixtures = {
   imports: [],
   models: [{ id: 9, code: 'MD-00009', thing_id: 7, place_id: null, name: 'ZZ Guitar model', file_path: 'u1/thing-7/zz-guitar.glb', file_bytes: 2048,
     created_at: '2026-12-17T20:00:00Z', thing: { name: 'ZZ Guitar' }, place: null }],
+  enrollments: [{ id: 1, code: 'EN-00001', school: 'ZZ State College', status: 'attended', starts_on: '2022-09-01', ends_on: '2022-12-31', credits_earned: null,
+    notes: 'ZZ fall only', place: null, project: null, created_at: '2026-12-18T00:00:00Z', updated_at: '2026-12-18T00:00:00Z' }],
   custom_layers: [],
   custom_features: []
 };

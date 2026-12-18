@@ -4,7 +4,7 @@ A fresh Otto built around the map. It lives in `next/` beside the current app (`
 on the old database while this one is built.
 
 - **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (14 migrations, all applied to the Otto project). No data migrated yet.
+  Schema: `supabase/migrations/` (15 migrations, all applied to the Otto project). Data migration: `supabase/data/migrate_old_otto.sql`.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 

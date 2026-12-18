@@ -97,6 +97,12 @@ size is stored once (`file_bytes`); nothing about the shape is copied into the t
   lists them all. Files are checked before upload (glTF header; a `.gltf` must be self-contained).
 - Borrowed: Sketchfab/ArcGIS Scene viewer pattern (one model per feature, orbit + reset), Google model-viewer.
 
+## School history (`0015`)
+`enrollments` (EN-) is one stay at a school: school, status (planned · applied · enrolled · attended · graduated ·
+transferred · withdrawn), dates, credits earned, optional place and project (the Salem State transfer links to
+"Finish my degree"). Courses stay in `courses`. App: More › Schools (More › Courses is the course list).
+Borrowed: LinkedIn / Common App education entries.
+
 **Starter library, from his real data** (created during the data migration, editable after):
 
 | Asset group | Asset types (old `sub_category` → type) |
@@ -229,7 +235,8 @@ crosswalk so notes and chats that cite it can still be traced.
 | `location_points.speed_kmh` | `speed_mps` (÷ 3.6) |
 
 ## Running the data migration (`supabase/data/migrate_old_otto.sql`)
-Written Dec 18; **not run** until Samuel has seen the list and said yes. It is not a schema migration: it adds a
+Written Dec 18; Samuel said go on Dec 18 (copy only, the old database is never changed). Installed in the new
+project (migration `data_migration_tools`, fetched from this file at a pinned commit and checked by md5). It is not a schema migration: it adds a
 `migrate` schema (functions + a raw copy of the old rows) to the new project and moves nothing by itself.
 1. Samuel creates his account at /Otto/next/ (every row is owned by his user id).
 2. He puts the old project's connection string in the new project's Vault as `old_otto_db_url` (dashboard; no one
@@ -246,12 +253,18 @@ Decisions built in (from the real data, Dec 18): a $0 "fixed" bill → amount fr
 into it; the Jetta asset and the old `vehicles` row become one asset; a maintenance row on the same day as a
 service log is the same work; card rewards → a note on the card; `people.gift_ideas` → a gift idea; a grocery trip
 with no total keeps the sum of its lines; documents keep their old file path in notes (the old buckets are empty).
-Not moved: routine_blocks, education, chat_actions, plaid_sync_log, job_runs, data_registry, spending_snapshots,
+Samuel's calls (Dec 18), kept in `migrate.skip` with the reason (`migrate.decide()`): the closed checking account
+AC-00001 and its one snapshot are left out, and its bills and income point at Primary Checking (where the wages
+arrive) with a note; RB-00005 "Student loan payment" ($0) is a duplicate of RB-00009 Nelnet; subscriptions with no
+bill that are one-off store charges (Richdale Convenience, 1 Stop Market) or flagged as likely false (checking
+service fee, DashPass) are left out; `education` → `enrollments` (past → attended). Rows are matched by old code and
+name, so a renumbered row is never skipped by accident.
+Not moved: routine_blocks, chat_actions, plaid_sync_log, job_runs, data_registry, spending_snapshots,
 app_secrets, and empty tables. Tested locally on fake rows covering each case: dry run leaves nothing behind, real
 run counts and money totals match, RLS shows the rows to the owner only.
 
 ## Not done yet (next steps)
-1. **Data migration** — written (`supabase/data/migrate_old_otto.sql`, above); runs at the switch, after Samuel's yes.
+1. **Data migration** — approved Dec 18 and installed (above); runs once the old connection string is in Vault.
 2. **Edge functions** for the new project (plaid-*, health-ingest, location-ingest, calendar-sync, otto-chat, doc-extract, otto-tools): ported to the new table names, deployed only with Samuel's OK.
 3. **Auth settings** (dashboard): after creating the one account, turn off new sign-ups and turn on leaked-password protection.
 4. Clothing types (67 rows) come over as asset types with the data.

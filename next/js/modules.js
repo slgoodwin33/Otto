@@ -240,7 +240,7 @@ export const MODULES = [
       { key: 'trips', label: 'Trips', kind: 'table', entity: 'trip', table: 'trips',
         select: 'id,code,name,destination,starts_on,ends_on,status,budget_cents', order: 'starts_on.desc.nullslast', search: ['name', 'destination'],
         columns: [T('name', 'Trip'), T('destination', 'Where'), T('starts_on', 'From', 'date'), T('ends_on', 'To', 'date'), T('status', 'Status', 'badge')] },
-      { key: 'school', label: 'School', kind: 'table', entity: 'course', table: 'courses',
+      { key: 'school', label: 'Courses', kind: 'table', entity: 'course', table: 'courses',
         select: 'id,code,school,course_number,title,term,credits,status,grade', order: 'term.desc.nullslast', search: ['title', 'course_number'],
         columns: [T('course_number', 'Course'), T('title', 'Title'), T('school', 'School'), T('term', 'Term'), T('credits', 'Cr', 'num'), T('status', 'Status', 'badge'), T('grade', 'Grade')] },
       { key: 'schools', label: 'Schools', kind: 'table', entity: 'enrollment', table: 'enrollments',
