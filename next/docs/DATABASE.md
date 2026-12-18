@@ -228,8 +228,30 @@ crosswalk so notes and chats that cite it can still be traced.
 | `daily_activity.distance_walking_running_qty` (mi) | `daily_metrics.distance_m` (× 1609.344) |
 | `location_points.speed_kmh` | `speed_mps` (÷ 3.6) |
 
+## Running the data migration (`supabase/data/migrate_old_otto.sql`)
+Written Dec 18; **not run** until Samuel has seen the list and said yes. It is not a schema migration: it adds a
+`migrate` schema (functions + a raw copy of the old rows) to the new project and moves nothing by itself.
+1. Samuel creates his account at /Otto/next/ (every row is owned by his user id).
+2. He puts the old project's connection string in the new project's Vault as `old_otto_db_url` (dashboard; no one
+   else handles the password).
+3. `select * from migrate.load();` copies every old table server to server (dblink) into `migrate.src` as JSON.
+4. `select * from migrate.run('<user id>');` is a dry run: it does everything, returns old vs new counts per table and
+   the money checks (sum of transactions, latest balances), then undoes it all.
+5. `select * from migrate.run('<user id>', false);` is the real run. It refuses if he already has tasks,
+   transactions or assets. Codes start at 00001 (T-00001…) in the old creation order.
+6. `migrate.report('<user id>')` repeats the check any time; `private.legacy_ids` holds every old id and code.
+
+Decisions built in (from the real data, Dec 18): a $0 "fixed" bill → amount from past payments; a card payment
+"from the account balance" → paid from checking, target = the card; a subscription that duplicates a bill merges
+into it; the Jetta asset and the old `vehicles` row become one asset; a maintenance row on the same day as a
+service log is the same work; card rewards → a note on the card; `people.gift_ideas` → a gift idea; a grocery trip
+with no total keeps the sum of its lines; documents keep their old file path in notes (the old buckets are empty).
+Not moved: routine_blocks, education, chat_actions, plaid_sync_log, job_runs, data_registry, spending_snapshots,
+app_secrets, and empty tables. Tested locally on fake rows covering each case: dry run leaves nothing behind, real
+run counts and money totals match, RLS shows the rows to the owner only.
+
 ## Not done yet (next steps)
-1. **Data migration** — table by table using the map above, old DB read-only, verify counts and totals against the old DB.
+1. **Data migration** — written (`supabase/data/migrate_old_otto.sql`, above); runs at the switch, after Samuel's yes.
 2. **Edge functions** for the new project (plaid-*, health-ingest, location-ingest, calendar-sync, otto-chat, doc-extract, otto-tools): ported to the new table names, deployed only with Samuel's OK.
 3. **Auth settings** (dashboard): after creating the one account, turn off new sign-ups and turn on leaked-password protection.
 4. Clothing types (67 rows) come over as asset types with the data.
