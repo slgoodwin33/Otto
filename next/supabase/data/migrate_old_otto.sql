@@ -22,17 +22,23 @@ revoke all on schema migrate from public, anon, authenticated;
 
 create table if not exists migrate.src (old_table text not null, data jsonb not null);
 create index if not exists src_table_idx on migrate.src (old_table);
+-- Old rows left out on purpose (Samuel, Dec 18), with the reason. migrate.rows() never returns them.
+create table if not exists migrate.skip (old_table text not null, old_key text not null, reason text not null,
+  primary key (old_table, old_key));
+-- References to a skipped row that should land on another old row instead (e.g. the closed checking → Primary Checking).
+create table if not exists migrate.redirect (old_table text not null, old_key text not null, to_key text not null, reason text not null,
+  primary key (old_table, old_key));
 -- old key (id, or the text key of tables without one) → new row
 create table if not exists migrate.map (old_table text not null, old_key text not null, new_table text not null,
   new_id bigint not null, old_code text, primary key (old_table, old_key));
 
 -- Tables copied from the old database. Not copied (DECISION, see the list sent to Samuel):
--- routine_blocks (deprecated), education, chat_actions, plaid_sync_log, job_runs, data_registry,
+-- routine_blocks (deprecated), chat_actions, plaid_sync_log, job_runs, data_registry,
 -- spending_snapshots(+_lines), app_secrets (re-entered per function), and tables that are empty.
 create or replace function migrate.tables() returns text[] language sql immutable as $$
   select array['accounts', 'areas', 'asset_electronics', 'assets', 'balance_snapshots', 'body_measurements',
     'budget_allocations', 'budget_periods', 'card_rewards', 'category_rules', 'clothing_types', 'credit_factors',
-    'credit_snapshots', 'daily_activity', 'daily_checkins', 'documents', 'exercises', 'financial_goals', 'food_items',
+    'credit_snapshots', 'daily_activity', 'daily_checkins', 'documents', 'education', 'exercises', 'financial_goals', 'food_items',
     'food_unit_conversions', 'gifts', 'grocery_list_items', 'grocery_trip_items', 'grocery_trips', 'ideas',
     'income_sources', 'location_points', 'locations', 'meal_items', 'meal_log', 'meal_plan_items', 'meal_plans',
     'next_steps', 'pantry_items', 'people', 'plaid_category_map', 'plaid_items', 'plan_categories', 'projects',
@@ -58,14 +64,50 @@ begin
 end $$;
 
 -- ───────────── helpers ─────────────
+create or replace function migrate.skipped(t text, k text) returns boolean language sql stable as $$
+  select exists (select 1 from migrate.skip where old_table = t and old_key = k)
+$$;
 create or replace function migrate.rows(t text) returns setof jsonb language sql stable as $$
-  select data from migrate.src where old_table = t order by (data ->> 'id')::bigint nulls last, data::text
+  select data from migrate.src where old_table = t and not migrate.skipped(t, data ->> 'id')
+  order by (data ->> 'id')::bigint nulls last, data::text
 $$;
 create or replace function migrate.put(t text, k text, nt text, nid bigint, code text default null) returns void
 language sql as $$ insert into migrate.map values (t, k, nt, nid, code) $$;
 create or replace function migrate.get(t text, k text) returns bigint language sql stable as $$
-  select new_id from migrate.map where old_table = t and old_key = k
+  select coalesce((select new_id from migrate.map where old_table = t and old_key = k),
+    (select m.new_id from migrate.redirect d join migrate.map m on m.old_table = d.old_table and m.old_key = d.to_key
+     where d.old_table = t and d.old_key = k))
 $$;
+
+-- Samuel's calls (Dec 18): what is left out and why. Matched by old code AND name, so a different
+-- database (or a renumbered row) skips nothing by accident.
+create or replace function migrate.decide() returns void language plpgsql as $$
+begin
+  truncate migrate.skip; truncate migrate.redirect;
+  insert into migrate.skip (old_table, old_key, reason)
+  select s.old_table, s.data ->> 'id', d.reason from migrate.src s
+  join (values
+    ('accounts', 'AC-00001', 'Checking (debit%', 'Closed account (no transactions). Its bills and income now point at Primary Checking'),
+    ('recurring_bills', 'RB-00005', 'Student loan payment', 'Duplicate of RB-00009 Nelnet student loan ($0, on the closed account)'),
+    ('subscriptions', null, 'Richdale Convenience%', 'Not a subscription: one-time store charges'),
+    ('subscriptions', null, '1 Stop Market%', 'Not a subscription: one-time store charges'),
+    ('subscriptions', null, 'Checking account service fee%', 'Flagged as likely false: a bank fee, not a subscription'),
+    ('subscriptions', null, 'Payment To Dashpass%', 'Flagged as likely false: DashPass charges, no bill behind it')
+  ) d(old_table, code, name, reason)
+    on s.old_table = d.old_table and (d.code is null or s.data ->> 'code' = d.code) and s.data ->> 'name' ilike d.name
+  where d.old_table <> 'subscriptions' or s.data ->> 'recurring_bill_id' is null;
+  -- the closed account's one balance snapshot goes with it
+  insert into migrate.skip (old_table, old_key, reason)
+  select 'balance_snapshots', s.data ->> 'id', 'Snapshot of the closed account ' || k.old_key
+  from migrate.src s join migrate.skip k on k.old_table = 'accounts' and k.old_key = s.data ->> 'account_id'
+  where s.old_table = 'balance_snapshots';
+  -- bills, income and transactions that named the closed account land on Primary Checking (where the wages arrive)
+  insert into migrate.redirect (old_table, old_key, to_key, reason)
+  select 'accounts', k.old_key, a.data ->> 'id', 'Closed account → ' || (a.data ->> 'name')
+  from migrate.skip k
+  join migrate.src a on a.old_table = 'accounts' and a.data ->> 'name' ilike 'Primary Checking%' and coalesce(a.data ->> 'status', 'active') <> 'closed'
+  where k.old_table = 'accounts';
+end $$;
 create or replace function migrate.ts(v jsonb, k text) returns timestamptz language sql immutable as $$ select (v ->> k)::timestamptz $$;
 create or replace function migrate.d(v jsonb, k text) returns date language sql immutable as $$ select (v ->> k)::date $$;
 create or replace function migrate.n(v jsonb, k text) returns numeric language sql immutable as $$ select (v ->> k)::numeric $$;
@@ -88,6 +130,7 @@ declare
   area_unsorted bigint; car_thing bigint; t_id bigint; g_id bigint; nid_empty boolean;
 begin
   truncate migrate.map;
+  perform migrate.decide();
   -- Codes start at 00001 (T-00001…) on tables that are still empty: a dry run uses numbers up
   -- (sequences are never rolled back), so put them back before every run.
   for k in select c.relname from pg_class c where c.relkind = 'S' and c.relnamespace = 'public'::regnamespace and c.relname like '%\_code\_seq' loop
@@ -245,7 +288,10 @@ begin
       migrate.get('accounts', r->>'account_id'),
       case when r->>'amount_source' in ('account_balance', 'statement_balance') then migrate.get('accounts', r->>'source_account_id') end,
       migrate.get('transaction_categories', r->>'category_id'), r->>'match_text',
-      case when coalesce(migrate.b(r,'active'), true) then 'active' else 'paused' end, r->>'notes', coalesce(migrate.ts(r,'created_at'), now()))
+      case when coalesce(migrate.b(r,'active'), true) then 'active' else 'paused' end,
+      concat_ws(E'\n', r->>'notes', case when migrate.skipped('accounts', r->>'account_id')
+        then 'Moved from the closed account ' || (select data->>'name' from migrate.src where old_table = 'accounts' and data->>'id' = r->>'account_id') || ': check which account pays this' end),
+      coalesce(migrate.ts(r,'created_at'), now()))
     returning id into nid;
     perform migrate.put('recurring_bills', r->>'id', 'recurring', nid, r->>'code');
   end loop;
@@ -275,7 +321,9 @@ begin
       case when coalesce(migrate.i(r,'net_amount_cents'), 0) > 0 then 'fixed' else 'average' end,
       coalesce(r->>'frequency', 'monthly'), migrate.get('accounts', r->>'account_id'), migrate.d(r,'next_expected_date'),
       case when coalesce(migrate.b(r,'active'), true) then 'active' else 'paused' end,
-      concat_ws(E'\n', nullif('Source: ' || coalesce(r->>'source_type', ''), 'Source: '), r->>'notes'), coalesce(migrate.ts(r,'created_at'), now()))
+      concat_ws(E'\n', nullif('Source: ' || coalesce(r->>'source_type', ''), 'Source: '), r->>'notes',
+        case when migrate.skipped('accounts', r->>'account_id') then 'Moved from the closed account: deposits arrive in Primary Checking' end),
+      coalesce(migrate.ts(r,'created_at'), now()))
     returning id into nid;
     perform migrate.put('income_sources', r->>'id', 'recurring', nid, r->>'code');
   end loop;
@@ -713,6 +761,20 @@ begin
     end if;
   end loop;
 
+  -- ── School history: education → enrollments (DECISION: old status past → attended) ──
+  for r in select * from migrate.rows('education') loop
+    insert into enrollments (owner_id, school, status, starts_on, ends_on, credits_earned, project_id, notes, created_at)
+    values (o, r->>'institution',
+      case r->>'status' when 'past' then 'attended' when 'current' then 'enrolled' when 'planned' then 'planned'
+        when 'graduated' then 'graduated' when 'transferred' then 'transferred' else 'attended' end,
+      migrate.d(r,'start_date'), migrate.d(r,'end_date'), migrate.n(r,'credits_earned'),
+      case when r->>'status' = 'planned' then (select p.id from projects p where p.owner_id = o
+        and p.title ilike '%' || split_part(r->>'institution', ' ', 1) || '%' order by p.id limit 1) end,
+      r->>'notes', coalesce(migrate.ts(r,'created_at'), now()))
+    returning id into nid;
+    perform migrate.put('education', r->>'id', 'enrollments', nid, r->>'code');
+  end loop;
+
   -- ── Crosswalk: every old row with a numeric id, with its old code ──
   insert into private.legacy_ids (old_table, old_id, old_code, new_table, new_id)
   select old_table, old_key::bigint, old_code, new_table, new_id from migrate.map
@@ -747,7 +809,7 @@ end $$;
 -- Old rows vs new rows for each destination (the new side counts only this owner's rows).
 create or replace function migrate.report(o uuid) returns table (step text, old_rows bigint, new_rows bigint)
 language sql stable set search_path = public as $$
-  with s as (select old_table, count(*) n from migrate.src group by 1)
+  with s as (select old_table, count(*) n from migrate.src where not migrate.skipped(old_table, data ->> 'id') group by 1)
   select * from (values
     ('places ← locations', (select n from s where old_table = 'locations'), (select count(*) from places where owner_id = o)),
     ('zones', (select n from s where old_table = 'zones'), (select count(*) from zones where owner_id = o)),
@@ -800,9 +862,11 @@ language sql stable set search_path = public as $$
     ('people', (select n from s where old_table = 'people'), (select count(*) from people where owner_id = o)),
     ('gifts (+ people.gift_ideas)', (select n from s where old_table = 'gifts'), (select count(*) from gifts where owner_id = o)),
     ('documents', (select n from s where old_table = 'documents'), (select count(*) from documents where owner_id = o)),
-    ('MONEY: sum of transaction cents', (select sum((data->>'amount_cents')::bigint) from migrate.src where old_table = 'transactions')::bigint,
+    ('enrollments ← education', (select n from s where old_table = 'education'), (select count(*) from enrollments where owner_id = o)),
+    ('LEFT OUT on purpose (see migrate.skip)', (select count(*) from migrate.skip), null::bigint),
+    ('MONEY: sum of transaction cents', (select sum((data->>'amount_cents')::bigint) from migrate.src where old_table = 'transactions' and not migrate.skipped('transactions', data->>'id'))::bigint,
       (select sum(amount_cents) from transactions where owner_id = o)::bigint),
-    ('MONEY: latest balance cents, all accounts', (select sum((data->>'current_balance_cents')::bigint) from migrate.src where old_table = 'accounts')::bigint,
+    ('MONEY: latest balance cents, all accounts', (select sum((data->>'current_balance_cents')::bigint) from migrate.src where old_table = 'accounts' and not migrate.skipped('accounts', data->>'id'))::bigint,
       (select sum(balance_cents) from public.v_accounts where owner_id = o)::bigint)
   ) t(step, old_rows, new_rows)
 $$;
