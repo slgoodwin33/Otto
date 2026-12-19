@@ -5,7 +5,7 @@ Frontend: the **new Otto** is `next/` (served at the Otto link: the root `index.
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **2026-12-15.119** (`const APP_BUILD` in old/index.html; the new app's is in next/js/config.js). Bump it on every change: `YYYY-MM-DD.N`.
+Current build: **2026-12-19.120** (`const APP_BUILD` in old/index.html; the new app's is in next/js/config.js). Bump it on every change: `YYYY-MM-DD.N`.
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.

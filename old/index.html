@@ -2748,6 +2748,32 @@ body.chatting .otto-chat-starters{display:none}
     body.gx.ia2.chatting #chatSheet, body.gx.ia2.chatting.chat-full #chatSheet{top:var(--gx-h) !important; padding-top:0 !important;}
     body.gx.ia2.chatting .world{right:420px;}
   }
+  /* 3D models (build .120) */
+  .mdl-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;flex-basis:100%;}
+  .mdl-meta{color:var(--text-muted,#A3AAB5);font-size:13px;}
+  .mdl-btn{font:inherit;font-size:14px;font-weight:600;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border,#272C34);background:var(--surface-2,#1C2027);color:var(--text,#E8EBF0);cursor:pointer;}
+  .mdl-btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent;}
+  .mdl-btn:disabled{opacity:.5;cursor:default;}
+  .mdl-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .mdl-card{padding:0;}
+  .mdl-dialog,.mdl-viewer{border:1px solid var(--border,#272C34);border-radius:16px;background:var(--surface,#15181D);color:var(--text,#E8EBF0);padding:0;}
+  .mdl-dialog::backdrop,.mdl-viewer::backdrop{background:rgba(0,0,0,.6);}
+  .mdl-dialog{width:min(440px,calc(100vw - 24px));}
+  .mdl-form{display:flex;flex-direction:column;gap:12px;padding:18px;}
+  .mdl-form h2,.mdl-vhead h2{margin:0;font-size:18px;}
+  .mdl-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;}
+  .mdl-form input[type=text],.mdl-form select,.mdl-form input[type=file]{font:inherit;font-size:16px;font-weight:400;padding:9px 10px;border-radius:10px;border:1px solid var(--border,#272C34);background:var(--bg,#0D0F12);color:inherit;}
+  .mdl-actions{display:flex;justify-content:flex-end;gap:8px;}
+  .mdl-status{margin:0;font-size:14px;color:var(--text-muted,#A3AAB5);min-height:1em;}
+  .mdl-status.err{color:var(--alert,#EF7A52);}
+  .mdl-viewer{width:min(960px,calc(100vw - 16px));height:min(720px,calc(100dvh - 16px));max-width:none;max-height:none;display:flex;flex-direction:column;}
+  .mdl-viewer:not([open]){display:none;}
+  .mdl-vhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border,#272C34);}
+  .mdl-vhead>div{flex:1;min-width:0;}
+  .mdl-stage{flex:1;position:relative;min-height:0;background:radial-gradient(circle at 50% 40%,#2a2f37,#0d0f12);}
+  .mdl-stage model-viewer{width:100%;height:100%;--poster-color:transparent;}
+  .mdl-stage .mdl-status{position:absolute;inset:auto 0 50% 0;text-align:center;}
+  .mdl-hint{text-align:center;padding:8px;margin:0;}
 </style>
 </head>
 <body class="home-v2">
@@ -2936,6 +2962,7 @@ body.chatting .otto-chat-starters{display:none}
         <div class="asset-toolbar">
           <div id="assetTotalValue" class="asset-total"></div>
           <button class="chip" id="assetSortToggle" type="button">Sort: A–Z</button>
+          <button class="chip" type="button" data-mdl-import-any>Import 3D model</button>
         </div>
         <div class="controls" id="assetFilters"></div>
         <div id="assetsList"><div class="skeleton"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div></div>
@@ -3017,7 +3044,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-15.119';
+const APP_BUILD = '2026-12-19.120';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -4192,7 +4219,7 @@ function formatMoney(val){
 }
 
 async function fetchAssets(){
-  const url = `${SUPABASE_URL}/rest/v1/assets?select=code,item,category,sub_category,brand,model,condition,color,estimated_value,purchase_price,status,owner,notes,location:locations(code,name,lat,lng),maintenance:vehicle_maintenance(service_type,service_date,odometer,cost,shop,next_due_date)&order=category.asc,item.asc`;
+  const url = `${SUPABASE_URL}/rest/v1/assets?select=id,code,item,category,sub_category,brand,model,condition,color,estimated_value,purchase_price,status,owner,notes,location:locations(code,name,lat,lng),maintenance:vehicle_maintenance(service_type,service_date,odometer,cost,shop,next_due_date)&order=category.asc,item.asc`;
   const res = await fetch(url, { headers: authHeaders() });
   if(!res.ok) throw new Error(`Supabase returned ${res.status}`);
   return res.json();
@@ -4731,7 +4758,7 @@ function renderAssets(assets){
       return `<div class="grow asset-card" data-code="${esc(a.code)}" style="flex-wrap:wrap">
         <div class="grow-main"><div class="grow-title">${esc(a.item)}</div>${sub ? `<div class="grow-sub">${sub}</div>` : ''}</div>
         <div class="grow-right">${v != null ? formatMoney(v) : ''}</div>
-        ${open ? `<div class="grow-detail" style="flex-basis:100%">${kv.map(([k,val])=>`<div class="kv"><span>${k}</span><span>${esc(String(val))}</span></div>`).join('')}${maint}</div>` : ''}
+        ${open ? `<div class="grow-detail" style="flex-basis:100%">${kv.map(([k,val])=>`<div class="kv"><span>${k}</span><span>${esc(String(val))}</span></div>`).join('')}${maint}${modelRowHtml('asset', a.id, a.item)}</div>` : ''}
       </div>`;
     }).join('')}</div>`;
   }).join('');
@@ -7523,7 +7550,7 @@ function droneCompliance(){
 // tab declarations on the existing areas
 Object.assign(LIFE.closet, { tabs:[ { title:'Today', render: closetToday }, { title:'Wardrobe', render: closetWardrobe }, { title:'Laundry', render: closetLaundry }, { title:'Insights', render: closetInsights } ] });
 Object.assign(LIFE.people, { tabs:[ { title:'People', section:0, pre: peoplePre } ] });
-Object.assign(LIFE.car, { tabs:[ { title:'Status', render: () => carModel() + carNextUp() + carRecords() }, { title:'Log', render: carLog }, { title:'Costs', render: carCosts } ] });
+Object.assign(LIFE.car, { tabs:[ { title:'Status', render: () => carModel() + carModel3d() + carNextUp() + carRecords() }, { title:'Log', render: carLog }, { title:'Costs', render: carCosts } ] });
 Object.assign(LIFE.apartments, { tabs:[ { title:'Map', render: aptMapTab }, { title:'Board', section:0, pre: aptBoardPre }, { title:'Compare', render: aptCompare }, { title:'Afford', render: aptAfford }, { title:'Move', render: aptMove } ] });
 Object.assign(LIFE.school, { tabs:[ { title:'Transfer', render: schoolTransfer }, { title:'Courses', section:0 }, { title:'Deadlines', section:1 }, { title:'Progress', render: schoolProgress } ] });
 Object.assign(LIFE.drone, { tabs:[ { title:'Flights', section:0 }, { title:'Compliance', render: droneCompliance } ] });
@@ -11989,6 +12016,146 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='outfitAdd'){e.preventDefault();const f=new FormData(e.target);const ids=f.getAll('items').map(Number);try{const created=await wardrobeRequest('saved_outfits',{method:'POST',body:{name:String(f.get('name')).trim(),occasion:String(f.get('occasion')||'').trim()||null}});if(ids.length){try{await wardrobeRequest('saved_outfit_items',{method:'POST',body:ids.map(item_id=>({outfit_id:created[0].id,item_id}))});}catch(err){await wardrobeRequest('saved_outfits',{method:'DELETE',id:created[0].id});throw err;}}await loadWardrobe();}catch(err){wardrobeNotice(err.message,true);}}
 });
 
+
+// ---------- 3D MODELS (build 2026-12-19.120): Samuel imports a model file (.glb) and attaches it to an asset
+// or the car; "View 3D model" on that record opens it. Table `models`, private bucket `models` (50 MB per file).
+// Nothing is loaded for him: the list starts empty. <model-viewer> (Three.js) loads the first time a model opens.
+const MODEL_VIEWER_URL = 'https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+const MODEL_MAX = 50 * 1024 * 1024;
+const mdl = { list: null, busy: false, missing: false, lib: null };
+const mdlSize = n => n == null ? '' : n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
+const mdlPath = p => p.split('/').map(encodeURIComponent).join('/');
+async function loadModels(force){
+  if(mdl.busy || (mdl.list && !force)) return mdl.list;
+  mdl.busy = true;
+  try{
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/models?select=id,code,name,asset_id,vehicle_id,file_path,file_bytes,created_at&order=created_at.desc`, { headers: authHeaders() });
+    if(r.status === 404 || r.status === 400){ mdl.missing = true; mdl.list = []; }
+    else mdl.list = r.ok ? await r.json() : [];
+  }catch(e){ mdl.list = mdl.list || []; }
+  mdl.busy = false;
+  mdlRefreshViews();
+  return mdl.list;
+}
+function mdlRefreshViews(){
+  try{ if(typeof allAssets !== 'undefined' && allAssets && document.getElementById('assetsList')) renderAssets(allAssets); }catch(e){}
+  try{ if(typeof lifeArea !== 'undefined' && lifeArea === 'car') renderLife(); }catch(e){}
+}
+function modelFor(kind, id){ return (mdl.list || []).find(m => (kind === 'vehicle' ? m.vehicle_id : m.asset_id) === id) || null; }
+// The 3D model row on an asset card or the car. kind = 'asset' | 'vehicle'.
+function modelRowHtml(kind, id, name){
+  if(mdl.list === null){ loadModels(); return ''; }
+  if(mdl.missing || id == null) return '';
+  const m = modelFor(kind, id);
+  return `<div class="mdl-row">${m ? `<button type="button" class="mdl-btn primary" data-mdl-open="${m.id}">View 3D model</button><span class="mdl-meta">${esc(m.name)} · ${mdlSize(m.file_bytes)}</span>` : `<span class="mdl-meta">No 3D model yet</span>`}
+    <button type="button" class="mdl-btn" data-mdl-import="${kind}:${id}" data-mdl-name="${esc(name || '')}">${m ? 'Replace' : 'Add 3D model'}</button></div>`;
+}
+async function checkModelFile(file){
+  if(!/\.(glb|gltf)$/i.test(file.name)) return 'Use a .glb file (or a .gltf with everything embedded).';
+  if(file.size > MODEL_MAX) return `This file is ${mdlSize(file.size)}; the limit is 50 MB. Export it with Draco or texture compression.`;
+  if(/\.glb$/i.test(file.name)){ const head = new Uint8Array(await file.slice(0, 4).arrayBuffer()); if(String.fromCharCode(...head) !== 'glTF') return 'This is not a binary glTF (.glb) file.'; }
+  else { try{ const g = JSON.parse(await file.text()); if([...(g.buffers||[]), ...(g.images||[])].some(x => x.uri && !x.uri.startsWith('data:'))) return 'This .gltf points at separate files (.bin, textures). Export it as one .glb instead.'; }catch(e){ return 'This .gltf file could not be read.'; } }
+  return null;
+}
+async function mdlTargets(){
+  const get = async (t, q) => { try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/${t}?${q}`, { headers: authHeaders() }); return r.ok ? await r.json() : []; }catch(e){ return []; } };
+  const [assets, vehicles] = await Promise.all([get('assets', 'select=id,item,category&order=category.asc,item.asc&limit=2000'), get('vehicles', 'select=id,name,make,model,year&order=id.asc')]);
+  return [...vehicles.map(v => ({ key: `vehicle:${v.id}`, label: `Car · ${[v.year, v.make, v.model || v.name].filter(Boolean).join(' ')}` })),
+          ...assets.map(a => ({ key: `asset:${a.id}`, label: `${a.category || 'Asset'} · ${a.item}` }))];
+}
+// Import dialog: pick a file, pick what it belongs to, name it. pre = 'asset:12' | 'vehicle:1'
+async function openModelImport(pre, preName){
+  if(mdl.list === null) await loadModels();
+  if(mdl.missing){ showNotice('3D models are not set up in the database yet.'); return; }
+  const dlg = document.createElement('dialog'); dlg.className = 'mdl-dialog'; dlg.setAttribute('aria-labelledby', 'mdlImpTitle');
+  dlg.innerHTML = `<form method="dialog" class="mdl-form">
+    <h2 id="mdlImpTitle">Import 3D model</h2>
+    <p class="mdl-meta">A .glb file up to 50 MB (or a .gltf with everything embedded). It's stored privately and opens from the record you attach it to.</p>
+    <label>Model file<input type="file" name="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" required></label>
+    <label>Attach to<select name="to" required><option value="">Loading…</option></select></label>
+    <label>Name<input type="text" name="name" maxlength="120" placeholder="e.g. Jetta 2014" value="${esc(preName || '')}"></label>
+    <p class="mdl-status" role="status" aria-live="polite"></p>
+    <div class="mdl-actions"><button type="button" class="mdl-btn" data-mdl-cancel>Cancel</button><button type="submit" class="mdl-btn primary">Import</button></div></form>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+  const f = dlg.querySelector('form'), sel = f.to, status = dlg.querySelector('.mdl-status');
+  dlg.querySelector('[data-mdl-cancel]').onclick = () => dlg.close();
+  const targets = await mdlTargets();
+  sel.innerHTML = `<option value="">Choose an asset or the car</option>` + targets.map(t => `<option value="${t.key}" ${t.key === pre ? 'selected' : ''}>${esc(t.label)}${modelFor(t.key.split(':')[0], Number(t.key.split(':')[1])) ? ' (has a model)' : ''}</option>`).join('');
+  f.file.addEventListener('change', () => { status.textContent = ''; status.classList.remove('err'); const file = f.file.files[0]; if(file && !f.name.value.trim()) f.name.value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '); });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const file = f.file.files[0]; if(!file || !sel.value) return;
+    const err = await checkModelFile(file); if(err){ status.textContent = err; status.classList.add('err'); return; }
+    const [kind, idStr] = sel.value.split(':'), id = Number(idStr), existing = modelFor(kind, id);
+    const path = `${kind}-${id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '-')}`;
+    const isGlb = /\.glb$/i.test(file.name);
+    f.querySelectorAll('button,input,select').forEach(x => x.disabled = true);
+    status.classList.remove('err'); status.textContent = `Uploading ${file.name} (${mdlSize(file.size)})…`;
+    try{
+      const up = await fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(path)}`, { method: 'POST', headers: authHeaders({ 'Content-Type': isGlb ? 'model/gltf-binary' : 'model/gltf+json' }), body: file });
+      if(!up.ok) throw new Error(`upload ${up.status}: ${(await up.text()).slice(0, 120)}`);
+      const row = { name: f.name.value.trim() || file.name, file_path: path, file_bytes: file.size, file_type: isGlb ? 'glb' : 'gltf', asset_id: kind === 'asset' ? id : null, vehicle_id: kind === 'vehicle' ? id : null };
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/models${existing ? `?id=eq.${existing.id}` : ''}`, { method: existing ? 'PATCH' : 'POST', headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body: JSON.stringify(row) });
+      if(!r.ok){ await fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(path)}`, { method: 'DELETE', headers: authHeaders() }); throw new Error(`save ${r.status}: ${(await r.text()).slice(0, 120)}`); }
+      if(existing) fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(existing.file_path)}`, { method: 'DELETE', headers: authHeaders() }).catch(() => {});
+      dlg.close(); showNotice(existing ? '3D model replaced.' : '3D model imported.'); hapticPulse();
+      await loadModels(true);
+    }catch(ex){
+      status.textContent = `Couldn't import: ${ex.message}`; status.classList.add('err');
+      f.querySelectorAll('button,input,select').forEach(x => x.disabled = false);
+    }
+  });
+}
+async function openModelViewer(m){
+  const dlg = document.createElement('dialog'); dlg.className = 'mdl-viewer'; dlg.setAttribute('aria-labelledby', 'mdlVTitle');
+  dlg.innerHTML = `<div class="mdl-vhead"><div><h2 id="mdlVTitle">${esc(m.name)}</h2><span class="mdl-meta">${esc([m.code, mdlSize(m.file_bytes)].filter(Boolean).join(' · '))}</span></div>
+    <button type="button" class="mdl-btn" data-mdl-reset disabled>Reset view</button><button type="button" class="mdl-btn" data-mdl-close aria-label="Close 3D model">Close</button></div>
+    <div class="mdl-stage"><p class="mdl-status" role="status">Loading 3D viewer…</p></div>
+    <p class="mdl-meta mdl-hint">Drag to turn · pinch or scroll to zoom · two fingers to move</p>`;
+  document.body.append(dlg);
+  const ctl = new AbortController(); let url = null;
+  dlg.addEventListener('close', () => { ctl.abort(); if(url) URL.revokeObjectURL(url); dlg.remove(); });
+  dlg.querySelector('[data-mdl-close]').onclick = () => dlg.close();
+  dlg.showModal();
+  const status = dlg.querySelector('.mdl-status');
+  try{
+    mdl.lib = mdl.lib || import(MODEL_VIEWER_URL).then(() => customElements.whenDefined('model-viewer'));
+    const [res] = await Promise.all([fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/models/${mdlPath(m.file_path)}`, { headers: authHeaders(), signal: ctl.signal }), mdl.lib]);
+    if(!res.ok) throw new Error(`download ${res.status}`);
+    const blob = await res.blob();
+    url = URL.createObjectURL(new Blob([blob], { type: /\.gltf$/i.test(m.file_path) ? 'model/gltf+json' : 'model/gltf-binary' }));
+    status.textContent = 'Loading model…';
+    const mv = document.createElement('model-viewer');
+    Object.entries({ src: url, alt: `3D model of ${m.name}`, 'camera-controls': '', 'touch-action': 'none', 'shadow-intensity': '1',
+      exposure: '1', 'environment-image': 'neutral', 'interaction-prompt': 'none', ar: '', 'ar-modes': 'webxr quick-look' }).forEach(([k, v]) => mv.setAttribute(k, v));
+    mv.addEventListener('load', () => {
+      status.remove(); dlg.dataset.loaded = 'true';
+      const reset = dlg.querySelector('[data-mdl-reset]'); reset.disabled = false;
+      reset.onclick = () => { mv.cameraOrbit = 'auto auto auto'; mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto'; mv.jumpCameraToGoal(); };
+    });
+    mv.addEventListener('error', () => { status.textContent = 'This model could not be shown. Check that it is a valid glTF/GLB file.'; status.classList.add('err'); });
+    dlg.querySelector('.mdl-stage').prepend(mv);
+  }catch(e){
+    if(e.name === 'AbortError') return;
+    status.textContent = `Could not open the model: ${e.message}`; status.classList.add('err');
+  }
+}
+// Capture phase, so a tap on these buttons doesn't also fold the asset card.
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-mdl-open]'), i = e.target.closest('[data-mdl-import]'), any = e.target.closest('[data-mdl-import-any]');
+  if(!o && !i && !any) return;
+  e.stopPropagation(); e.preventDefault();
+  if(o){ const m = (mdl.list || []).find(x => x.id === Number(o.dataset.mdlOpen)); if(m) openModelViewer(m); }
+  else if(i) openModelImport(i.dataset.mdlImport, i.dataset.mdlName);
+  else openModelImport(null);
+}, true);
+function carModel3d(){
+  const v = (lifeRows.vehicles || [])[0]; if(!v) return '';
+  const row = modelRowHtml('vehicle', v.id, [v.year, v.make, v.model || v.name].filter(Boolean).join(' '));
+  return row ? `<div class="section-title">3D model</div><div class="gcard mdl-card">${row}</div>` : '';
+}
 </script>
 <script>
 /* Build 019: update status and accessible timeline sizing. No database changes. */
