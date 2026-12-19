@@ -3048,7 +3048,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-19.121';
+const APP_BUILD = '2026-12-19.122';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -12040,7 +12040,7 @@ async function loadModels(force){
   if(mdl.busy || (mdl.list && !force)) return mdl.list;
   mdl.busy = true;
   try{
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/models?select=id,code,name,asset_id,vehicle_id,file_path,file_bytes,created_at&order=created_at.desc`, { headers: authHeaders() });
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/models?select=id,code,name,asset_id,file_path,file_bytes,created_at&order=created_at.desc`, { headers: authHeaders() });
     if(r.status === 404 || r.status === 400){ mdl.missing = true; mdl.list = []; }
     else mdl.list = r.ok ? await r.json() : [];
   }catch(e){ mdl.list = mdl.list || []; }
@@ -12052,7 +12052,7 @@ function mdlRefreshViews(){
   try{ if(typeof allAssets !== 'undefined' && allAssets && document.getElementById('assetsList')) renderAssets(allAssets); }catch(e){}
   try{ if(typeof lifeArea !== 'undefined' && lifeArea === 'car') renderLife(); }catch(e){}
 }
-function modelFor(kind, id){ return (mdl.list || []).find(m => (kind === 'vehicle' ? m.vehicle_id : m.asset_id) === id) || null; }
+function modelFor(kind, id){ return (mdl.list || []).find(m => m.asset_id === id) || null; }   // every model belongs to an asset (the car too)
 // The 3D model row on an asset card or the car. kind = 'asset' | 'vehicle'.
 function modelRowHtml(kind, id, name){
   if(mdl.list === null){ loadModels(); return ''; }
@@ -12070,9 +12070,8 @@ async function checkModelFile(file){
 }
 async function mdlTargets(){
   const get = async (t, q) => { try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/${t}?${q}`, { headers: authHeaders() }); return r.ok ? await r.json() : []; }catch(e){ return []; } };
-  const [assets, vehicles] = await Promise.all([get('assets', 'select=id,item,category&order=category.asc,item.asc&limit=2000'), get('vehicles', 'select=id,name,make,model,year&order=id.asc')]);
-  return [...vehicles.map(v => ({ key: `vehicle:${v.id}`, label: `Car · ${[v.year, v.make, v.model || v.name].filter(Boolean).join(' ')}` })),
-          ...assets.map(a => ({ key: `asset:${a.id}`, label: `${a.category || 'Asset'} · ${a.item}` }))];
+  const assets = await get('assets', 'select=id,item,category&order=category.asc,item.asc&limit=2000');
+  return assets.map(a => ({ key: `asset:${a.id}`, label: `${a.category || 'Asset'} · ${a.item}` }));
 }
 // Import dialog: pick a file, pick what it belongs to, name it. pre = 'asset:12' | 'vehicle:1'
 async function openModelImport(pre, preName){
@@ -12107,7 +12106,7 @@ async function openModelImport(pre, preName){
     try{
       const up = await fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(path)}`, { method: 'POST', headers: authHeaders({ 'Content-Type': isGlb ? 'model/gltf-binary' : 'model/gltf+json' }), body: file });
       if(!up.ok) throw new Error(`upload ${up.status}: ${(await up.text()).slice(0, 120)}`);
-      const row = { name: f.name.value.trim() || file.name, file_path: path, file_bytes: file.size, file_type: isGlb ? 'glb' : 'gltf', asset_id: kind === 'asset' ? id : null, vehicle_id: kind === 'vehicle' ? id : null };
+      const row = { name: f.name.value.trim() || file.name, file_path: path, file_bytes: file.size, file_type: isGlb ? 'glb' : 'gltf', asset_id: id };
       const r = await fetch(`${SUPABASE_URL}/rest/v1/models${existing ? `?id=eq.${existing.id}` : ''}`, { method: existing ? 'PATCH' : 'POST', headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body: JSON.stringify(row) });
       if(!r.ok){ await fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(path)}`, { method: 'DELETE', headers: authHeaders() }); throw new Error(`save ${r.status}: ${(await r.text()).slice(0, 120)}`); }
       if(existing) fetch(`${SUPABASE_URL}/storage/v1/object/models/${mdlPath(existing.file_path)}`, { method: 'DELETE', headers: authHeaders() }).catch(() => {});
@@ -12162,9 +12161,21 @@ document.addEventListener('click', e => {
   else if(i) openModelImport(i.dataset.mdlImport, i.dataset.mdlName);
   else openModelImport(null);
 }, true);
+// The car is an asset (AS-00001 since the one-inventory move): its 3D model attaches to that asset.
+async function carAssetLoad(){
+  if(mdl.carBusy) return; mdl.carBusy = true;
+  const get = async q => { try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: authHeaders() }); return r.ok ? await r.json() : []; }catch(e){ return []; } };
+  const v = (lifeRows.vehicles || [])[0];
+  let a = v ? (await get(`asset_vehicles?select=asset_id&legacy_vehicle_id=eq.${v.id}`))[0] : null;
+  if(a) a = (await get(`assets?select=id,item&id=eq.${a.asset_id}`))[0];
+  if(!a) a = (await get(`assets?select=id,item&category=eq.Vehicle&status=eq.owned&order=id.asc&limit=1`))[0];
+  mdl.carAsset = a || false; mdl.carBusy = false;
+  if(typeof lifeArea !== 'undefined' && lifeArea === 'car') renderLife();
+}
 function carModel3d(){
-  const v = (lifeRows.vehicles || [])[0]; if(!v) return '';
-  const row = modelRowHtml('vehicle', v.id, [v.year, v.make, v.model || v.name].filter(Boolean).join(' '));
+  if(mdl.carAsset === undefined){ carAssetLoad(); return ''; }
+  const a = mdl.carAsset; if(!a) return '';
+  const row = modelRowHtml('asset', a.id, a.item);
   return row ? `<div class="section-title">3D model</div><div class="gcard mdl-card">${row}</div>` : '';
 }
 

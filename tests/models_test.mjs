@@ -10,7 +10,8 @@ const WIDE = !!process.env.WIDE, tag = WIDE ? 'wide' : 'phone';
 let fails = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if(!c) fails++; };
 const fx = JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
 fx.models = [];
-fx.assets = [{ id: 31, code: 'AS-00031', item: 'ZZ Guitar', category: 'Instruments', sub_category: 'Electric guitar', status: 'owned', estimated_value: 900, location: null, maintenance: [] }];
+fx.asset_vehicles = [{ asset_id: 1, legacy_vehicle_id: 1 }];
+fx.assets = [{ id: 1, code: 'AS-00001', item: '2014 Volkswagen Jetta', category: 'Vehicle', status: 'owned', location: null, maintenance: [] }, { id: 31, code: 'AS-00031', item: 'ZZ Guitar', category: 'Instruments', sub_category: 'Electric guitar', status: 'owned', estimated_value: 900, location: null, maintenance: [] }];
 const T = await launch({ fixtures: fx, ...(WIDE ? { viewport: { width: 1180, height: 820 }, mobile: false } : {}) });
 const { page } = T;
 const mv = path.join(here, '..', 'next', 'tests', '.cache', 'model-viewer.min.js');
@@ -21,11 +22,11 @@ await page.route('**/storage/v1/object/**', r => { const u = new URL(r.request()
 
 // Car: no model yet → Add 3D model
 await page.evaluate(() => navigateTo('#/car')); await page.waitForTimeout(1600);
-await page.waitForSelector('[data-mdl-import^="vehicle:1"]', { timeout: 5000 });
+await page.waitForSelector('[data-mdl-import="asset:1"]', { timeout: 5000 });
 ok((await page.textContent('.mdl-card')).includes('No 3D model yet'), 'Car shows "No 3D model yet"; nothing is loaded for him');
-await page.click('[data-mdl-import^="vehicle:1"]');
-await page.waitForSelector('dialog.mdl-dialog[open] select option[value="vehicle:1"]', { state: 'attached' });
-ok(await page.$eval('dialog.mdl-dialog select', s => s.value) === 'vehicle:1', 'import opens with the car picked');
+await page.click('[data-mdl-import="asset:1"]');
+await page.waitForSelector('dialog.mdl-dialog[open] select option[value="asset:1"]', { state: 'attached' });
+ok(await page.$eval('dialog.mdl-dialog select', s => s.value) === 'asset:1', 'import opens with the car (its asset) picked');
 ok((await page.$$eval('dialog.mdl-dialog select option', o => o.map(x => x.value))).includes('asset:31'), 'assets are offered too');
 const axe1 = await T.axe('dialog.mdl-dialog'); ok(!axe1.length, `import dialog axe: ${JSON.stringify(axe1)}`);
 // wrong file first
@@ -39,18 +40,18 @@ await T.shot(`models_${tag}_import`);
 await page.click('dialog.mdl-dialog button[type=submit]');
 await page.waitForSelector('dialog.mdl-dialog', { state: 'detached', timeout: 5000 });
 const up = storage.find(s => s.method === 'POST');
-ok(!!up && /^\/storage\/v1\/object\/models\/vehicle-1\/\d+-jetta-2014\.glb$/.test(up.path) && up.auth === 'Bearer t', `file uploaded to the private models bucket: ${up?.path}`);
+ok(!!up && /^\/storage\/v1\/object\/models\/asset-1\/\d+-jetta-2014\.glb$/.test(up.path) && up.auth === 'Bearer t', `file uploaded to the private models bucket: ${up?.path}`);
 const w = T.writes.find(x => x.table === 'models');
-ok(w && w.method === 'POST' && w.body.vehicle_id === 1 && w.body.asset_id === null && w.body.name === '2014 Volkswagen Jetta' && w.body.file_type === 'glb', `models row saved: ${JSON.stringify(w?.body)}`);
+ok(w && w.method === 'POST' && w.body.asset_id === 1 && !('vehicle_id' in w.body) && w.body.name === '2014 Volkswagen Jetta' && w.body.file_type === 'glb', `models row saved: ${JSON.stringify(w?.body)}`);
 
 // The saved model now shows on the car → View 3D model
-fx.models.push({ id: 5, code: 'MD-00005', name: '2014 Volkswagen Jetta', asset_id: null, vehicle_id: 1, file_path: up.path.split('/models/')[1], file_bytes: 1234, created_at: '2026-12-19T15:00:00Z' });
+fx.models.push({ id: 5, code: 'MD-00005', name: '2014 Volkswagen Jetta', asset_id: 1, file_path: up.path.split('/models/')[1], file_bytes: 1234, created_at: '2026-12-19T15:00:00Z' });
 await page.evaluate(() => loadModels(true)); await page.waitForTimeout(800);
 await page.waitForSelector('[data-mdl-open="5"]');
 await T.shot(`models_${tag}_car`);
 await page.click('[data-mdl-open="5"]');
 await page.waitForSelector('dialog.mdl-viewer[data-loaded="true"]', { timeout: 15000 });
-ok(storage.some(s => s.method === 'GET' && s.path.startsWith('/storage/v1/object/authenticated/models/vehicle-1/')), 'viewer downloads the file with his session');
+ok(storage.some(s => s.method === 'GET' && s.path.startsWith('/storage/v1/object/authenticated/models/asset-1/')), 'viewer downloads the file with his session');
 ok(await page.$eval('dialog.mdl-viewer model-viewer', m => m.getAttribute('alt')) === '3D model of 2014 Volkswagen Jetta', 'model shown in <model-viewer>');
 await page.waitForTimeout(600);
 await T.shot(`models_${tag}_viewer`);
@@ -59,7 +60,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 ok(!(await page.$('dialog.mdl-viewer')), 'Escape closes the viewer');
 
 // Asset card: model row inside the opened card; tap doesn't fold the card
-fx.models.push({ id: 6, code: 'MD-00006', name: 'ZZ Guitar', asset_id: 31, vehicle_id: null, file_path: 'asset-31/1-zz.glb', file_bytes: 2048, created_at: '2026-12-19T15:01:00Z' });
+fx.models.push({ id: 6, code: 'MD-00006', name: 'ZZ Guitar', asset_id: 31, file_path: 'asset-31/1-zz.glb', file_bytes: 2048, created_at: '2026-12-19T15:01:00Z' });
 await page.evaluate(() => { expandedAssetCode = 'AS-00031'; allAssets = [{ id: 31, code: 'AS-00031', item: 'ZZ Guitar', category: 'Instruments', status: 'owned', maintenance: [] }]; return loadModels(true); });
 await page.waitForTimeout(500);
 ok(!!(await page.$('#assetsList [data-mdl-open="6"]')), 'asset card shows View 3D model');

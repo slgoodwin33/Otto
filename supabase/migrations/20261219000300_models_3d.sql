@@ -1,25 +1,22 @@
 -- 3D models on assets (Samuel, Dec 19): he imports a model file himself (e.g. the Jetta .glb) and
--- attaches it to an asset or his car; the app opens it in a 3D viewer from that record.
+-- attaches it to an asset (the car is an asset too, AS-00001); the app opens it in a 3D viewer from that record.
 -- Additive only: one new table, one new private bucket, their policies, one data_registry row.
 -- Policies copy the owner check from gifts_owner_all / documents_owner_* so no email is written here.
--- Run AFTER 20261219_backup_before_new_otto.sql.
+-- Run AFTER the backup and the one-asset-inventory migration.
 
 create table public.models (
   id bigint generated always as identity primary key,
   code text unique,
   asset_id bigint references public.assets (id) on delete set null,
-  vehicle_id bigint references public.vehicles (id) on delete set null,
   name text not null,
   file_path text not null unique,          -- object path in the private `models` bucket
   file_bytes bigint,
   file_type text not null default 'glb' check (file_type in ('glb', 'gltf')),
   notes text,
-  created_at timestamptz not null default now(),
-  constraint models_one_owner check (num_nonnulls(asset_id, vehicle_id) <= 1)
+  created_at timestamptz not null default now()
 );
-comment on table public.models is '3D model files (glTF/GLB) attached to an asset or a vehicle. The file is in storage bucket models; imported by Samuel in the app.';
+comment on table public.models is '3D model files (glTF/GLB) attached to an asset. The file is in storage bucket models; imported by Samuel in the app.';
 create index models_asset_idx on public.models (asset_id);
-create index models_vehicle_idx on public.models (vehicle_id);
 
 -- MD-00001 codes, like the other tables' codes
 create sequence public.models_code_seq;
@@ -58,6 +55,6 @@ begin
 end $$;
 
 insert into public.data_registry (table_name, area_key, holds, status, notes)
-values ('models', 'assets', '3D model files (glTF/GLB) attached to an asset or the car; file in private bucket models', 'canonical',
+values ('models', 'assets', '3D model files (glTF/GLB) attached to an asset (the car included); file in private bucket models', 'canonical',
         'Added 2026-12-19. Samuel imports models himself; the app opens them in a 3D viewer.')
 on conflict (table_name) do nothing;
