@@ -2748,6 +2748,10 @@ body.chatting .otto-chat-starters{display:none}
     body.gx.ia2.chatting #chatSheet, body.gx.ia2.chatting.chat-full #chatSheet{top:var(--gx-h) !important; padding-top:0 !important;}
     body.gx.ia2.chatting .world{right:420px;}
   }
+  .w-kv{margin:8px 0 4px;display:grid;gap:4px;font-size:13px;}
+  .w-kv>div{display:grid;grid-template-columns:78px 1fr;gap:8px;}
+  .w-kv dt{color:var(--text-muted,#A3AAB5);} .w-kv dd{margin:0;overflow-wrap:anywhere;} .w-kv a{color:var(--accent-text,#8DBBFF);}
+  .w-lp-import{margin:6px 0 4px;width:100%;}
   /* 3D models (build .120) */
   .mdl-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;flex-basis:100%;}
   .mdl-meta{color:var(--text-muted,#A3AAB5);font-size:13px;}
@@ -3044,7 +3048,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-19.120';
+const APP_BUILD = '2026-12-19.121';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -7489,7 +7493,7 @@ function aptMapTab(){
     if(pts.length > 1) apt.map.fitBounds(pts, { padding:[30,30] }); else if(pts.length) apt.map.setView(pts[0], 13);
   }, 30);
   const A = aptAnchors();
-  return `<div id="aptMap" class="apt-map"></div><div class="suggest-note">${A.work ? '' : 'Name your work stop in the Inbox so the map knows where work is. '}${A.partner ? '' : "Hannah's place isn't saved with a location yet. "}Listings appear once added on the Board.</div>`;
+  return `<button type="button" class="mdl-btn" data-apt-import style="margin:0 0 8px">Import listings (GeoJSON)</button><div id="aptMap" class="apt-map"></div><div class="suggest-note">${A.work ? '' : 'Name your work stop in the Inbox so the map knows where work is. '}${A.partner ? '' : "Hannah's place isn't saved with a location yet. "}Listings appear once added on the Board.</div>`;
 }
 function aptBoardPre(){
   const L2 = lifeRows.apartment_listings||[], n = st => L2.filter(x=>x.status===st).length;
@@ -10542,7 +10546,8 @@ async function worldLoadLife(){
   const H = { headers: authHeaders() }, get = async (q)=>{ try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, H); return r.ok ? await r.json() : []; }catch(e){ return []; } };
   const [fuel, svc, apts, trips] = await Promise.all([ get('fuel_logs?select=id,filled_on,odometer_miles,gallons,total_cents,price_per_gal_cents,station,transaction_id&order=filled_on.desc&limit=200'),
     get('vehicle_services?select=id,service_on,kind,description,cost_cents,shop,transaction_id,next_due_on,next_due_miles&order=service_on.desc&limit=200'),
-    get('apartment_listings?select=id,title,address,lat,lon,rent_cents,beds,baths,sqft,available_on,url,status,pros,cons,commute_work_min,notes&lat=not.is.null&limit=200'),
+    get('apartment_listings?select=id,title,address,lat,lon,rent_cents,beds,baths,sqft,available_on,url,source,room_type,last_imported_at,status,pros,cons,commute_work_min,notes&lat=not.is.null&limit=2000')
+      .then(r => r.length ? r : get('apartment_listings?select=id,title,address,lat,lon,rent_cents,beds,baths,sqft,available_on,url,source,status,pros,cons,commute_work_min,notes&lat=not.is.null&limit=2000')),
     get('trips?select=id,name,destination,start_on,end_on,status,budget_cents,lat,lon,notes&limit=200') ]);
   return WORLD.life = { fuel, svc, apts, trips };
 }
@@ -10576,10 +10581,16 @@ function worldLifeCard(it){
   if(it.k === 'service') return `<div class="w-card-kicker">🔧 Car service</div><h2 class="w-card-title">${esc(r.description || r.kind || 'Service')}</h2><div class="w-card-sub">${esc(r.shop || '')} · ${esc(r.service_on || '')}</div>
       <div class="w-stats"><div><b>${r.cost_cents ? money(r.cost_cents) : '—'}</b><span>cost</span></div><div><b>${r.next_due_on ? new Date(r.next_due_on + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' }) : '—'}</b><span>next due</span></div><div><b>${r.next_due_miles ? Number(r.next_due_miles).toLocaleString() : '—'}</b><span>due at mi</span></div></div>
       <div class="w-acts"><button type="button" class="w-act" data-wgo="#/car">Open Car</button></div>`;
-  return `<div class="w-card-kicker">🏢 Apartment${r.status ? ' · ' + esc(r.status) : ''}</div><h2 class="w-card-title">${esc(r.title || r.address || 'Listing')}</h2><div class="w-card-sub">${esc(r.address || '')}</div>
-    <div class="w-stats"><div><b>${r.rent_cents ? money(r.rent_cents).replace(/\.00$/, '') : '—'}</b><span>rent</span></div><div><b>${r.beds != null ? r.beds + ' bd' : '—'}${r.baths != null ? ' · ' + r.baths + ' ba' : ''}</b><span>size</span></div><div><b>${r.commute_work_min != null ? r.commute_work_min + ' min' : '—'}</b><span>to work</span></div></div>
+  const latest = (WORLD.life && WORLD.life.apts || []).reduce((m, x)=>x.last_imported_at && x.last_imported_at > m ? x.last_imported_at : m, '');
+  const stale = r.last_imported_at && latest && r.last_imported_at < latest;
+  const avail = r.available_on ? (r.available_on <= localToday() ? 'Now' : (r.available_on.slice(0, 4) === localToday().slice(0, 4) ? new Date(r.available_on + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' }) : new Date(r.available_on + 'T12:00').toLocaleDateString(undefined, { month:'numeric', day:'numeric', year:'2-digit' }))) : '—';
+  const size = [r.beds != null ? r.beds + ' bd' : '', r.baths != null ? r.baths + ' ba' : '', r.sqft ? Number(r.sqft).toLocaleString() + ' sq ft' : ''].filter(Boolean).join(' · ');
+  return `<div class="w-card-kicker">🏢 Apartment listing${r.status && r.status !== 'saved' ? ' · ' + esc(r.status) : ''}</div><h2 class="w-card-title">${esc(r.title || r.address || 'Listing')}</h2><div class="w-card-sub">${esc(r.address || `${Number(r.lat).toFixed(5)}, ${Number(r.lon).toFixed(5)}`)}</div>
+    <div class="w-stats"><div><b>${r.rent_cents ? money(r.rent_cents).replace(/\.00$/, '') : '—'}</b><span>per month</span></div><div><b>${esc(r.room_type || '—')}</b><span>room type</span></div><div><b>${esc(avail)}</b><span>available</span></div></div>
+    <dl class="w-kv">${size ? `<div><dt>Size</dt><dd>${esc(size)}</dd></div>` : ''}<div><dt>Location</dt><dd>${esc(r.address ? r.address + ' · ' : '')}${Number(r.lat).toFixed(5)}, ${Number(r.lon).toFixed(5)}</dd></div>${r.source || r.url ? `<div><dt>Source</dt><dd>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source || aptHost(r.url) || 'Open listing')}</a>` : esc(r.source)}</dd></div>` : ''}${r.commute_work_min != null ? `<div><dt>To work</dt><dd>${r.commute_work_min} min</dd></div>` : ''}</dl>
+    ${stale ? `<p class="w-note">Not in the latest import: it may be gone.</p>` : ''}
     ${r.pros ? `<div class="w-sect">Pros</div><p class="w-note">${esc(r.pros)}</p>` : ''}${r.cons ? `<div class="w-sect">Cons</div><p class="w-note">${esc(r.cons)}</p>` : ''}
-    <div class="w-acts"><button type="button" class="w-go" data-wnav="${it.ll[0]},${it.ll[1]}" data-wnavname="${esc(r.address || r.title || 'Apartment')}">Directions</button>${r.url ? `<a class="w-act" href="${esc(r.url)}" target="_blank" rel="noopener">Listing</a>` : ''}<button type="button" class="w-act" data-wgo="#/apartments">Apartments</button></div>`;
+    <div class="w-acts">${r.url ? `<a class="w-go" href="${esc(r.url)}" target="_blank" rel="noopener">Open listing</a>` : ''}<button type="button" class="w-act" data-wnav="${it.ll[0]},${it.ll[1]}" data-wnavname="${esc(r.address || r.title || 'Apartment')}">Directions</button><button type="button" class="w-act" data-wgo="#/apartments">Apartments</button></div>`;
 }
 // ---- trips: days you were far from home (from your own location history) + the trips table, as arcs on a globe ----
 function worldHomeLL(){ const all = WORLD.all, l = all && all.locations.find(x=>/home|mom/i.test(x.name)); if(l) return [Number(l.lng), Number(l.lat)];
@@ -10741,8 +10752,8 @@ function worldPanelGroups(){
     { id:'things', title:'Things', empty: WORLD.assets ? 'nothing saved yet' : 'loading…', rows: Object.entries(cls).sort((a, b)=>order(a[0]) - order(b[0]) || a[0].localeCompare(b[0]))
       .map(([c, x])=>({ k:'a:' + c, t:c, sub: x.off ? `${x.off} not on the map yet` : '', c: wClassColor(c), shape:'dia', n:x.n }))
       .concat([{ k:'trackers', t:'GPS trackers', sub:'None yet. A tracker moves its thing live.', c:'#6B7266', off:true }]) },
-    { id:'places', title:'Places & people', rows:[ { k:'places', t:'Saved places', c:'#F1F4EA', n: all ? all.locations.length : null }, { k:'people', t:'People', sub:'at their places', c:'#F2B8C6', n: lifeN('person') },
-      { k:'apts', t:'Apartments', c:'#9CCC65', n: lifeN('apartment') }, { k:'car', t:'Car: fuel & service', c:'#FFD54F', n: lifeN('car') } ] },
+    { id:'places', title:'Places & people', extra:`<button type="button" class="w-act w-lp-import" data-apt-import>Import apartment listings (GeoJSON)</button>`, rows:[ { k:'places', t:'Saved places', c:'#F1F4EA', n: all ? all.locations.length : null }, { k:'people', t:'People', sub:'at their places', c:'#F2B8C6', n: lifeN('person') },
+      { k:'apts', t:'Apartment listings', sub:'tap a point for details', c:'#9CCC65', n: lifeN('apartment') }, { k:'car', t:'Car: fuel & service', c:'#FFD54F', n: lifeN('car') } ] },
     { id:'money', title:'Spending', rows: worldSpendCats().map(([c, x])=>({ k:'s:' + c, t:c, sub:`${x.n} purchase${x.n === 1 ? '' : 's'} in 90 days`, c: spendColor(c), n: money(x.sum).replace(/\.\d\d$/, '') }))
       .concat([{ k:'hexes', t:'Money hexes', sub:'90 days, darker = more', c:'#E8AC45', shape:'dia' }, { k:'zones', t:'Zones', sub:'your drawn areas', c:'#D7FF3D' }]) },
     { id:'travel', title:'Travel & history', rows:[ { k:'trips', t:'Trips & vacations', sub:'more than 60 km from home', c:'#D7FF3D', shape:'line', n: WORLD.trips ? WORLD.trips.length : null },
@@ -12156,6 +12167,109 @@ function carModel3d(){
   const row = modelRowHtml('vehicle', v.id, [v.year, v.make, v.model || v.name].filter(Boolean).join(' '));
   return row ? `<div class="section-title">3D model</div><div class="gcard mdl-card">${row}</div>` : '';
 }
+
+// ---------- APARTMENT LISTINGS IMPORT (build 2026-12-19.121): Samuel imports or refreshes listings from a GeoJSON file.
+// Point features become rows in apartment_listings (one per listing, matched on import_key, so a refresh updates rather than
+// duplicates). Only listing facts from the file are written; his own status, pros, cons and notes are never touched.
+// Listings missing from a newer file are kept (never deleted) and marked "not in the latest import" on their card.
+const APT_KEYS = {
+  title: ['title', 'name', 'headline', 'listing_title'],
+  address: ['address', 'location', 'street', 'full_address', 'addr'],
+  price: ['price', 'rent', 'monthly_rent', 'rent_usd', 'price_usd', 'price_per_month'],
+  price_cents: ['rent_cents', 'price_cents'],
+  room_type: ['room_type', 'roomType', 'room', 'unit_type', 'type', 'layout'],
+  available: ['available_on', 'available', 'available_date', 'availableDate', 'availability', 'move_in', 'move_in_date'],
+  url: ['url', 'link', 'source_url', 'listing_url', 'href'],
+  source: ['source', 'site', 'source_name', 'provider'],
+  beds: ['beds', 'bedrooms', 'br'],
+  baths: ['baths', 'bathrooms', 'ba'],
+  sqft: ['sqft', 'square_feet', 'area_sqft', 'size_sqft'],
+  id: ['id', 'listing_id', 'listingId', 'external_id', 'uid']
+};
+const aptPick = (p, k) => { for(const n of APT_KEYS[k]){ const v = p[n] ?? p[n.toLowerCase()]; if(v != null && String(v).trim() !== '') return v; } return null; };
+const aptNum = v => { if(v == null) return null; const n = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; };
+function aptDate(v){
+  if(v == null) return null; const s = String(v).trim();
+  if(/^now|immediate/i.test(s)) return localToday();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(s); return isNaN(d) ? null : d.toLocaleDateString('en-CA');
+}
+function aptHost(u){ try{ return new URL(u).hostname.replace(/^www\./, ''); }catch(e){ return null; } }
+// GeoJSON → rows. Returns { rows, skipped: [reason…] }.
+function aptParseGeojson(gj, stamp){
+  const feats = gj && gj.type === 'FeatureCollection' ? gj.features : gj && gj.type === 'Feature' ? [gj] : null;
+  if(!Array.isArray(feats)) throw new Error('This is not a GeoJSON FeatureCollection.');
+  const rows = [], skipped = [], seen = new Set();
+  feats.forEach((f, i) => {
+    const g = f && f.geometry, p = (f && f.properties) || {};
+    if(!g || g.type !== 'Point' || !Array.isArray(g.coordinates)){ skipped.push(`#${i + 1}: not a point`); return; }
+    const [lon, lat] = g.coordinates.map(Number);
+    if(!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180){ skipped.push(`#${i + 1}: bad coordinates`); return; }
+    const url = aptPick(p, 'url'), id = f.id ?? aptPick(p, 'id');
+    const key = String(id != null ? `id:${id}` : url ? `url:${url}` : `pt:${lat.toFixed(5)},${lon.toFixed(5)}:${aptPick(p, 'title') || ''}`).slice(0, 300);
+    if(seen.has(key)){ skipped.push(`#${i + 1}: same listing twice`); return; } seen.add(key);
+    const cents = aptNum(aptPick(p, 'price_cents')), dollars = aptNum(aptPick(p, 'price'));
+    const room = aptPick(p, 'room_type'), addr = aptPick(p, 'address');
+    rows.push({
+      import_key: key, last_imported_at: stamp, lat: +lat.toFixed(6), lon: +lon.toFixed(6),
+      title: String(aptPick(p, 'title') || addr || [room, 'listing'].filter(Boolean).join(' ') || 'Listing').slice(0, 200),
+      address: addr != null ? String(addr) : null,
+      rent_cents: cents != null ? Math.round(cents) : dollars != null ? Math.round(dollars * 100) : null,
+      room_type: room != null ? String(room) : null,
+      available_on: aptDate(aptPick(p, 'available')),
+      url: url != null ? String(url) : null,
+      source: aptPick(p, 'source') != null ? String(aptPick(p, 'source')) : (url ? aptHost(String(url)) : null),
+      beds: aptNum(aptPick(p, 'beds')), baths: aptNum(aptPick(p, 'baths')),
+      sqft: aptNum(aptPick(p, 'sqft')) != null ? Math.round(aptNum(aptPick(p, 'sqft'))) : null
+    });
+  });
+  return { rows, skipped };
+}
+async function openAptImport(){
+  const dlg = document.createElement('dialog'); dlg.className = 'mdl-dialog'; dlg.setAttribute('aria-labelledby', 'aptImpTitle');
+  dlg.innerHTML = `<form method="dialog" class="mdl-form">
+    <h2 id="aptImpTitle">Import apartment listings</h2>
+    <p class="mdl-meta">A GeoJSON file of points (.geojson or .json). Each point becomes a listing on the map. Importing a newer file refreshes the same listings; your status, pros, cons and notes stay.</p>
+    <label>GeoJSON file<input type="file" name="file" accept=".geojson,.json,application/geo+json,application/json" required></label>
+    <p class="mdl-status" role="status" aria-live="polite"></p>
+    <div class="mdl-actions"><button type="button" class="mdl-btn" data-apt-cancel>Cancel</button><button type="submit" class="mdl-btn primary" disabled>Import</button></div></form>`;
+  document.body.append(dlg); dlg.addEventListener('close', () => dlg.remove()); dlg.showModal();
+  const f = dlg.querySelector('form'), status = dlg.querySelector('.mdl-status'), go = f.querySelector('button[type=submit]');
+  dlg.querySelector('[data-apt-cancel]').onclick = () => dlg.close();
+  let parsed = null;
+  f.file.addEventListener('change', async () => {
+    parsed = null; go.disabled = true; status.classList.remove('err');
+    const file = f.file.files[0]; if(!file) return;
+    try{
+      if(file.size > 20 * 1024 * 1024) throw new Error('This file is over 20 MB.');
+      parsed = aptParseGeojson(JSON.parse(await file.text()), new Date().toISOString());
+      if(!parsed.rows.length) throw new Error('No point listings found in this file.');
+      status.textContent = `${parsed.rows.length} listing${parsed.rows.length === 1 ? '' : 's'} ready${parsed.skipped.length ? ` · ${parsed.skipped.length} skipped (${parsed.skipped.slice(0, 3).join('; ')}${parsed.skipped.length > 3 ? '…' : ''})` : ''}.`;
+      go.disabled = false;
+    }catch(e){ parsed = null; status.textContent = e instanceof SyntaxError ? 'This file is not valid JSON.' : e.message; status.classList.add('err'); }
+  });
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); if(!parsed) return;
+    f.querySelectorAll('button,input').forEach(x => x.disabled = true); status.classList.remove('err');
+    try{
+      await ensureValidSession();
+      for(let i = 0; i < parsed.rows.length; i += 400){
+        status.textContent = `Saving ${Math.min(i + 400, parsed.rows.length)} of ${parsed.rows.length}…`;
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/apartment_listings?on_conflict=import_key`, { method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(parsed.rows.slice(i, i + 400)) });
+        if(!r.ok) throw new Error(`${r.status}: ${(await r.text()).slice(0, 160)}`);
+      }
+      dlg.close(); hapticPulse();
+      showNotice(`Imported ${parsed.rows.length} apartment listing${parsed.rows.length === 1 ? '' : 's'}.`);
+      WORLD.life = null; WORLD.prefs.apts = true; wSavePrefs(); lifeRows.apartment_listings = undefined;
+      await worldLoadLife(); if(WORLD.map){ worldRenderLife(); } worldPanelCounts(); const p = document.getElementById('wLayers'); if(p && !p.hidden) worldRenderPanel();
+    }catch(ex){
+      status.textContent = /import_key|room_type|last_imported_at|on_conflict|42P10|PGRST/.test(ex.message) ? "The listings table isn't ready for imports yet (a database update is pending)." : `Couldn't import: ${ex.message}`;
+      status.classList.add('err'); f.querySelectorAll('button,input').forEach(x => x.disabled = false);
+    }
+  });
+}
+document.addEventListener('click', e => { if(e.target.closest('[data-apt-import]')){ e.preventDefault(); e.stopPropagation(); openAptImport(); } }, true);
 </script>
 <script>
 /* Build 019: update status and accessible timeline sizing. No database changes. */
