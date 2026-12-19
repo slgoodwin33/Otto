@@ -5,3 +5,4 @@ supabase/.temp/
 tests/__screens__/
 tests/.cache/
 tests/fixtures.json
+tests/__failures__/

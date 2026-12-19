@@ -3048,7 +3048,7 @@ const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 const CACHE_KEY = 'todo_ledger_cache_v1';
 const AUTH_KEY = 'todo_ledger_session_v1';
 const BUILD_SEEN_KEY = 'todo_ledger_newest_build_seen_v1';
-const APP_BUILD = '2026-12-19.122';
+const APP_BUILD = '2026-12-19.123';
 
 function checkBuildFreshness(){
   const tag = document.getElementById('buildTag');
@@ -7485,9 +7485,10 @@ function aptAnchors(){
   return { work: find(/\b(work|city hall)\b/i), partner: find(/hannah/i) };
 }
 function aptMapTab(){
-  setTimeout(()=>{ const el = document.getElementById('aptMap'); if(!el || typeof L === 'undefined') return; if(apt.map){ apt.map.remove(); apt.map = null; }
+  setTimeout(()=>{ const el = document.getElementById('aptMap'); if(apt.map){ try{ apt.map.remove(); }catch(e){} apt.map = null; } if(!el || !el.isConnected || typeof L === 'undefined') return;
     const A = aptAnchors(), pts = [];
-    apt.map = L.map(el, { zoomControl:false, attributionControl:false }).setView([42.56, -70.88], 12); makeBaseLayer().addTo(apt.map);
+    // no zoom/fade animations: the tab re-renders right after opening, and an animation still running on the old map threw _leaflet_pos
+    apt.map = L.map(el, { zoomControl:false, attributionControl:false, zoomAnimation:false, fadeAnimation:false, markerZoomAnimation:false }).setView([42.56, -70.88], 12); makeBaseLayer().addTo(apt.map);
     [['partner', A.partner, '#C9A0FF', "Hannah's"], ['work', A.work, '#E8AC45', 'Work']].forEach(([k, a, col, lbl])=>{ if(!a) return; pts.push([a.lat, a.lon]); L.circleMarker([a.lat, a.lon], { radius:8, color:'#0D0F12', weight:3, fillColor:col, fillOpacity:1 }).bindTooltip(lbl, { permanent:true, direction:'top', offset:[0,-8] }).addTo(apt.map); });
     (lifeRows.apartment_listings||[]).filter(x=>x.lat != null).forEach(x=>{ pts.push([x.lat, x.lon]); L.circleMarker([x.lat, x.lon], { radius:7, color:'#0D0F12', weight:2, fillColor:'#D7FF3D', fillOpacity:1 }).bindTooltip(`${x.title}${x.rent_cents ? ' · ' + money(x.rent_cents) : ''}`).addTo(apt.map); });
     if(pts.length > 1) apt.map.fitBounds(pts, { padding:[30,30] }); else if(pts.length) apt.map.setView(pts[0], 13);

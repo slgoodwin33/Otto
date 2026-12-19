@@ -16,12 +16,12 @@ out('after swipe right writes:', JSON.stringify(T.writes.slice(-1)));
 out('toast:', await page.$eval('#ottoNotice', e=>e.className + ' | ' + e.innerText).catch(()=>'none'));
 await T.shot('c2_swiped');
 // swipe left on a row: Tomorrow
-const rowL = (await page.$$('#todoList .swipe > .trow'))[0]; const bl = await rowL.boundingBox();
+await page.waitForSelector('#todoList .swipe > .trow', { state:'visible' }); await page.waitForTimeout(300); const rowL = (await page.$$('#todoList .swipe > .trow'))[0]; const bl = await rowL.boundingBox();
 await T.touch(path2([bl.x + 300, bl.y + 24], [bl.x + 40, bl.y + 24], 14), { step: 12 });
 await page.waitForTimeout(700);
 out('after swipe left writes:', JSON.stringify(T.writes.slice(-1)));
 // long press the next row → More menu
-const row2 = (await page.$$('#todoList .swipe > .trow'))[0]; const b2 = await row2.boundingBox();
+await page.waitForSelector('#todoList .swipe > .trow', { state:'visible' }); await page.waitForTimeout(300); const row2 = (await page.$$('#todoList .swipe > .trow'))[0]; const b2 = await row2.boundingBox();
 await T.touch([[b2.x + 120, b2.y + 20], [b2.x + 121, b2.y + 20]], { hold: 650 });
 await page.waitForTimeout(600);
 out('menu:', await page.$$eval('.o-menu button', els=>els.map(e=>e.innerText)).catch(()=>[]));

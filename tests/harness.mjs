@@ -14,8 +14,11 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '..');
-const cache = path.join(here, '.cache'), shots = path.join(here, '__screens__');
+const cache = path.join(here, '.cache'), shots = path.join(here, '__screens__'), fails = path.join(here, '__failures__');
 fs.mkdirSync(shots, { recursive:true });
+// test account: only this fake login works, and every request outside localhost is answered here or aborted,
+// so no test can reach the real Supabase project or touch Samuel's records
+export const TEST_LOGIN = { email:'zz-test@example.com', password:'ZZ-test-password' };
 
 function ensureDeps(){
   const lf = path.join(cache, 'leaflet-1.9.4/package/dist/leaflet.js'), axe = path.join(cache, 'axe-core-4.10.2/package/axe.min.js');
@@ -57,7 +60,7 @@ function filterRows(rows, params){
   return out;
 }
 
-export async function launch({ dsf = 1, fixtures = null, today = null, reducedMotion = false, viewport = null, mobile = true } = {}){
+export async function launch({ dsf = 1, fixtures = null, today = null, reducedMotion = false, viewport = null, mobile = true, signedIn = true } = {}){
   const { lfDir, axe } = ensureDeps();
   execFileSync('python3', [path.join(here, 'fixtures_gen.py')], { env:{ ...process.env, ...(today ? { OTTO_TODAY: today } : {}) }, stdio:'ignore' });
   const fx = fixtures || JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
@@ -66,7 +69,9 @@ export async function launch({ dsf = 1, fixtures = null, today = null, reducedMo
   const ctx = await browser.newContext({ viewport: viewport || { width:390, height:844 }, deviceScaleFactor:dsf, isMobile:mobile, hasTouch:mobile, timezoneId:'America/New_York', reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const errors = [], writes = [];
-  page.on('pageerror', e=>errors.push(String(e).slice(0, 300)));
+  // any script error in any test saves a screenshot of that moment: tests/__failures__/<test>-pageerror-<n>.png
+  const testName = path.basename(process.argv[1] || 'test', '.mjs') + (process.env.WIDE ? '-wide' : '');
+  page.on('pageerror', e=>{ errors.push(String(e).slice(0, 300)); if(errors.length <= 3){ fs.mkdirSync(fails, { recursive:true }); page.screenshot({ path:path.join(fails, `${testName}-pageerror-${errors.length}.png`) }).catch(()=>{}); } });
   page.on('console', m=>{ if(m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
   page.on('dialog', d=>d.accept());
   await page.route('**/*', async r=>{
@@ -78,6 +83,12 @@ export async function launch({ dsf = 1, fixtures = null, today = null, reducedMo
     if(u.includes('unpkg.com/leaflet')){ const f = path.join(lfDir, u.split('/dist/')[1].split('?')[0]); return r.fulfill({ path:f, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript' }); }
     if(!u.includes('supabase.co')) return r.abort();
     if(u.includes('/functions/v1/')) return r.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ text:'Briefing.' }) });
+    if(u.includes('/auth/v1/token')){
+      let b = {}; try{ b = JSON.parse(r.request().postData() || '{}'); }catch(e){}
+      const ok = /grant_type=refresh_token/.test(u) ? !!b.refresh_token : b.email === TEST_LOGIN.email && b.password === TEST_LOGIN.password;
+      return r.fulfill(ok ? { status:200, contentType:'application/json', body:JSON.stringify({ access_token:'zz-test-token', refresh_token:'zz-test-refresh', expires_in:3600, expires_at:Math.floor(Date.now()/1000) + 3600, token_type:'bearer', user:{ email:TEST_LOGIN.email } }) }
+                         : { status:400, contentType:'application/json', body:JSON.stringify({ error:'invalid_grant', error_description:'Invalid login credentials' }) });
+    }
     if(u.includes('/auth/v1/')) return r.fulfill({ status:200, contentType:'application/json', body:'{}' });
     const url = new URL(u), m = /\/rest\/v1\/(?:rpc\/)?([a-z_0-9]+)/.exec(url.pathname), t = m ? m[1] : '', method = r.request().method();
     if(method !== 'GET' && method !== 'HEAD'){
@@ -89,10 +100,26 @@ export async function launch({ dsf = 1, fixtures = null, today = null, reducedMo
     return r.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(filterRows(fx[t] || [], url.searchParams)) });
   });
   await page.goto('http://localhost:8765/');
-  await page.evaluate(()=>{ session = { access_token:'t', refresh_token:'r', expires_at:Math.floor(Date.now()/1000) + 3600, user:{ email:'owner@example.com' } }; showApp(); });
-  await page.waitForTimeout(1800);
+  if(signedIn){
+    await page.evaluate(()=>{ session = { access_token:'t', refresh_token:'r', expires_at:Math.floor(Date.now()/1000) + 3600, user:{ email:'owner@example.com' } }; showApp(); });
+    await page.waitForTimeout(1800);
+  } else await page.waitForTimeout(600);
+  const failures = [];
   const api = {
-    page, ctx, browser, errors, writes, fx,
+    page, ctx, browser, errors, writes, fx, failures,
+    // check(name, ok, detail): records a pass/fail line; a failure saves a screenshot to tests/__failures__/<name>.png
+    async check(name, ok, detail = ''){
+      const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + String(detail).slice(0, 300) + ')' : ''}`; console.log(line);
+      if(!ok){ fs.mkdirSync(fails, { recursive:true }); const f = path.join(fails, name.replace(/[^a-z0-9._-]+/gi, '_').slice(0, 80) + '.png');
+        try{ await page.screenshot({ path:f }); }catch(e){} failures.push({ name, detail, shot:path.relative(root, f) }); }
+      return ok;
+    },
+    // end of a test file: print the summary and set the exit code (1 if anything failed)
+    async finish(){
+      await browser.close(); srv.close();
+      console.log(failures.length ? `\n${failures.length} failed; screenshots:\n` + failures.map(f=>'  ' + f.shot).join('\n') : '\nall checks passed');
+      process.exitCode = failures.length ? 1 : 0;
+    },
     async shot(name){ const f = path.join(shots, name + '.png'); await page.screenshot({ path:f }); return f; },
     async axe(include = 'body'){
       await page.addScriptTag({ content:axe });

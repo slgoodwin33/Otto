@@ -1,0 +1,32 @@
+# Level 2 browser tests for the old app (old/index.html): nightly, and on demand from the Actions tab
+# (Run workflow → level "full" before a big release, or "quick"). Uses the fake test account and tests/fixtures.json only;
+# the harness blocks every request that isn't localhost, so the real database is never reached.
+name: UI tests
+on:
+  schedule:
+    - cron: '17 8 * * *'   # 3:17 AM Boston (EST) every night
+  workflow_dispatch:
+    inputs:
+      level:
+        description: quick or full
+        default: full
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: sh tests/setup.sh
+      - run: node tests/run.mjs ${{ github.event.inputs.level || 'full' }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots
+          path: tests/__failures__/
+          if-no-files-found: ignore

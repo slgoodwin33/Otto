@@ -5,7 +5,7 @@ Frontend: the Otto link opens the **old Otto**, one file `old/index.html` (vanil
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **2026-12-19.122** (`const APP_BUILD` in old/index.html; the new app's is in next/js/config.js). Bump it on every change: `YYYY-MM-DD.N`.
+Current build: **2026-12-19.123** (`const APP_BUILD` in old/index.html; the new app's is in next/js/config.js). Bump it on every change: `YYYY-MM-DD.N`.
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.
@@ -47,6 +47,7 @@ Secrets live in Supabase (Edge Function secrets and table `app_secrets`). `verif
 - Theme tokens on `html.ia2, body.ia2` (CSS variables). Brand = neon lime `#D7FF3D` on near-black `#0B0C0A` (build .73, Samuel's theme; was sage `#8BBCA1`).
 
 ## Testing (required before shipping)
+- **Two levels (Dec 19, see `tests/README.md`):** after each change `node tests/run.mjs quick` (smoke: sign-in, map loads, add a task + click-through of the modules the diff touched + matching feature tests); nightly / before a big release `node tests/run.mjs full` (every page on phone and iPad + all feature tests; also `.github/workflows/ui-tests.yml`). Fake test account `zz-test@example.com` and fixtures only; failure screenshots in `tests/__failures__/`.
 - `tests/harness.mjs` is the repo-relative harness (`launch()` serves index.html, routes Supabase REST to `tests/fixtures.json`, stubs MapLibre/OpenFreeMap from `tests/.cache`); per-feature tests: `node tests/home_test.mjs`, `node tests/components_test.mjs`, `node tests/gis_test.mjs` (`WIDE=1` for iPad landscape), `node tests/nav_test.mjs` (fake router + GPS), `node tests/d3_test.mjs`, `node tests/ar_test.mjs` (fake camera, compass, GPS), `node tests/shell_test.mjs` (`WIDE=1`); `launch({ viewport, mobile })` takes any screen size. Older sandbox scripts: `setup.sh` (Leaflet + tile + fixtures), `fixtures_gen.py` (**fixtures must mirror the exact columns real queries select**), `shoot_*.py` (iPhone 390×844, safe areas 47/34 px), `*_test.mjs` (Edge Function tests with `sb_stub.js`).
 - Serve from `http://localhost:8765` (passkeys need a secure origin, not `file://`). Run axe-core WCAG 2.2 AA scans on changed screens; target zero violations.
 - Screenshot every changed screen at iPhone size and look at it.

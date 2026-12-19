@@ -62,10 +62,10 @@ await page.evaluate(()=>{ try{ localStorage.removeItem('otto.home2'); }catch(e){
 await page.click('.h2-rd.money'); await page.waitForTimeout(700); out('money tap →', await page.evaluate(()=>location.hash), '| module:', await txt('#gx .gx-mods [aria-current="page"]'));
 await page.click('#gx .gx-mod[data-gxgo="#/today"]'); await page.waitForTimeout(600); out('back →', await page.evaluate(()=>location.hash));
 // Map tab: the 3D day map lives here now
-await page.click('#ia2Dock [data-area2="map"]'); await page.waitForTimeout(3500);
+await page.click('#gx .gx-mods [data-gxgo="#/map"]'); await page.waitForTimeout(3500);
 out('map tab →', await page.evaluate(()=>location.hash), '| world-on', await page.evaluate(()=>document.body.classList.contains('world-on')), '| map ready', await page.evaluate(()=>!!(WORLD && WORLD.ready)), '| home hidden', await page.evaluate(()=>getComputedStyle(document.getElementById('ia2Home')).display));
 await T.shot('map_tab');
-await page.click('#ia2Dock [data-area2="today"]'); await page.waitForTimeout(600);
+await page.click('#gx .gx-mods [data-gxgo="#/today"]'); await page.waitForTimeout(600);
 out('home again →', await page.evaluate(()=>location.hash), '| world-on', await page.evaluate(()=>document.body.classList.contains('world-on')));
 // chat from Home says Home
 await page.click('[data-ia2search]'); await page.waitForTimeout(400); out('chat placeholder:', await page.$eval('#askInput', e=>e.placeholder)); await page.evaluate(()=>closeChatSheet());
