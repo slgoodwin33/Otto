@@ -8,13 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Otto">
 <meta name="theme-color" content="#0B0C0A">
 <title>Otto</title>
-<!-- The Otto link (and the Home Screen icon) opens the new Otto in next/.
-     The old app lives in old/ until everything it does has moved over. -->
+<!-- The Otto link (and the Home Screen icon) opens the old Otto on "Personal Database" (Samuel, Dec 19:
+     the move to a new database is off). next/ is being brought over to that database; until then it
+     stays reachable at /Otto/next/ with an empty database. -->
 <script>
   (function () {
     var q = location.search;
-    // A bank sign-in (Plaid OAuth) returns to this address: the old app finishes it.
-    var to = /[?&]oauth_state_id=/.test(q) ? 'old/' + q + location.hash : 'next/' + location.hash;
+    // The old app also finishes bank sign-ins (Plaid OAuth) that return here.
+    var to = 'old/' + q + location.hash;
     location.replace(to);
   })();
 </script>
