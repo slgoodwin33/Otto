@@ -20,8 +20,11 @@ begin
     order by 1
   loop
     if t.relname = 'plaid_items' then
-      execute format('create table backup_20261219.%I as select * from public.%I', t.relname, t.relname);
-      execute format('alter table backup_20261219.%I drop column if exists access_token', t.relname);
+      -- copy every column except access_token (listed by name, so nothing is dropped anywhere)
+      execute format('create table backup_20261219.%I as select %s from public.%I', t.relname,
+        (select string_agg(quote_ident(attname), ', ' order by attnum) from pg_attribute
+          where attrelid = format('public.%I', t.relname)::regclass and attnum > 0 and not attisdropped and attname <> 'access_token'),
+        t.relname);
     else
       execute format('create table backup_20261219.%I as table public.%I', t.relname, t.relname);
     end if;

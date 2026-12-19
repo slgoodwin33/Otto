@@ -218,8 +218,8 @@ revoke all on function public.sync_vehicle_to_asset(public.vehicles) from public
 select public.sync_vehicle_to_asset(v) from public.vehicles v order by v.id;
 
 -- records that pointed at the vehicle now point at the asset (vehicle_maintenance already has asset_id)
-alter table public.vehicle_services add column asset_id bigint references public.assets (id) on delete cascade;
-alter table public.fuel_logs add column asset_id bigint references public.assets (id) on delete cascade;
+alter table public.vehicle_services add column asset_id bigint references public.assets (id) on delete set null;
+alter table public.fuel_logs add column asset_id bigint references public.assets (id) on delete set null;
 alter table public.documents add column asset_id bigint references public.assets (id) on delete set null;
 update public.vehicle_services s set asset_id = av.asset_id from public.asset_vehicles av where av.legacy_vehicle_id = s.vehicle_id;
 update public.fuel_logs f set asset_id = av.asset_id from public.asset_vehicles av where av.legacy_vehicle_id = f.vehicle_id;
@@ -231,8 +231,8 @@ create index documents_asset_idx on public.documents (asset_id);
 -- clothing references: receipts, trip packing, wear log, saved outfits
 alter table public.receipt_items add column asset_id bigint references public.assets (id) on delete set null;
 alter table public.trip_items add column asset_id bigint references public.assets (id) on delete set null;
-alter table public.wear_log add column asset_id bigint references public.assets (id) on delete cascade;
-alter table public.saved_outfit_items add column asset_id bigint references public.assets (id) on delete cascade;
+alter table public.wear_log add column asset_id bigint references public.assets (id) on delete set null;
+alter table public.saved_outfit_items add column asset_id bigint references public.assets (id) on delete set null;
 update public.receipt_items r set asset_id = c.asset_id from public.asset_clothing c where c.wardrobe_item_id = r.wardrobe_item_id;
 update public.trip_items r set asset_id = c.asset_id from public.asset_clothing c where c.wardrobe_item_id = r.wardrobe_item_id;
 update public.wear_log r set asset_id = c.asset_id from public.asset_clothing c where c.wardrobe_item_id = r.wardrobe_item_id;
