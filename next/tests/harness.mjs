@@ -52,6 +52,11 @@ export const fixtures = {
     { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', type: 'credit', mask: '9876', balance_cents: -64577, balance_at: '2026-12-15T12:00:00Z', status: 'open' }
   ],
   accounts: [{ id: 1, name: 'ZZ Checking' }, { id: 2, name: 'ZZ Card' }],
+  balance_snapshots: [
+    { account_id: 1, captured_on: ago(95), balance_cents: 90000 }, { account_id: 2, captured_on: ago(95), balance_cents: -30000 },
+    { account_id: 1, captured_on: ago(64), balance_cents: 100000 }, { account_id: 2, captured_on: ago(64), balance_cents: -45000 },
+    { account_id: 1, captured_on: ago(33), balance_cents: 110000 }, { account_id: 2, captured_on: ago(33), balance_cents: -50000 },
+    { account_id: 1, captured_on: ago(3), balance_cents: 123456 }, { account_id: 2, captured_on: ago(3), balance_cents: -64577 }],
   tasks: [{ id: 5, code: 'T-00005', title: 'ZZ Restring guitar', status: 'open', priority: 2, due_on: '2026-12-18', thing_id: 7,
     fields: { strings: 'Ernie Ball 10s', cost: 899 },
     activity: { name: 'ZZ Restring', area: { name: 'ZZ Errands' }, layout: { sections: [

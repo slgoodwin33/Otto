@@ -3,7 +3,7 @@
 // Everything is read with the user's own session (RLS), aggregated here in the browser.
 import { h, clear, money, date, localToday } from '../util.js';
 import { select, countRows } from '../api.js';
-import { bars, line, hbars, kpis, lastDays, dayTick } from './charts.js';
+import { bars, line, hbars, pairs, kpis, lastDays, dayTick } from './charts.js';
 
 export const hm = min => (min == null || min === '' ? '' : `${Math.floor(Number(min) / 60)}h ${String(Math.round(Number(min) % 60)).padStart(2, '0')}m`);
 export const miles = m => (m == null || m === '' ? '' : (Number(m) / 1609.344).toFixed(Number(m) < 16093 ? 2 : 1));
@@ -33,35 +33,73 @@ export function renderDashboard(name, nav) {
 }
 
 // ───────────── Money ─────────────
+// Three charts (Samuel, Dec 18): cash flow by month, spending by category, net worth over time.
+const DEBT_TYPES = ['credit', 'loan'];   // accounts.type; everything else is something he has
+// Net worth counts what's in asset accounts minus what's owed; owed balances count as debt whatever their sign.
+const worth = (type, cents) => (DEBT_TYPES.includes(type) ? -Math.abs(cents || 0) : (cents || 0));
+const monthKey = d => d.toLocaleDateString('en-CA').slice(0, 7);
+function lastMonths(n) {
+  const out = [], d = new Date(); d.setDate(1);
+  for (let i = n - 1; i >= 0; i--) { const m = new Date(d); m.setMonth(d.getMonth() - i); out.push(monthKey(m)); }
+  return out;
+}
+const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).toLocaleDateString('en-CA'); };
+const monthTick = (ym, opts = { month: 'short' }) => new Date(ym + '-15T12:00:00').toLocaleDateString('en-US', opts);
+
 function moneyDash() {
   const { root, body } = shell('Money');
-  const since = daysAgo(7 * 12 + 6);
+  const months = lastMonths(12);
+  const since = months[0] + '-01';
   Promise.all([
     select('v_accounts', { select: 'id,name,type,balance_cents,status', status: 'neq.closed' }),
-    select('transactions', { select: 'id,posted_on,amount_cents,merchant,description,exclude_from_budget,category:categories(name)',
-      removed_at: 'is.null', posted_on: `gte.${since}`, order: 'posted_on.desc,id.desc', limit: 5000 })
-  ]).then(([{ data: accts }, { data: tx }]) => {
+    select('transactions', { select: 'id,posted_on,amount_cents,merchant,description,exclude_from_budget,category:categories(name,kind)',
+      removed_at: 'is.null', posted_on: `gte.${since}`, order: 'posted_on.desc,id.desc', limit: 10000 }),
+    select('balance_snapshots', { select: 'account_id,captured_on,balance_cents', captured_on: `gte.${daysAgo(400)}`, order: 'captured_on.asc', limit: 20000 })
+  ]).then(([{ data: accts }, { data: tx }, { data: snaps }]) => {
     const month = localToday().slice(0, 7);
     const cash = accts.filter(a => ['checking', 'savings', 'cash'].includes(a.type)).reduce((s, a) => s + (a.balance_cents || 0), 0);
-    const owed = accts.filter(a => ['credit', 'loan'].includes(a.type)).reduce((s, a) => s + Math.abs(a.balance_cents || 0), 0);
-    const counted = tx.filter(t => !t.exclude_from_budget);
+    const owed = accts.filter(a => DEBT_TYPES.includes(a.type)).reduce((s, a) => s + Math.abs(a.balance_cents || 0), 0);
+    const netNow = accts.reduce((s, a) => s + worth(a.type, a.balance_cents), 0);
+    // Transfers between his own accounts are neither in nor out.
+    const counted = tx.filter(t => !t.exclude_from_budget && t.category?.kind !== 'transfer');
     const thisMonth = counted.filter(t => t.posted_on?.startsWith(month));
-    const spent = -thisMonth.filter(t => t.amount_cents < 0).reduce((s, t) => s + t.amount_cents, 0);
-    const income = thisMonth.filter(t => t.amount_cents > 0).reduce((s, t) => s + t.amount_cents, 0);
-    // weekly spending, Monday weeks, last 12
-    const weekOf = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); };
-    const weeks = [...new Set(lastDays(84).map(weekOf))];
-    const byWeek = new Map(weeks.map(w => [w, 0]));
-    for (const t of counted) if (t.amount_cents < 0 && byWeek.has(weekOf(t.posted_on))) byWeek.set(weekOf(t.posted_on), byWeek.get(weekOf(t.posted_on)) - t.amount_cents);
+
+    // 1. Cash flow: money in vs money out, month by month.
+    const flow = new Map(months.map(m => [m, { a: 0, b: 0 }]));
+    for (const t of counted) { const f = flow.get(t.posted_on?.slice(0, 7)); if (!f) continue; if (t.amount_cents > 0) f.a += t.amount_cents; else f.b -= t.amount_cents; }
+    const cur = flow.get(month);
+
+    // 2. Spending by category this month.
     const byCat = new Map();
     for (const t of thisMonth) if (t.amount_cents < 0) { const k = t.category?.name || 'Uncategorized'; byCat.set(k, (byCat.get(k) || 0) - t.amount_cents); }
+
+    // 3. Net worth at each month end: every open account's latest balance on or before that day.
+    const typeOf = new Map(accts.map(a => [a.id, a.type]));
+    const byAcct = new Map();
+    for (const sn of snaps) if (typeOf.has(sn.account_id)) (byAcct.get(sn.account_id) || byAcct.set(sn.account_id, []).get(sn.account_id)).push(sn);
+    const net = months.map(m => {
+      const end = m === month ? localToday() : monthEnd(m);
+      let total = 0, any = false;
+      for (const [id, list] of byAcct) {
+        let last = null;
+        for (const sn of list) { if (sn.captured_on <= end) last = sn; else break; }
+        if (last) { any = true; total += worth(typeOf.get(id), last.balance_cents); }
+      }
+      if (m === month && !any && accts.length) return netNow;   // no history yet: today's balances
+      return any ? total : null;
+    });
+
     clear(body,
-      kpis([{ label: 'Cash', value: cents0(cash), sub: 'checking + savings' }, { label: 'Owed', value: cents0(owed), sub: 'cards + loans' },
-        { label: 'Spent this month', value: cents0(spent) }, { label: 'In this month', value: cents0(income), tone: 'pos' }]),
+      kpis([{ label: 'Net worth', value: cents0(netNow), sub: 'all accounts − owed', tone: netNow >= 0 ? 'pos' : null },
+        { label: 'Cash', value: cents0(cash), sub: 'checking + savings' }, { label: 'Owed', value: cents0(owed), sub: 'cards + loans' },
+        { label: 'Net this month', value: cents0((cur?.a || 0) - (cur?.b || 0)), sub: `in ${cents0(cur?.a || 0)} · out ${cents0(cur?.b || 0)}` }]),
       h('div.dash-grid',
-        card(null, bars('Spending per week, last 12 weeks', weeks.map((w, i) => ({ label: `Week of ${date(w)}`, value: byWeek.get(w),
-          tick: i % 3 === 0 || i === weeks.length - 1 ? date(w, { month: 'numeric', day: 'numeric' }) : '' })), { fmt: cents0 })),
+        card(null, pairs('Cash flow, last 12 months', months.map((m, i) => ({ label: monthTick(m, { month: 'long', year: 'numeric' }), a: flow.get(m).a, b: flow.get(m).b,
+          tick: i % 2 === (months.length - 1) % 2 ? monthTick(m) : '' })),
+          [{ name: 'Money in', color: 'var(--pos)' }, { name: 'Money out', color: 'var(--chart-2)' }], { fmt: cents0 })),
         card(null, hbars('Spending by category this month', [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value), { fmt: cents0 })),
+        card(null, line('Net worth, month end', months.map((m, i) => ({ label: monthTick(m, { month: 'long', year: 'numeric' }), value: net[i],
+          tick: i % 2 === (months.length - 1) % 2 ? monthTick(m) : '' })), { fmt: cents0, color: 'var(--chart-1)' })),
         card('Latest transactions', recentList(tx.slice(0, 6), t => t.merchant || t.description || 'Transaction',
           t => `#/money/transactions/transaction:${t.id}`, t => `${date(t.posted_on, { month: 'short', day: 'numeric' })} · ${money(t.amount_cents)}`))));
     if (!accts.length && !tx.length) emptyNote(body, 'accounts or transactions');

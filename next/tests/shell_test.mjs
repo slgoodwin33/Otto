@@ -84,7 +84,11 @@ try {
   await page.waitForSelector('.page-dash .kpi');
   const kp = await page.$$eval('.kpi', t => t.map(x => x.textContent));
   ok(kp.some(t => t.startsWith('Cash') && t.includes('$1,235')), `Money dashboard key numbers: ${kp.join(' | ')}`);
-  ok((await page.$$('.page-dash figure.chart')).length >= 2, 'Money dashboard has charts');
+  ok(kp.some(t => t.startsWith('Net worth') && t.includes('$589')), 'Net worth = all accounts minus what is owed');
+  const mt = await page.$$eval('.page-dash .chart-title', a => a.map(x => x.textContent).join(' | '));
+  ok(/Cash flow/.test(mt) && /Spending by category/.test(mt) && /Net worth/.test(mt), `Money charts: ${mt}`);
+  const flowRows = await page.$$eval('.page-dash figure.chart table.sr-only', t => t[0].textContent);
+  ok(flowRows.includes('Money in') && flowRows.includes('$825'), 'Cash flow lists money in and out per month');
   const pages = await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent));
   ok(pages.join(',') === 'Overview,Transactions,Accounts,Recurring', `Money page tabs: ${pages.join(' · ')}`);
   await scan('money-overview');

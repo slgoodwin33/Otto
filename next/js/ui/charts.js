@@ -57,6 +57,26 @@ export function line(title, points, { fmt = v => String(v), height = 110, color 
     svg, ticks, srTable(title, points.filter(p => p.value != null), fmt));
 }
 
+// Two bars per period (e.g. money in vs out): points = [{ label, a, b, tick? }], series = [{ name, color }, { name, color }].
+export function pairs(title, points, series, { fmt = v => String(v), height = 130, summary } = {}) {
+  const W = Math.max(points.length * 26, 240), H = height, padB = 18, padT = 12;
+  const max = Math.max(1, ...points.flatMap(p => [Math.abs(p.a || 0), Math.abs(p.b || 0)]));
+  const bw = W / Math.max(points.length, 1), one = bw * 0.34;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'chart-svg', 'aria-hidden': 'true' },
+    s('line', { x1: 0, x2: W, y1: H - padB, y2: H - padB, class: 'chart-axis' }));
+  points.forEach((p, i) => ['a', 'b'].forEach((k, j) => {
+    const v = Math.abs(p[k] || 0), bh = (v / max) * (H - padB - padT);
+    svg.append(s('rect', { x: i * bw + bw * 0.14 + j * (one + bw * 0.04), y: H - padB - bh, width: one, height: Math.max(bh, v ? 1 : 0), rx: 2,
+      fill: series[j].color }, s('title', `${p.label}, ${series[j].name}: ${fmt(p[k] || 0)}`)));
+  }));
+  const ticks = h('div.chart-ticks', points.map(p => h('span', p.tick ?? '')));
+  const legend = h('div.chart-legend', { 'aria-hidden': 'true' }, series.map(x => h('span', h('i', { style: { background: x.color } }), x.name)));
+  const table = h('table.sr-only', h('caption', title),
+    h('thead', h('tr', h('th', { scope: 'col' }, 'Period'), series.map(x => h('th', { scope: 'col' }, x.name)))),
+    h('tbody', points.map(p => h('tr', h('th', { scope: 'row' }, p.label), h('td', fmt(p.a || 0)), h('td', fmt(p.b || 0))))));
+  return h('figure.chart', { role: 'img', 'aria-label': summary || title }, h('figcaption.chart-title', title), legend, svg, ticks, table);
+}
+
 // Horizontal bars for categories: rows = [{ label, value }], biggest first. Clickable when onPick is given.
 export function hbars(title, rows, { fmt = v => String(v), color = 'var(--chart-1)', onPick, max: n = 8 } = {}) {
   const list = rows.slice(0, n);

@@ -3,7 +3,7 @@
 export const SUPABASE_URL = 'https://wjopvobliryldmnavwho.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_IM-qGPozlIbjn3pYbLUkAQ_8BflQh7-';
 
-export const APP_BUILD = 'next-2026-12-18.5';
+export const APP_BUILD = 'next-2026-12-19.1';
 
 export const MAPLIBRE_VERSION = '5.24.0';
 // Google <model-viewer> (Three.js inside): the 3D viewer, loaded the first time a model opens.
