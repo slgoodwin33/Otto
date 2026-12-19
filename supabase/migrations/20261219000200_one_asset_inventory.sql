@@ -12,7 +12,7 @@
 -- Run AFTER 20261219000100_backup_before_new_otto.sql. Policies copy the owner check from gifts_owner_all.
 
 -- ───────────── helpers ─────────────
-create or replace function private_owner_policy(p_table regclass) returns void language plpgsql as $$
+create or replace function pg_temp.private_owner_policy(p_table regclass) returns void language plpgsql as $$
 declare q text;
 begin
   select qual into q from pg_policies where schemaname = 'public' and tablename = 'gifts' and policyname = 'gifts_owner_all';
@@ -52,8 +52,8 @@ alter table public.asset_classes alter column code set default ('CL-' || lpad(ne
 alter table public.asset_groups alter column code set default ('GP-' || lpad(nextval('public.asset_groups_code_seq')::text, 5, '0'));
 alter table public.asset_types alter column code set default ('TY-' || lpad(nextval('public.asset_types_code_seq')::text, 5, '0'));
 grant usage on sequence public.asset_portfolios_code_seq, public.asset_classes_code_seq, public.asset_groups_code_seq, public.asset_types_code_seq to authenticated;
-select private_owner_policy('public.asset_portfolios'); select private_owner_policy('public.asset_classes');
-select private_owner_policy('public.asset_groups'); select private_owner_policy('public.asset_types');
+select pg_temp.private_owner_policy('public.asset_portfolios'); select pg_temp.private_owner_policy('public.asset_classes');
+select pg_temp.private_owner_policy('public.asset_groups'); select pg_temp.private_owner_policy('public.asset_types');
 
 alter table public.assets add column asset_type_id bigint references public.asset_types (id);
 create index assets_asset_type_idx on public.assets (asset_type_id);
@@ -70,17 +70,16 @@ select p.id, a.category, 90 from public.asset_portfolios p, (select distinct cat
 where p.name = 'Personal' and not exists (select 1 from public.asset_classes c where c.name = a.category);
 
 -- groups and types for existing (non-clothing) assets: group = sub_category, one type per group of the same name
-create temp table _grp as
-select distinct a.category as class_name,
-  coalesce(a.sub_category, case a.category when 'Vehicle' then 'Cars' when 'Accessory' then 'Other accessories'
-                                           when 'Musical Instrument' then 'Other instruments' else 'Other' end) as group_name
-from public.assets a where a.category is not null;
 insert into public.asset_groups (class_id, name)
-select c.id, g.group_name from _grp g join public.asset_classes c on c.name = g.class_name;
+select c.id, g.group_name from (
+  select distinct a.category as class_name,
+    coalesce(a.sub_category, case a.category when 'Vehicle' then 'Cars' when 'Accessory' then 'Other accessories'
+                                             when 'Musical Instrument' then 'Other instruments' else 'Other' end) as group_name
+  from public.assets a where a.category is not null) g
+join public.asset_classes c on c.name = g.class_name;
 insert into public.asset_types (group_id, name)
 select g.id, case when c.name = 'Vehicle' and g.name = 'Cars' then 'Passenger car' else g.name end
 from public.asset_groups g join public.asset_classes c on c.id = g.class_id where c.name <> 'Clothing';
-drop table _grp;
 
 -- clothing: group = clothing_types.category, type = each clothing type (all 67, so new items can use them)
 insert into public.asset_groups (class_id, name, sort)
@@ -124,7 +123,7 @@ create table public.asset_clothing (
   product_title text, product_url text, image_url text, stock_image_path text,
   image_choice text not null default 'stock' check (image_choice in ('stock','photo')),
   created_at timestamptz not null default now());
-select private_owner_policy('public.asset_clothing');
+select pg_temp.private_owner_policy('public.asset_clothing');
 comment on table public.asset_clothing is 'Clothing fields for assets of class Clothing (size, fit, laundry…). Moved from wardrobe_items on 2026-12-19.';
 
 -- one function does the copy, used for the move now and by the bridge trigger after
@@ -242,8 +241,9 @@ update public.saved_outfit_items r set asset_id = c.asset_id from public.asset_c
 -- Old screens, Otto chat and receipts still write wardrobe_items / vehicles / vehicle_id. These keep the inventory in step.
 create or replace function public.bridge_wardrobe_items() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if tg_op = 'DELETE' then
-    delete from assets where id = (select asset_id from asset_clothing where wardrobe_item_id = old.id);
+  if tg_op = 'DELETE' then   -- keep the asset: mark it disposed and unlink it (nothing is deleted)
+    update assets set status = 'disposed' where id = (select asset_id from asset_clothing where wardrobe_item_id = old.id);
+    update asset_clothing set wardrobe_item_id = null where wardrobe_item_id = old.id;
     return old;
   end if;
   perform sync_wardrobe_item_to_asset(new); return new;
@@ -335,4 +335,4 @@ update public.data_registry set status = 'deprecated', use_instead = 'assets + a
   notes = concat_ws(' ', notes, '2026-12-19: the Jetta is asset AS-00001; changes are copied over until Samuel approves dropping it.')
 where table_name = 'vehicles';
 
-drop function private_owner_policy(regclass);
+-- (the helper lives in pg_temp and goes away with the session)
