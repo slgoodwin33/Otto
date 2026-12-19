@@ -69,7 +69,7 @@ export const MODULES = [
     // The map is the home screen: Otto opens here.
     key: 'map', label: 'Map', layers: ['track', 'visits', 'places'],
     pages: [
-      { key: 'layers', label: 'Layers', kind: 'layers' }
+      { key: 'layers', label: 'Layers', kind: 'layers' }   // opens the Layers panel; the Work panel shows the module launcher
     ]
   },
   {

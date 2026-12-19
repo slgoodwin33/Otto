@@ -22,6 +22,8 @@ const scan = async name => { const v = await axe(page); if (v) { violations.push
 
 try {
   console.log(`Otto shell test (${tag})`);
+  // the earlier layers are hidden in the app now (fresh start); this test keeps exercising the layer engine with them
+  await page.addInitScript(() => localStorage.setItem('otto.next.earlierLayers', '1'));
   await page.goto('http://localhost:8765/index.html');
   await page.waitForSelector('.signin-card');
   ok(await page.isVisible('.signin-card'), 'signed out → sign-in card over the map');
@@ -48,7 +50,9 @@ try {
   ok(groups.includes('Your day') && groups.includes('Money') && groups.includes('ZZ Instruments'), `layer groups (assets by class first): ${groups.join(', ')}`);
   ok(await page.isChecked('#lyr-asset_2'), 'asset group ZZ Electric guitar is a layer under its class');
   const rail = await page.$$eval('#toolRail .rail-label', l => l.map(x => x.textContent));
-  ok(rail.join(',') === 'Layers,Basemaps,Locate,Fit all,3D,Table', `one tools panel with labels: ${rail.join(' · ')}`);
+  ok(rail.join(',') === 'Basemaps,Locate,Fit all,3D,Table', `map tools on the right: ${rail.join(' · ')}`);
+  const side = await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent));
+  ok(side.join(',') === 'Layers,Work', `left rail: ${side.join(' · ')}`);
   await page.waitForFunction(() => window.maplibregl && document.querySelector('.maplibregl-canvas'));
   await page.waitForFunction(() => [...document.querySelectorAll('.layer-n')].some(e => e.textContent === '3'));
   ok(true, 'places layer reports 3 features from layer_geojson');

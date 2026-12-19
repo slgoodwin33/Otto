@@ -19,6 +19,9 @@ on the old database while this one is built.
 │ └────────────┘  ┌ attribute table (features of one layer) ┐            │ 3D  table  │ └──────────────┘ │
 └─────────────────┴──────────────────────────────────────────┴────────────────────────────────────────────┘
 ```
+Since next-2026-12-19.2 (Samuel, Dec 19): a slim rail on the left of the map with **Layers** and **Work**, each opening its own left
+panel, one at a time (press the open one again for map only). Work is the page panel above; the map tools stay on the right.
+The layer list starts fresh: the earlier layers (`map_layers`, asset-group layers) are hidden, not deleted (`LAYERS_FRESH_START` in `js/config.js`).
 iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · half · full), records open full screen.
 
 ## Files

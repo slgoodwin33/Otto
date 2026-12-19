@@ -3,7 +3,12 @@
 export const SUPABASE_URL = 'https://wjopvobliryldmnavwho.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_IM-qGPozlIbjn3pYbLUkAQ_8BflQh7-';
 
-export const APP_BUILD = 'next-2026-12-19.1';
+export const APP_BUILD = 'next-2026-12-19.2';
+
+// Layers start fresh (Samuel, Dec 19): the earlier layers (map_layers rows and the asset-group layers) are left out of
+// the Layers panel and off the map. Nothing is deleted: set this to false to bring them back
+// (or, on one device, localStorage 'otto.next.earlierLayers' = '1'; the shell test uses that to keep testing the layer engine).
+export const LAYERS_FRESH_START = (() => { try { return localStorage.getItem('otto.next.earlierLayers') !== '1'; } catch { return true; } })();
 
 export const MAPLIBRE_VERSION = '5.24.0';
 // Google <model-viewer> (Three.js inside): the 3D viewer, loaded the first time a model opens.

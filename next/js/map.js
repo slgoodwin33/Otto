@@ -1,7 +1,7 @@
 // The map at the center of Otto. One MapLibre map lives for the whole session; module pages
 // turn layers on and off, select features and fly the camera. Every layer comes from the
 // database feature service `layer_geojson(layer, bbox, from, to)`.
-import { BASEMAPS, DEFAULT_VIEW, TIME_ZONE } from './config.js';
+import { BASEMAPS, DEFAULT_VIEW, TIME_ZONE, LAYERS_FRESH_START } from './config.js';
 import { rpc, select } from './api.js';
 import { debounce } from './util.js';
 
@@ -68,7 +68,8 @@ export async function initMap(container) {
 // Layer catalog (public.map_layers) — needs a signed-in user; called again after sign-in.
 export async function loadCatalog() {
   const before = catalog.map(l => l.key);
-  try {
+  catalog = [];
+  if (!LAYERS_FRESH_START) try {
     const { data: rows } = await select('map_layers', { select: '*', order: 'sort.asc' });
     catalog = rows || [];
   } catch (e) { console.warn('map_layers', e); catalog = []; }
@@ -80,7 +81,7 @@ export async function loadCatalog() {
   } catch (e) { console.warn('custom_layers', e); }
   // Assets (ISO 55001 style): one layer per asset group, grouped in the panel by asset class.
   // They all draw from the one assets source ('things') with a filter.
-  try {
+  if (!LAYERS_FRESH_START) try {
     const { data: groups } = await select('asset_types', { select: 'id,name,sort,class:asset_groups(id,name,color,sort,portfolio:portfolios(name))',
       archived_at: 'is.null', order: 'sort.asc,name.asc' });
     const palette = ['#E9B35C', '#5FB3F9', '#9BE38D', '#F28AB2', '#B49CF7', '#6FD3C7', '#F29E5F', '#C9D86B'];

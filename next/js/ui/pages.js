@@ -15,7 +15,7 @@ export function renderPage(mod, page, nav) {
     case 'today': return renderToday();
     case 'accounts': return accountsPage(mod, page, nav);
     case 'table': return tablePage(mod, page, nav);
-    case 'layers': return layersPage(nav);
+    case 'layers': return launcherPage(nav);
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
     default: return h('p.muted', 'Nothing here yet.');
@@ -217,9 +217,20 @@ function accountsPage(mod, page, nav) {
     cards, heading, tx);
 }
 
-// ───────────── Layers (contents pane) ─────────────
-function layersPage(nav) {
-  const root = h('div.page');
+// ───────────── Work launcher (the Map module's page in the Work panel) ─────────────
+function launcherPage(nav) {
+  return h('div.page',
+    h('h2.page-title', 'Work'),
+    h('p.muted.dash-sub', 'Pick what to work on. The map stays where it is.'),
+    h('div.tiles', MODULES.filter(m => m.key !== 'map').map(m =>
+      h('button.tile', { type: 'button', onClick: () => nav(`#/${m.key}`) }, h('span.tile-label', m.label)))));
+}
+
+// ───────────── Layers panel (left rail › Layers) ─────────────
+// Starting fresh (Dec 19): only layers added since then are listed; the earlier ones stay in the database, hidden
+// (LAYERS_FRESH_START in config.js).
+export function renderLayersPanel(nav) {
+  const root = h('div.lp');   // not .page: the Work panel's page stays the only .page on screen
   const draw = () => {
     const groups = new Map();
     for (const l of M.getCatalog()) {
@@ -231,7 +242,9 @@ function layersPage(nav) {
     const otherGroups = [...groups].filter(([, ls]) => !ls[0].asset);
     clear(root,
       h('h2.page-title', 'Layers'),
-      M.getCatalog().length ? null : h('p.muted', 'Sign in to load the layer list.'),
+      M.getCatalog().length ? null : h('div.empty-note',
+        h('p', 'No layers yet. The layer list is starting fresh: the earlier layers are hidden and their data is kept.'),
+        h('button.btn', { type: 'button', onClick: () => nav('#/admin/import') }, 'Import a layer')),
       assetGroups.length ? h('h3.layer-head', 'Assets by class') : null,
       assetGroups.map(([g, layers]) => layerSection(g, layers, nav, true)),
       otherGroups.length ? h('h3.layer-head', 'Other layers') : null,
@@ -239,8 +252,7 @@ function layersPage(nav) {
     );
   };
   draw();
-  const off = M.onLayersChange(draw);
-  root.addEventListener('page:leave', off);
+  M.onLayersChange(draw);
   return root;
 }
 

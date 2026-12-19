@@ -7,7 +7,7 @@ import { h, clear, icon, toast } from './util.js';
 import { signedIn, onAuth, currentUser } from './api.js';
 import { MODULES, findModule, findPage } from './modules.js';
 import * as M from './map.js';
-import { renderPage } from './ui/pages.js';
+import { renderPage, renderLayersPanel } from './ui/pages.js';
 import { openRecord, closeRecord } from './ui/record.js';
 import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
@@ -20,7 +20,8 @@ const $ = sel => document.querySelector(sel);
 const els = {
   modtabs: $('#modtabs'), pagetabs: $('#pagetabs'), panel: $('#pagePanel'), panelBody: $('#pageBody'),
   record: $('#recordPanel'), signin: $('#signin'), rail: $('#toolRail'), headRight: $('#headRight'), headSearch: $('#headSearch'),
-  handle: $('#sheetHandle'), basemaps: $('#basemapPanel')
+  handle: $('#sheetHandle'), basemaps: $('#basemapPanel'),
+  side: $('#sideRail'), layers: $('#layersPanel'), layersBody: $('#layersBody')
 };
 
 let current = { mod: null, page: null, rec: null };
@@ -65,6 +66,8 @@ function setTabs(mod, page) {
 function route() {
   const { mod, page, record } = parse();
   const pageChanged = current.mod !== mod.key || current.page !== page.key;
+  // going to a page opens its panel: the Map module's page is Layers, every other page is Work
+  if (pageChanged && current.mod !== null) setSide(page.kind === 'layers' ? 'layers' : 'work');
   if (current.mod !== mod.key) M.ensureLayers(mod.layers || []);
   if (pageChanged) {
     setTabs(mod, page);
@@ -91,12 +94,28 @@ const FULL_KINDS = new Set(['table', 'admin', 'dashboard', 'accounts', 'today'])
 // ───────────── iPhone sheet ─────────────
 const SIZES = ['peek', 'half', 'full'];
 function setSheet(size) {
-  els.panel.dataset.size = size;
+  els.panel.dataset.size = size; document.body.dataset.sheet = size;
   els.handle.setAttribute('aria-label', size === 'full' ? 'Show more map' : 'Show more of the page');
 }
 function cycleSheet() {
   const i = SIZES.indexOf(els.panel.dataset.size || 'half');
   setSheet(i >= 2 ? 'peek' : SIZES[i + 1]);
+}
+
+// ───────────── left rail: Layers and Work, each its own left panel, one open at a time ─────────────
+const LS_SIDE = 'otto.next.side';
+function setSide(which) {   // 'layers' | 'work' | null
+  els.layers.hidden = which !== 'layers';
+  els.panel.hidden = which !== 'work';
+  document.body.dataset.side = which || 'none';
+  els.side.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.side === which)));
+  try { localStorage.setItem(LS_SIDE, which || 'none'); } catch { /* ignore */ }
+}
+function buildSideRail() {
+  const btn = (key, name, label, panelId) => h('button.rail-btn', { type: 'button', dataset: { side: key }, 'aria-expanded': 'false', 'aria-controls': panelId,
+    onClick: () => setSide(document.body.dataset.side === key ? null : key) }, icon(name, 20), h('span.rail-label', label));
+  clear(els.side, btn('layers', 'layers', 'Layers', 'layersPanel'), btn('work', 'work', 'Work', 'pagePanel'));
+  clear(els.layersBody, renderLayersPanel(nav));
 }
 
 // ───────────── map tools: one panel, each button with a small label ─────────────
@@ -106,7 +125,6 @@ function buildRail() {
   const pitch = btn('pitch', '3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())), { 'aria-pressed': 'false', 'aria-label': '3D view' });
   const bm = btn('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
   clear(els.rail,
-    btn('layers', 'Layers', () => nav('#/map/layers')),
     bm,
     btn('locate', 'Locate', () => M.locate().catch(e => toast(e.message, { error: true })), { 'aria-label': 'Show my location' }),
     btn('fit', 'Fit all', () => M.fitAll(), { 'aria-label': 'Fit map to visible layers' }),
@@ -114,7 +132,7 @@ function buildRail() {
     btn('table', 'Table', () => {
       if (!$('#attrTable').hidden) return closeAttributeTable();
       const key = M.getCatalog().find(l => M.isEnabled(l.key) && !l.hidden)?.key || M.getCatalog()[0]?.key;
-      if (key) openAttributeTable(key, nav); else toast('Sign in to load layers');
+      if (key) openAttributeTable(key, nav); else toast('No layers yet: add one from Layers');
     }, { 'aria-label': 'Attribute table' }));
 }
 
@@ -155,6 +173,9 @@ function openAsk() {
 async function boot() {
   buildHeader();
   buildRail();
+  buildSideRail();
+  let side = null; try { side = localStorage.getItem(LS_SIDE); } catch { /* ignore */ }
+  setSide(side === 'none' ? null : ['layers', 'work'].includes(side) ? side : (parse().page.kind === 'layers' ? 'layers' : 'work'));
   els.handle.addEventListener('click', cycleSheet);
   setSheet('half');
   const movable = makeMovable(els.record);
@@ -166,7 +187,10 @@ async function boot() {
     const { mod, page } = parse();
     const open = () => nav(`#/${mod.key}/${page.key}/${entity}:${id}`);
     if (!lngLat) return open();
-    if (window.matchMedia('(max-width: 899px)').matches && els.panel.dataset.size !== 'peek') setSheet('peek');
+    if (window.matchMedia('(max-width: 899px)').matches) {   // make room for the popup on iPhone
+      if (document.body.dataset.side === 'layers') setSide(null);
+      else if (els.panel.dataset.size !== 'peek') setSheet('peek');
+    }
     showPopup(M.getMap(), { entity, id, lngLat, props }, open);
   });
   window.addEventListener('hashchange', route);
