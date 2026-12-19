@@ -14,7 +14,7 @@ fx.asset_vehicles = [{ asset_id: 1, legacy_vehicle_id: 1 }];
 fx.assets = [{ id: 1, code: 'AS-00001', item: '2014 Volkswagen Jetta', category: 'Vehicle', status: 'owned', location: null, maintenance: [] }, { id: 31, code: 'AS-00031', item: 'ZZ Guitar', category: 'Instruments', sub_category: 'Electric guitar', status: 'owned', estimated_value: 900, location: null, maintenance: [] }];
 const T = await launch({ fixtures: fx, ...(WIDE ? { viewport: { width: 1180, height: 820 }, mobile: false } : {}) });
 const { page } = T;
-const mv = path.join(here, '..', 'next', 'tests', '.cache', 'model-viewer.min.js');
+const mv = path.join(here, '.cache', 'model-viewer-4.4.0', 'package', 'dist', 'model-viewer.min.js');
 const storage = [];
 await page.route('https://unpkg.com/@google/model-viewer@*/dist/model-viewer.min.js', r => r.fulfill({ path: mv, contentType: 'text/javascript' }));
 await page.route('**/storage/v1/object/**', r => { const u = new URL(r.request().url()); storage.push({ method: r.request().method(), path: u.pathname, auth: r.request().headers().authorization });

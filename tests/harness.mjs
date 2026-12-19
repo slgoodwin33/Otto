@@ -22,7 +22,7 @@ export const TEST_LOGIN = { email:'zz-test@example.com', password:'ZZ-test-passw
 
 function ensureDeps(){
   const lf = path.join(cache, 'leaflet-1.9.4/package/dist/leaflet.js'), axe = path.join(cache, 'axe-core-4.10.2/package/axe.min.js');
-  if(!fs.existsSync(lf) || !fs.existsSync(axe) || !fs.existsSync(path.join(cache, 'maplibre-gl-5.24.0/package/dist/maplibre-gl.js'))) execFileSync('sh', [path.join(here, 'setup.sh')], { stdio:'inherit' });
+  if(!fs.existsSync(lf) || !fs.existsSync(axe) || !fs.existsSync(path.join(cache, 'maplibre-gl-5.24.0/package/dist/maplibre-gl.js')) || !fs.existsSync(path.join(cache, 'model-viewer-4.4.0/package/dist/model-viewer.min.js'))) execFileSync('sh', [path.join(here, 'setup.sh')], { stdio:'inherit' });
   return { lfDir: path.dirname(lf), axe: fs.readFileSync(axe, 'utf8') };
 }
 
