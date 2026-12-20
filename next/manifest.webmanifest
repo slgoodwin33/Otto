@@ -4,7 +4,7 @@
   "start_url": "./#/map/layers",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0B0C0A",
-  "theme_color": "#0B0C0A",
+  "background_color": "#0E1013",
+  "theme_color": "#15181D",
   "icons": []
 }

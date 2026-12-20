@@ -7,12 +7,15 @@ import { h, clear, icon, toast } from './util.js';
 import { signedIn, onAuth, currentUser } from './api.js';
 import { MODULES, findModule, findPage } from './modules.js';
 import * as M from './map.js';
+import { applyTheme } from './theme.js';
 import { renderPage, renderLayersPanel } from './ui/pages.js';
 import { openRecord, closeRecord } from './ui/record.js';
 import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
+
+applyTheme();
 import { makeMovable } from './ui/panel.js';
 import { BASEMAP_LIST } from './config.js';
 

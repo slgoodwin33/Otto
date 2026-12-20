@@ -8,6 +8,7 @@ import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
+import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
@@ -229,8 +230,19 @@ export function renderLayersPanel(nav) {
 function settingsPage() {
   const u = currentUser();
   const host = new URL(SUPABASE_URL).host.split('.')[0];
+  const look = h('section.block.appearance', { 'aria-labelledby': 'apHead' });
+  const drawLook = () => clear(look, h('h3#apHead', 'Appearance'),
+    h('p.form-label#apTheme', 'Theme'),
+    h('div.swatches', { role: 'radiogroup', 'aria-labelledby': 'apTheme' }, THEMES.map(([k, l]) =>
+      h('button.size-opt', { type: 'button', role: 'radio', 'aria-checked': String(getTheme() === k), onClick: () => { setTheme(k); drawLook(); } }, l))),
+    h('p.form-label#apAccent', 'Accent colour'),
+    h('div.swatches', { role: 'radiogroup', 'aria-labelledby': 'apAccent' }, ACCENTS.map(([k, l, lightHex, darkHex]) =>
+      h('button.size-opt.accent-opt', { type: 'button', role: 'radio', 'aria-checked': String(getAccent() === k), onClick: () => { setAccent(k); drawLook(); } },
+        h('span.accent-dot', { 'aria-hidden': 'true', style: { background: effectiveTheme() === 'dark' ? darkHex : lightHex } }), l))));
+  drawLook();
   return h('div.page',
     h('h2.page-title', 'Settings'),
+    look,
     h('dl.fields',
       h('dt', 'Signed in as'), h('dd', u?.email || '—'),
       h('dt', 'Database'), h('dd', `Personal Database (${host})`),

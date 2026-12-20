@@ -140,8 +140,8 @@ function editor(l, close) {
     h('div.form-row', h('input', { id: nameId, value: l.title, onChange: e => { name = e.target.value.trim(); if (name) save({ name }); } })),
     src?.spatial ? [
       h('p.form-label', 'Colour'),
-      h('div.swatches', { role: 'radiogroup', 'aria-label': 'Colour' }, M.PALETTE.map(c => h('button.color-opt', { type: 'button', role: 'radio',
-        'aria-checked': String(c.toLowerCase() === l.style.color.toLowerCase()), 'aria-label': c, style: { '--c': c },
+      h('div.swatches', { role: 'radiogroup', 'aria-label': 'Colour' }, M.PALETTE.map((c, i) => h('button.color-opt', { type: 'button', role: 'radio',
+        'aria-checked': String(c.toLowerCase() === l.style.color.toLowerCase()), 'aria-label': M.PALETTE_NAMES[i], title: M.PALETTE_NAMES[i], style: { '--c': c },
         onClick: () => save({ definition: { style: { ...l.style, color: c } } }) })), colorIn),
       h('p.form-label', 'Symbol'),
       h('div.swatches', { role: 'radiogroup', 'aria-label': 'Symbol' }, M.SYMBOLS.map(s => h('button.sym-opt', { type: 'button', role: 'radio',

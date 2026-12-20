@@ -1,0 +1,239 @@
+/* OTTO design tokens  v0.1 draft, 2026-12-19
+ * Not wired into the app yet; the build picks this up once Samuel approves.
+ *
+ * How to use
+ *   <html data-theme="light|dark" data-accent="blue|teal|green|amber|violet|rose">
+ *   No data-theme = follow the device setting. No data-accent = blue.
+ *   The theme attribute also works on any element (a panel, a preview card).
+ *   Components use only the semantic tokens (--bg-*, --text-*, --border-*,
+ *   --accent*, --success..., --map-*). The raw ramps are for this file.
+ *
+ * Rules the values follow (checked with WCAG 2.1 contrast math)
+ *   - text primary/secondary/muted pass AA (4.5:1) on page, surface, raised and sunken
+ *   - every accent passes 4.5:1 as text on its mode's surface, and its
+ *     on-accent text passes 4.5:1 on the accent fill
+ *   - --border-control (inputs, checkboxes) passes 3:1 on surface;
+ *     --border-subtle/strong are decorative dividers and don't need to
+ *   - map layer colors pass 3:1 against both a light (#F2F1EE) and dark (#1A1C20) basemap
+ *   - light and dark greys are tuned separately: dark mode lifts raised
+ *     panels lighter (no reliance on shadows), light mode uses white cards on
+ *     an off-white page with soft shadows
+ */
+
+:root {
+  /* ---- Raw: light grey ramp (cool neutral) ---- */
+  --grey-l-0: #FFFFFF;
+  --grey-l-50: #F5F6F8;
+  --grey-l-100: #EDEFF2;
+  --grey-l-200: #DDE0E5;
+  --grey-l-300: #C4C9D1;
+  --grey-l-400: #868D98;
+  --grey-l-500: #626A76;
+  --grey-l-600: #4F5763;
+  --grey-l-900: #16191E;
+
+  /* ---- Raw: dark grey ramp (tuned separately, not inverted) ---- */
+  --grey-d-0: #0A0B0E;
+  --grey-d-50: #0E1013;
+  --grey-d-100: #15181D;
+  --grey-d-200: #1C2026;
+  --grey-d-300: #242931;
+  --grey-d-400: #2B3038;
+  --grey-d-500: #3D444E;
+  --grey-d-600: #666E7A;
+  --grey-d-700: #8A929D;
+  --grey-d-800: #AEB5BF;
+  --grey-d-900: #E9EBEE;
+
+  /* ---- Type ---- */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 0.75rem;    /* 12  captions, map labels */
+  --text-sm: 0.8125rem;  /* 13  table cells, dense lists */
+  --text-md: 0.875rem;   /* 14  default UI text */
+  --text-lg: 1rem;       /* 16  body copy, inputs on touch */
+  --text-xl: 1.125rem;   /* 18  panel titles */
+  --text-2xl: 1.375rem;  /* 22  page titles */
+  --text-3xl: 1.75rem;   /* 28  overview figures */
+  --text-4xl: 2.25rem;   /* 36  hero numbers */
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---- Spacing (4px base) ---- */
+  --space-0: 0;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --space-8: 32px;
+  --space-9: 40px;
+  --space-10: 48px;
+  --space-11: 64px;
+
+  /* ---- Radius ---- */
+  --radius-xs: 3px;    /* tags, map chips */
+  --radius-sm: 5px;    /* inputs, buttons */
+  --radius-md: 8px;    /* cards, menus */
+  --radius-lg: 12px;   /* side panels, dialogs */
+  --radius-full: 999px;
+
+  /* ---- Layout ---- */
+  --header-height: 48px;
+  --sidepanel-width: 320px;
+  --control-height: 32px;
+  --control-height-touch: 44px;
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+
+  /* ---- Map: categorical layer palette (same in both modes) ---- */
+  --layer-1: #2F80ED; /* blue    */
+  --layer-2: #E5484D; /* red     */
+  --layer-3: #0E9384; /* teal    */
+  --layer-4: #D95A0B; /* orange  */
+  --layer-5: #9A5BD3; /* purple  */
+  --layer-6: #D6409F; /* magenta */
+  --layer-7: #9C7A00; /* ochre   */
+  --layer-8: #5B8C3A; /* olive   */
+  --map-select: #FFD43B;          /* selected feature fill/stroke, never a layer color */
+  --map-stroke-width: 1.5px;      /* halo around every point/line */
+  --map-hover-width: 2px;
+  --map-select-width: 3px;
+  --map-fill-opacity: 0.35;       /* polygon fill; stroke stays solid */
+
+  /* ---- Accent choices (light value, hover, on-accent / dark value, hover, on-accent) ---- */
+  --_acc-l: #2563EB; --_acc-l-hover: #1D4FC4; --_acc-l-on: #FFFFFF;
+  --_acc-d: #6FA8FF; --_acc-d-hover: #8DBBFF; --_acc-d-on: #0B1526;
+}
+
+[data-accent="blue"] { --_acc-l: #2563EB; --_acc-l-hover: #1D4FC4; --_acc-l-on: #FFFFFF; --_acc-d: #6FA8FF; --_acc-d-hover: #8DBBFF; --_acc-d-on: #0B1526; }
+[data-accent="teal"] { --_acc-l: #0F766E; --_acc-l-hover: #0B5F58; --_acc-l-on: #FFFFFF; --_acc-d: #3CC7B8; --_acc-d-hover: #5FD6C9; --_acc-d-on: #04201D; }
+[data-accent="green"] { --_acc-l: #15803D; --_acc-l-hover: #106832; --_acc-l-on: #FFFFFF; --_acc-d: #5CCB82; --_acc-d-hover: #7BD89A; --_acc-d-on: #06200F; }
+[data-accent="amber"] { --_acc-l: #B45309; --_acc-l-hover: #934307; --_acc-l-on: #FFFFFF; --_acc-d: #F2B54A; --_acc-d-hover: #F6C66E; --_acc-d-on: #2A1A02; }
+[data-accent="violet"] { --_acc-l: #6D4AE0; --_acc-l-hover: #5936C7; --_acc-l-on: #FFFFFF; --_acc-d: #A992FF; --_acc-d-hover: #BDABFF; --_acc-d-on: #170D33; }
+[data-accent="rose"] { --_acc-l: #C0265A; --_acc-l-hover: #A11D4A; --_acc-l-on: #FFFFFF; --_acc-d: #FF85A8; --_acc-d-hover: #FFA1BC; --_acc-d-on: #2E0816; }
+
+/* ---- Light (default) ---- */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg-page: var(--grey-l-50);
+  --bg-surface: var(--grey-l-0);
+  --bg-raised: var(--grey-l-0);
+  --bg-sunken: var(--grey-l-100);
+  --bg-hover: rgb(22 25 30 / 0.05);
+  --bg-pressed: rgb(22 25 30 / 0.09);
+  --bg-overlay: rgb(14 16 19 / 0.40);
+  --border-subtle: var(--grey-l-200);
+  --border-strong: var(--grey-l-300);
+  --border-control: var(--grey-l-400);
+  --text-primary: var(--grey-l-900);
+  --text-secondary: var(--grey-l-600);
+  --text-muted: var(--grey-l-500);
+  --text-disabled: var(--grey-l-300);
+  --accent: var(--_acc-l);
+  --accent-hover: var(--_acc-l-hover);
+  --on-accent: var(--_acc-l-on);
+  --accent-soft: color-mix(in srgb, var(--_acc-l) 10%, var(--bg-surface));
+  --focus-ring: var(--_acc-l);
+  --success: #15803D; --success-soft: #EEF8F1;
+  --warning: #B45309; --warning-soft: #FDF1E3;
+  --danger:  #C62828; --danger-soft:  #FCEBEA;
+  --info:    #2563EB; --info-soft:    #E9F0FD;
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-2: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.06);
+  --shadow-3: 0 12px 24px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.08);
+  --map-halo: #FFFFFF;
+  --map-hover: var(--grey-l-900);
+  --map-select-halo: var(--grey-l-900);
+}
+
+/* ---- Dark ---- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: var(--grey-d-50);
+  --bg-surface: var(--grey-d-100);
+  --bg-raised: var(--grey-d-200);
+  --bg-sunken: var(--grey-d-0);
+  --bg-hover: rgb(233 235 238 / 0.06);
+  --bg-pressed: rgb(233 235 238 / 0.10);
+  --bg-overlay: rgb(0 0 0 / 0.60);
+  --border-subtle: var(--grey-d-400);
+  --border-strong: var(--grey-d-500);
+  --border-control: var(--grey-d-600);
+  --text-primary: var(--grey-d-900);
+  --text-secondary: var(--grey-d-800);
+  --text-muted: var(--grey-d-700);
+  --text-disabled: var(--grey-d-500);
+  --accent: var(--_acc-d);
+  --accent-hover: var(--_acc-d-hover);
+  --on-accent: var(--_acc-d-on);
+  --accent-soft: color-mix(in srgb, var(--_acc-d) 16%, var(--bg-surface));
+  --focus-ring: var(--_acc-d);
+  --success: #5CCB82; --success-soft: #12261A;
+  --warning: #F2B54A; --warning-soft: #2B2111;
+  --danger:  #FF7B72; --danger-soft:  #2E1615;
+  --info:    #6FA8FF; --info-soft:    #142037;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
+  --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --map-halo: #0E1013;
+  --map-hover: var(--grey-d-900);
+  --map-select-halo: #0E1013;
+}
+
+/* ---- Follow the device when no theme is set ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg-page: var(--grey-d-50);
+    --bg-surface: var(--grey-d-100);
+    --bg-raised: var(--grey-d-200);
+    --bg-sunken: var(--grey-d-0);
+    --bg-hover: rgb(233 235 238 / 0.06);
+    --bg-pressed: rgb(233 235 238 / 0.10);
+    --bg-overlay: rgb(0 0 0 / 0.60);
+    --border-subtle: var(--grey-d-400);
+    --border-strong: var(--grey-d-500);
+    --border-control: var(--grey-d-600);
+    --text-primary: var(--grey-d-900);
+    --text-secondary: var(--grey-d-800);
+    --text-muted: var(--grey-d-700);
+    --text-disabled: var(--grey-d-500);
+    --accent: var(--_acc-d);
+    --accent-hover: var(--_acc-d-hover);
+    --on-accent: var(--_acc-d-on);
+    --accent-soft: color-mix(in srgb, var(--_acc-d) 16%, var(--bg-surface));
+    --focus-ring: var(--_acc-d);
+    --success: #5CCB82; --success-soft: #12261A;
+    --warning: #F2B54A; --warning-soft: #2B2111;
+    --danger:  #FF7B72; --danger-soft:  #2E1615;
+    --info:    #6FA8FF; --info-soft:    #142037;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
+    --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
+    --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
+    --map-halo: #0E1013;
+    --map-hover: var(--grey-d-900);
+    --map-select-halo: #0E1013;
+  }
+}
+
+/* ---- Map halo follows the basemap, not the app theme ----
+ * Put data-basemap="light|dark" on the map container when the basemap
+ * differs from the app (e.g. satellite imagery in light mode = dark). */
+[data-basemap="light"] { --map-halo: #FFFFFF; --map-hover: #16191E; --map-select-halo: #16191E; }
+[data-basemap="dark"]  { --map-halo: #0E1013; --map-hover: #E9EBEE; --map-select-halo: #0E1013; }
+
+/* ---- Focus: one style everywhere ---- */
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-normal: 0ms; }
+}

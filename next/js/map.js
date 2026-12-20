@@ -6,21 +6,27 @@ import { BASEMAPS, DEFAULT_VIEW } from './config.js';
 import { select, insert, update, remove } from './api.js';
 import { SOURCES, buildQuery, toFeatures } from './sources.js';
 import { debounce } from './util.js';
+import { effectiveTheme, onThemeChange } from './theme.js';
 
 const LS_ON = 'otto.next.layersOn';
 const LS_BASEMAP = 'otto.next.basemap';
 const LS_VIEW = 'otto.next.view';
 
-export const PALETTE = ['#D7FF3D', '#5FB3F9', '#F29E5F', '#F28AB2', '#9BE38D', '#B49CF7', '#6FD3C7', '#E9B35C'];
+// The 8 map layer colours and the selection yellow from css/tokens.css (--layer-1…8, --map-select): readable on light and dark basemaps.
+export const PALETTE = ['#2F80ED', '#E5484D', '#0E9384', '#D95A0B', '#9A5BD3', '#D6409F', '#9C7A00', '#5B8C3A'];
+export const PALETTE_NAMES = ['Blue', 'Red', 'Teal', 'Orange', 'Purple', 'Magenta', 'Ochre', 'Olive'];
 export const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
-export const SELECT_COLOR = '#FFD60A';   // selection is yellow (spec)
+export const SELECT_COLOR = '#FFD43B';   // --map-select: selection is yellow, never a layer colour
 
 let map = null;
 let catalog = [];                 // layers (map_sets rows of kind layer / work_layer, read into objects)
 let enabled = new Set();
 let knownKeys = null;             // keys seen before, so a new layer starts on
 const data = new Map();           // layer key → FeatureCollection (+ .rows)
-let basemap = localStorage.getItem(LS_BASEMAP) || 'dark';
+// No basemap chosen yet → follow the app theme (light app, light basemap)
+const chosenBasemap = () => { try { return localStorage.getItem(LS_BASEMAP); } catch { return null; } };
+let basemap = chosenBasemap() || (effectiveTheme() === 'light' ? 'light' : 'dark');
+onThemeChange(t => { if (!chosenBasemap() && map) setBasemap(t === 'light' ? 'light' : 'dark', false); });
 let featureHandler = () => {};
 let styleReady = false;
 const changeListeners = new Set();
@@ -41,6 +47,7 @@ export function getBasemap() { return basemap; }
 
 export async function initMap(container) {
   if (map) return map;
+  document.documentElement.dataset.basemap = ['light', 'streets'].includes(basemap) ? 'light' : 'dark';
   const saved = (() => { try { return JSON.parse(localStorage.getItem(LS_VIEW)); } catch { return null; } })();
   map = new maplibregl.Map({
     container, style: BASEMAPS[basemap] || BASEMAPS.dark,
@@ -157,13 +164,13 @@ export function clearData() {
 export function refresh() { for (const key of enabled) loadLayer(key); }
 
 // ───────────── camera ─────────────
-export function setBasemap(name) {
-  if (!BASEMAPS[name] || !map) return;
+export function setBasemap(name, remember = true) {
+  if (!BASEMAPS[name] || !map || (name === basemap && !remember)) return;
   basemap = name;
-  try { localStorage.setItem(LS_BASEMAP, name); } catch { /* ignore */ }
+  if (remember) try { localStorage.setItem(LS_BASEMAP, name); } catch { /* ignore */ }
   styleReady = false;
   map.setStyle(BASEMAPS[name]);   // style.load re-adds our layers
-  document.documentElement.dataset.basemap = name;
+  document.documentElement.dataset.basemap = ['light', 'streets'].includes(name) ? 'light' : 'dark';   // tokens.css: halo follows the basemap
   emit();
 }
 export function togglePitch() {
@@ -282,7 +289,7 @@ function addAll() {
     map.addLayer({ id: 'highlight-fill', type: 'fill', source: 'highlight', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': SELECT_COLOR, 'fill-opacity': 0.25 } });
     map.addLayer({ id: 'highlight-line', type: 'line', source: 'highlight', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': SELECT_COLOR, 'line-width': 4 } });
     map.addLayer({ id: 'highlight-point', type: 'circle', source: 'highlight', filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-radius': 14, 'circle-color': 'rgba(255,214,10,0.18)', 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
+      paint: { 'circle-radius': 14, 'circle-color': 'rgba(255,212,59,0.18)', 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
   }
   for (const key of enabled) if (!data.has(key)) loadLayer(key);
 }
@@ -295,19 +302,20 @@ function addMapLayer(l) {
   if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
   const vis = enabled.has(l.key) ? 'visible' : 'none';
   const color = l.style.color;
-  const halo = basemap === 'light' ? '#1B1D18' : '#FFFFFF';
+  const dark = basemap !== 'light' && basemap !== 'streets';
+  const halo = dark ? '#0E1013' : '#FFFFFF';   // --map-halo for the basemap (tokens.css)
   const before = map.getLayer('highlight-fill') ? 'highlight-fill' : undefined;
   if (l.geometry_type === 'polygon') {
-    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': color, 'fill-opacity': 0.2 } }, before);
+    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': color, 'fill-opacity': 0.35 } }, before);
     map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': color, 'line-width': 1.5 } }, before);
   } else {
     const k = Number(l.style.size) || 1;
     map.addLayer({ id: `${id}-pt`, type: 'symbol', source: id, layout: { visibility: vis, 'icon-image': `sym-${l.style.symbol}`,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.55 * k, 16, 0.95 * k], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-      paint: { 'icon-color': color, 'icon-halo-color': halo, 'icon-halo-width': 1.2 } }, before);
+      paint: { 'icon-color': color, 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
     map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 15, layout: { visibility: vis,
       'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Regular'] },
-      paint: { 'text-color': '#F2F5EA', 'text-halo-color': '#0B0C0A', 'text-halo-width': 1.4 } }, before);
+      paint: { 'text-color': dark ? '#E9EBEE' : '#16191E', 'text-halo-color': halo, 'text-halo-width': 1.4 } }, before);
   }
   for (const s of ['fill', 'line', 'pt']) {
     const lid = `${id}-${s}`;

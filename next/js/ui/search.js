@@ -60,7 +60,7 @@ export function mountSearch(host, nav) {
       places.map(p => opt(p.display_name.split(',').slice(0, 2).join(','), p.display_name.split(',').slice(2, 4).join(',').trim(), () => {
         const lng = Number(p.lon), lat = Number(p.lat);
         if (!addressMarker) {
-          addressMarker = new maplibregl.Marker({ color: '#D7FF3D' });
+          addressMarker = new maplibregl.Marker({ color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563EB' });
           const el = addressMarker.getElement();   // not clickable: don't announce it as a button
           el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Searched address'); el.removeAttribute('tabindex');
         }

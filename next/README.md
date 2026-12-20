@@ -8,6 +8,10 @@ A fresh Otto built around the map. It lives in `next/` beside the old app (`/old
   The empty project "Otto" (`wjopvobliryldmnavwho`) and the design in `docs/DATABASE.md` / `next/supabase/` are kept but unused.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
+- **Design tokens** (since next-2026-12-20.3): `css/tokens.css` is Samuel's OTTO design tokens v0.1. `otto.css` uses only its
+  semantic tokens (its old names are aliases). Light / dark / match device and six accents (blue default) in Settings › Appearance
+  (`js/theme.js`, saved in localStorage, applied before first paint). Map: the 8 `--layer-*` colours, yellow `--map-select`,
+  halos follow the basemap; with no basemap chosen the map follows the theme.
 
 ## Layout
 ```
@@ -67,6 +71,7 @@ WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
 node next/tests/rail_test.mjs       # left rail: Layers / Work, one panel at a time (WIDE=1 too)
 node next/tests/gis_test.mjs        # layers, style, saved views, stacked popup, record swap, work layers, workspaces, attribute table (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
+node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/model_test.mjs      # 3D viewer on an asset, add a model, file checks, popup, Admin › 3D models (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-basemap="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0C0A">
+<meta name="theme-color" content="#15181D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,7 +11,12 @@
 <title>Otto</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/otto.css">
+<script>/* theme + accent before first paint (js/theme.js keeps them in step) */
+try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getItem('otto.next.accent');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.accent = a || 'blue'; } catch (e) { document.documentElement.dataset.accent = 'blue'; }</script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" defer></script>
 <script type="module" src="js/main.js"></script>
 </head>

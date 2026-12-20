@@ -75,12 +75,12 @@ try {
   // ── style editor: colour + symbol
   await page.click('#layersPanel .layer-row:has-text("Vehicle") button.disclose');
   await page.waitForSelector('#layersPanel .layer-editor');
-  await page.click('#layersPanel .layer-editor .color-opt[aria-label="#F28AB2"]');
+  await page.click('#layersPanel .layer-editor .color-opt[aria-label="Magenta"]');
   await page.click('#layersPanel .layer-editor .sym-opt[aria-label=star]');
   await page.waitForFunction(() => document.querySelector('#layersPanel .layer-editor .sym-opt[aria-label=star]')?.getAttribute('aria-checked') === 'true');
   const vk = await page.$eval('#layersPanel .layer-row:has-text("Vehicle")', r => r.dataset.layer);
   const paint = await page.evaluate(k => ({ c: window.__ottoMap.getPaintProperty(`L-${k}-pt`, 'icon-color'), s: window.__ottoMap.getLayoutProperty(`L-${k}-pt`, 'icon-image') }), vk);
-  ok(paint.c === '#F28AB2' && paint.s === 'sym-star', `style editor changes the map: ${JSON.stringify(paint)}`);
+  ok(paint.c === '#D6409F' && paint.s === 'sym-star', `style editor changes the map: ${JSON.stringify(paint)}`);
   ok(fixtures.map_sets.find(r => `ms_${r.id}` === vk).definition.style.symbol === 'star', 'the style is saved');
   await scan('style-editor');
   await shot('3-style');
