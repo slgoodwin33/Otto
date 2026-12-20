@@ -92,6 +92,8 @@ export const fixtures = {
   vehicle_services: [{ id: 1, service_on: ago(40), kind: 'oil_change', description: 'ZZ oil', odometer_miles: 135000, cost_cents: 6500, shop: 'ZZ Shop', next_due_on: null, asset_id: 1, asset: { item: 'ZZ Jetta' } }],
   change_log: [{ id: 1, table_name: 'assets', row_id: 1, action: 'update', changes: { condition: ['fair', 'good'] }, changed_at: '2026-12-20T10:00:00Z' }],
   automations: [], automation_runs: [], import_batches: [],
+  v_bank_connections: [{ id: 2, item_id: 'zz-item-1', institution_name: 'ZZ Mascoma', status: 'good', last_error: null, last_synced_at: new Date(Date.now() - 3 * 3600e3).toISOString(), created_at: '2026-11-01T00:00:00Z' },
+    { id: 3, item_id: 'zz-item-2', institution_name: 'ZZ Discover', status: 'login_required', last_error: null, last_synced_at: '2026-12-18T12:00:00Z', created_at: '2026-11-02T00:00:00Z' }],
   sleep_nights: [0, 1, 2].map(n => ({ id: 30 + n, sleep_date: ago(n + 1), night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_time: `${ago(n)}T11:00:00Z`,
     in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
   daily_activity: [0, 1, 2].map(n => ({ id: 40 + n, activity_date: ago(n), on_date: ago(n), steps: 8000 + n * 900, active_energy_kcal: 420, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
@@ -184,6 +186,17 @@ async function fakeSupabase(route) {
     return json({ access_token: 'test-token', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: body?.email || 'test@example.com' } });
   }
   if (p.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204 });
+  if (p.startsWith('/auth/v1/recover')) return json({});
+  if (p === '/auth/v1/user' && req.method() === 'PUT') return body?.password?.length >= 8 ? json({ id: 'u1', email: 'test@example.com' }) : json({ msg: 'Password should be at least 8 characters' }, 422);
+  if (p === '/functions/v1/plaid-link-token') return json({ link_token: body?.item_id ? `link-update-${body.item_id}` : 'link-new' });
+  if (p === '/functions/v1/plaid-exchange') {
+    fixtures.v_bank_connections.push({ id: nextId++, item_id: 'zz-item-new', institution_name: body.institution_name, status: 'good', last_error: null, last_synced_at: new Date().toISOString(), created_at: new Date().toISOString() });
+    return json({ ok: true, sync: { added: 3 } });
+  }
+  if (p === '/functions/v1/plaid-sync') {
+    fixtures.v_bank_connections.forEach(c => { c.status = 'good'; c.last_synced_at = new Date().toISOString(); });
+    return json({ results: [{ ok: true, added: 2 }] });
+  }
   if (p.startsWith('/storage/v1/object/')) {
     const cors = { 'access-control-allow-origin': '*' };
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'model/gltf-binary', headers: cors, body: makeGLB() });
@@ -249,6 +262,10 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
   await context.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify([{ lat: '42.5601', lon: '-70.8755', display_name: '191 Cabot Street, Beverly, Essex County, Massachusetts, 01915, United States' }]) }));
   await context.route(/https:\/\/[a-z0-9]+\.supabase\.co\/.*/, fakeSupabase);
+  // Plaid Link: a fake that "logs in" at once (window.__plaidLog records each open)
+  await context.route('https://cdn.plaid.com/**', r => r.fulfill({ contentType: 'text/javascript', body: `window.__plaidLog = [];
+    window.Plaid = { create: cfg => ({ open: () => { window.__plaidLog.push({ token: cfg.token, redirect: cfg.receivedRedirectUri || null });
+      setTimeout(() => cfg.onSuccess('public-zz', { institution: { institution_id: 'ins_zz', name: 'ZZ New Bank' } }), 50); } }) };` }));
   if (signedIn) {
     await context.addInitScript(() => localStorage.setItem('otto.next.session', JSON.stringify({
       access_token: 'test-token', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'test@example.com' } })));

@@ -2,7 +2,5 @@ node_modules/
 .DS_Store
 .env*
 supabase/.temp/
-tests/__screens__/
-tests/.cache/
-tests/fixtures.json
-tests/__failures__/
+next/tests/.cache/
+next/tests/shots/

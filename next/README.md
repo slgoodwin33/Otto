@@ -1,11 +1,11 @@
 # Otto (new) — a GIS-centric rebuild
 
-A fresh Otto built around the map. It lives in `next/` beside the old app (`/old/`).
+Otto, built around the map. Since Dec 20 it is the only version (the old one-file app is retired; `/old/` forwards here).
 
 - **Database:** since next-2026-12-20.1 (Samuel, Dec 19: the move to a new database is off) it runs on **Personal Database**
   (`qqsexwiqhaaimxuswsei`), the same data as the old app. New schema for it is additive only, in the repo's root
   `supabase/migrations/` (Dec 20: inventory, 3D models, apartment import, `20261220000500_gis_work_admin.sql`).
-  The empty project "Otto" (`wjopvobliryldmnavwho`) and the design in `docs/DATABASE.md` / `next/supabase/` are kept but unused.
+  The empty project "Otto" (`wjopvobliryldmnavwho`) is unused; its design files were removed from the repo on Dec 20 (in git history).
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 - **Design tokens** (since next-2026-12-20.3): `css/tokens.css` is Samuel's OTTO design tokens v0.1. `otto.css` uses only its
@@ -56,23 +56,27 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/panel.js` | Record panel on wide screens: drag by its header, resize from the corner, dock back; remembered. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map. |
+| `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, finishing an OAuth bank's return. |
+| `js/theme.js` | Light / dark / device theme and accent (design tokens). |
 | `js/ui/search.js` | Header search: records across eight sources + addresses (Nominatim). `/` focuses it. |
 | `js/ui/signin.js` | Sign in / create the account. |
 
 ## First run
-1. Open `next/` (GitHub Pages: `/Otto/next/` once merged to `main`).
-2. Sign in with the same account as the old Otto (Personal Database).
+1. Open https://slgoodwin33.github.io/Otto/ (forwards to `next/`).
+2. Sign in with your Otto account (Personal Database). Forgot it? "Forgot password?" on the sign-in screen emails a reset link.
 
 ## Tests
 ```
 next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cache
+node next/tests/run.mjs             # everything, phone and desktop (or: run.mjs bank gis)
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
 node next/tests/rail_test.mjs       # left rail: Layers / Work, one panel at a time (WIDE=1 too)
 node next/tests/gis_test.mjs        # layers, style, saved views, stacked popup, record swap, work layers, workspaces, attribute table (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
+node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)
 node next/tests/model_test.mjs      # 3D viewer on an asset, add a model, file checks, popup, Admin › 3D models (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
-uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.
+fakes Plaid Link, and uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.

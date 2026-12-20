@@ -8,13 +8,12 @@
 <meta name="apple-mobile-web-app-title" content="Otto">
 <meta name="theme-color" content="#15181D">
 <title>Otto</title>
-<!-- The Otto link (and the Home Screen icon) opens the new Otto in next/ (Samuel, Dec 20). Both apps run on
-     "Personal Database". The old Otto stays at /Otto/old/ and still finishes bank sign-ins (Plaid OAuth). -->
+<!-- The Otto link (and the Home Screen icon) opens Otto in next/ (Samuel, Dec 20: one version only).
+     Bank sign-in returns (?oauth_state_id=) keep their query so Otto can finish them. -->
 <script>
   (function () {
     var q = location.search;
-    // Bank sign-ins (Plaid OAuth) that return here are finished by the old app.
-    var to = /oauth_state_id=/.test(q) ? 'old/' + q + location.hash : 'next/' + location.hash;
+    var to = 'next/' + q + location.hash;
     location.replace(to);
   })();
 </script>
@@ -27,7 +26,7 @@
 <body>
 <main>
   <p>Opening Otto…</p>
-  <p><a href="next/">Open Otto</a> · <a href="old/">Old Otto</a></p>
+  <p><a href="next/">Open Otto</a></p>
 </main>
 </body>
 </html>

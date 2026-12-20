@@ -4,7 +4,7 @@
 // rises as a sheet (iPhone); records open in a side panel on the right; attribute table below.
 // Routes: #/<module>/<page>[/<entity>:<id>]
 import { h, clear, icon, toast } from './util.js';
-import { signedIn, onAuth, currentUser } from './api.js';
+import { signedIn, onAuth, currentUser, takeRecoveryFromHash } from './api.js';
 import { MODULES, findModule, findPage } from './modules.js';
 import * as M from './map.js';
 import { applyTheme } from './theme.js';
@@ -13,6 +13,7 @@ import { openRecord, closeRecord } from './ui/record.js';
 import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
+import { resumeBankLink } from './ui/banks.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
 
 applyTheme();
@@ -206,9 +207,11 @@ async function boot() {
     }
   });
 
+  let recovering = takeRecoveryFromHash();   // came back from a "reset your password" email
   if (!location.hash) history.replaceState(null, '', '#/map/layers');
   const gate = () => {
-    if (signedIn()) { hideSignIn(els.signin); document.body.classList.remove('signed-out'); }
+    if (recovering) { showSignIn(els.signin, { recovering: true, onPasswordSet: () => { recovering = false; gate(); toast('New password saved'); } }); document.body.classList.add('signed-out'); }
+    else if (signedIn()) { hideSignIn(els.signin); document.body.classList.remove('signed-out'); }
     else { showSignIn(els.signin); document.body.classList.add('signed-out'); }
   };
   gate();
@@ -232,6 +235,7 @@ async function boot() {
     clear($('#map'), h('p.map-error', `The map could not start: ${e.message}`));
   }
   route();
+  if (signedIn()) resumeBankLink(() => route());   // back from a bank's own sign-in page (Plaid OAuth)
 }
 
 boot();

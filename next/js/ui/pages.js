@@ -8,6 +8,7 @@ import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
+import { bankCard } from './banks.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
@@ -170,6 +171,7 @@ function tablePage(mod, page, nav, opts = {}) {
     h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
     emptyEl, more);
   root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
+  root.reload = () => load(false);
   return root;
 }
 
@@ -187,7 +189,7 @@ function accountsPage(mod, page, nav) {
     heading.textContent = picked == null ? 'All transactions' : `Transactions · ${a.name}`;
     tx.setFixed(picked == null ? {} : { account_id: `eq.${picked}` });
   };
-  select('accounts', { select: 'id,code,name,institution,account_type,mask,current_balance_cents,balance_updated_at,status', order: 'status.asc,account_type.asc,name.asc' })
+  const loadCards = () => select('accounts', { select: 'id,code,name,institution,account_type,mask,current_balance_cents,balance_updated_at,status', order: 'status.asc,account_type.asc,name.asc' })
     .then(({ data }) => {
       if (!data.length) return clear(cards, h('p.muted', 'No accounts yet.'));
       clear(cards, data.map(a => {
@@ -201,8 +203,9 @@ function accountsPage(mod, page, nav) {
         return btn;
       }));
     }).catch(e => clear(cards, h('p.error', 'Could not load accounts.'), h('p.muted', e.message)));
+  loadCards();
   return h('div.page.page-accounts', h('h2.page-title', 'Accounts'), h('p.muted.dash-sub', 'Pick an account to see its transactions. Double-click one for its details.'),
-    cards, heading, tx);
+    cards, bankCard(() => { loadCards(); tx.reload?.(); }), heading, tx);
 }
 
 // ───────────── Work panel (the Map module's page in the Work panel) ─────────────

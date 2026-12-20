@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Run right before committing a build, AFTER `git pull --rebase origin main`.
-# Sets APP_BUILD in old/index.html (the old app; the new one is next/) and the "Current build" line in CLAUDE.md to today's date + (highest N on main) + 1,
-# so two sessions never ship the same number. Prints the new build.
+# Sets APP_BUILD in next/js/config.js and the "Current build" line in CLAUDE.md to next-<today>.<N>, where N is one more
+# than the highest number on main for today, so two sessions never ship the same number. Prints the new build.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 git fetch -q origin main
-main_n=$(git show origin/main:old/index.html | sed -n "s/.*const APP_BUILD = '[0-9-]*\.\([0-9]*\)'.*/\1/p" | head -1)
-here_n=$(sed -n "s/.*const APP_BUILD = '[0-9-]*\.\([0-9]*\)'.*/\1/p" old/index.html | head -1)
-n=$(( (main_n > here_n ? main_n : here_n) ))
-# only bump if this tree hasn't already moved past main
-if [ "$here_n" -le "$main_n" ]; then n=$((main_n + 1)); fi
-build="$(TZ=America/New_York date +%F).$n"
-sed -i "s/const APP_BUILD = '[^']*'/const APP_BUILD = '$build'/" old/index.html
+today="$(TZ=America/New_York date +%F)"
+num() { sed -n "s/.*APP_BUILD = 'next-$today\.\([0-9]*\)'.*/\1/p" | head -1; }
+main_n=$(git show origin/main:next/js/config.js | num); main_n=${main_n:-0}
+here_n=$(num < next/js/config.js); here_n=${here_n:-0}
+n=$(( here_n > main_n ? here_n : main_n + 1 ))
+build="next-$today.$n"
+sed -i "s/APP_BUILD = '[^']*'/APP_BUILD = '$build'/" next/js/config.js
 sed -i "s/Current build: \*\*[^*]*\*\*/Current build: **$build**/" CLAUDE.md
 echo "$build"

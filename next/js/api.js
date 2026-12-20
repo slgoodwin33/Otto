@@ -35,6 +35,37 @@ export async function signUp(email, password) {
   if (d.access_token) { save(fromToken(d)); return { confirmed: true }; }
   return { confirmed: false };   // email confirmation is on: the user confirms, then signs in
 }
+// Forgot password: Supabase emails a link that comes back here with #access_token=…&type=recovery.
+export async function sendPasswordReset(email) {
+  const back = location.origin + location.pathname;
+  await authCall(`recover?redirect_to=${encodeURIComponent(back)}`, { email });
+}
+// The recovery link signs you in for a moment so you can set a new password.
+export function takeRecoveryFromHash() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (p.get('type') !== 'recovery' || !p.get('access_token')) return false;
+  save({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'),
+    expires_at: Number(p.get('expires_at')) || Math.floor(Date.now() / 1000) + Number(p.get('expires_in') || 3600), user: null });
+  history.replaceState(null, '', location.pathname + location.search);
+  return true;
+}
+export async function setPassword(password) {
+  await ensureFresh();
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, { method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ password }) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.msg || d.error_description || d.message || `Could not set the password (${res.status})`);
+  if (d.email) save({ ...session, user: { id: d.id, email: d.email } });
+}
+
+// Edge Functions (bank sync etc.): POST JSON with the signed-in session.
+export async function callFunction(name, body = {}) {
+  await ensureFresh();
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `${name} failed (${res.status})`);
+  return data;
+}
+
 export function signOut() {
   const token = session?.access_token;
   save(null);
