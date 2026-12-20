@@ -6,10 +6,12 @@
 //     Shift-tap selects a range; selected records light up yellow on the map
 //   • toolbar: N selected · Zoom to selected · Show selected only · Clear · Map extent
 //   • open a record: the row's Open button, or double-tap the row (opens in the right panel)
+//   • Columns menu: every field of the record type can be turned on (the layer loads them all); remembered per record type
 import { h, clear, icon, money, date, dateTime, toast } from '../util.js';
 import * as M from '../map.js';
 import { SOURCES, titleOf, valueOf } from '../sources.js';
 import { routeFor } from '../modules.js';
+import { extraColumns, jsonText, loadOn, saveOn, columnPicker } from './columns.js';
 
 let current = null;
 let unsub = [];
@@ -17,10 +19,11 @@ let extentOnly = false, selectedOnly = false;
 let sort = null;   // { key, dir }
 let selected = new Set();   // record ids (strings) of the current layer
 let anchor = null;          // last row picked, for Shift ranges
+let pickerOpen = false;     // the Columns menu stays open across redraws
 const LS_COLS = 'otto.next.cols.';
 
 export function openAttributeTable(key, nav) {
-  if (key !== current) { selected = new Set(); anchor = null; selectedOnly = false; sort = null; }
+  if (key !== current) { selected = new Set(); anchor = null; selectedOnly = false; sort = null; pickerOpen = false; }
   current = key;
   const drawer = document.getElementById('attrTable');
   drawer.hidden = false;
@@ -41,11 +44,13 @@ export function closeAttributeTable() {
 function fmt(type, v) {
   if (v == null || v === '') return '';
   if (type === 'money') return money(v);
+  if (type === 'dollars') return money(Math.round(Number(v) * 100));
   if (type === 'date') return date(v);
   if (type === 'datetime') return dateTime(v);
   if (type === 'bool') return v ? 'Yes' : 'No';
   if (type === 'num') return Number(v).toLocaleString();
-  if (typeof v === 'object') return v.name || v.title || '';
+  if (type === 'json') return jsonText(v);
+  if (typeof v === 'object') return v.name || v.title || jsonText(v);
   return String(v);
 }
 
@@ -56,14 +61,16 @@ function centerOf(g) {
   return pts[Math.floor(pts.length / 2)] || null;
 }
 
-// Column order: the source's fields (title first), in the order he dragged them to.
-function columns(src) {
-  const all = [{ key: src.title, label: src.fields.find(f => f.key === src.title)?.label || 'Name', type: 'text', title: true },
+// Columns: the source's fields (title first), then every other field the rows carry; in the order he dragged them to.
+// The source's fields are on by default; the Columns menu turns any other on.
+function columns(src, rows) {
+  const base = [{ key: src.title, label: src.fields.find(f => f.key === src.title)?.label || 'Name', type: 'text', title: true },
     ...src.fields.filter(f => f.key !== src.title)];
+  const all = [...base, ...extraColumns(rows, base.concat(src.fallbackTitle ? [{ key: src.fallbackTitle }] : []), src.select)];
   let order = [];
   try { order = JSON.parse(localStorage.getItem(LS_COLS + src.key) || '[]'); } catch { /* ignore */ }
   const rank = k => { const i = order.indexOf(k); return i < 0 ? 1e3 + all.findIndex(c => c.key === k) : i; };
-  return all.sort((a, b) => rank(a.key) - rank(b.key));
+  return { all: all.sort((a, b) => rank(a.key) - rank(b.key)), defaults: base.filter(c => !c.title).map(c => c.key) };
 }
 function saveOrder(src, cols) { try { localStorage.setItem(LS_COLS + src.key, JSON.stringify(cols.map(c => c.key))); } catch { /* ignore */ } }
 
@@ -79,13 +86,15 @@ function draw(drawer, nav) {
   let rows = all;
   if (extentOnly && layer.spatial) rows = rows.filter(r => M.inView(geoms.get(String(r.id))));
   if (selectedOnly) rows = rows.filter(r => selected.has(String(r.id)));
-  const cols = columns(src);
+  const { all: allCols, defaults } = columns(src, all);
+  const onKeys = loadOn('attr.' + src.key, defaults);
+  const cols = allCols.filter(c => c.title || onKeys.includes(c.key));
   if (sort) {
     const f = cols.find(x => x.key === sort.key);
     rows = [...rows].sort((a, b) => {
       const x = f?.title ? titleOf(src, a) : valueOf(a, sort.key), y = f?.title ? titleOf(src, b) : valueOf(b, sort.key);
       if (x == null || x === '') return 1; if (y == null || y === '') return -1;
-      const c = ['num', 'money'].includes(f?.type) ? Number(x) - Number(y) : String(x).localeCompare(String(y), undefined, { numeric: true });
+      const c = ['num', 'money', 'dollars'].includes(f?.type) ? Number(x) - Number(y) : String(x).localeCompare(String(y), undefined, { numeric: true });
       return sort.dir === 'asc' ? c : -c;
     });
   }
@@ -122,7 +131,7 @@ function draw(drawer, nav) {
   const moveCol = (from, to) => {
     if (to < 0 || to >= cols.length || from === to) return;
     const [c] = cols.splice(from, 1); cols.splice(to, 0, c);
-    saveOrder(src, cols); redraw();
+    saveOrder(src, [...cols, ...allCols.filter(x => !cols.includes(x))]); redraw();
     drawer.querySelector(`th[data-col="${CSS.escape(c.key)}"] .sort`)?.focus();
   };
   const th = (c, i) => {
@@ -172,6 +181,8 @@ function draw(drawer, nav) {
     h('div.attr-head',
       icon('table', 16), sel,
       h('span.count', { 'aria-live': 'polite' }, count),
+      columnPicker({ columns: allCols.filter(c => !c.title), on: onKeys, defaults, open: pickerOpen, onToggle: o => { pickerOpen = o; },
+        onChange: keys => { saveOn('attr.' + src.key, keys, defaults); redraw(); } }),
       h('span.spacer'),
       h('div.attr-tools', { role: 'group', 'aria-label': 'Selection' },
         h('button.btn.sm.ghost', { type: 'button', disabled: !selGeoms.length, onClick: () => M.fitGeometries(selGeoms) }, icon('fit', 14), 'Zoom to selected'),

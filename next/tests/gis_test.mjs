@@ -250,6 +250,14 @@ try {
   await page.click('.record-head .rp-close');
   await page.selectOption('#attrTable select', { label: 'Purchases' });
   await page.waitForSelector('#attrTable tbody tr:has-text("ZZ Market Basket")');
+  // Columns menu: every field of the layer, remembered per record type
+  ok(calls.some(c => c.path.endsWith('/transactions') && c.query.limit === '2000' && c.query.select.startsWith('*,')), 'layers load every field (select=* plus embeds)');
+  await page.click('#attrTable .colpick > summary');
+  await page.check('#attrTable .colpick-menu input[aria-label="Show column Code"]');
+  await page.waitForSelector('#attrTable thead th[data-col=code]');
+  ok((await text('#attrTable tbody')).includes('TX-00011'), 'the attribute table Columns menu turns on any field');
+  await page.keyboard.press('Escape');
+  ok(JSON.parse(await page.evaluate(() => localStorage.getItem('otto.next.colsOn.attr.transactions'))).includes('code'), 'the choice is remembered for Purchases');
   await page.check('#attrExtent');
   await page.evaluate(() => window.__ottoMap.jumpTo({ center: [-71.5, 43.5], zoom: 14 }));
   await page.waitForSelector('#attrTable p:has-text("Nothing in the map extent")');

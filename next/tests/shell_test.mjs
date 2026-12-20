@@ -43,7 +43,7 @@ try {
   ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Map. Show all modules', 'the menu button names the module');
   await page.click('#ottoMenuBtn');
   const mods = await page.$$eval('#modMenu .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Docs,More,Admin', `module menu: ${mods.join(' · ')}`);
+  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Places,Admin', `module menu: ${mods.join(' · ')}`);
   ok(await page.getAttribute('#modMenu .modtab[data-mod=map]', 'aria-current') === 'page', 'Map is current');
   ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'map', 'opening the menu focuses the current module');
   await page.keyboard.press('ArrowDown');
@@ -113,6 +113,26 @@ try {
   await page.click('th:has-text("Amount") .sort');
   await page.waitForTimeout(200);
   ok(calls.some(c => c.path.endsWith('/transactions') && c.query.order?.startsWith('amount_cents')), 'sorting asks the server');
+  ok(calls.filter(c => c.path.endsWith('/transactions')).pop()?.query.select.startsWith('*,'), 'tables load every field (select=* plus embeds)');
+  // Columns menu: every field, remembered
+  await page.click('.page-table .colpick > summary');
+  await page.waitForSelector('.colpick-menu input[aria-label="Show column Code"]');
+  ok(await page.$$eval('.colpick-menu input', i => i.length) > 6, 'the Columns menu lists more fields than the default columns');
+  await scan('columns-menu');
+  await shot('04b-columns-menu');
+  await page.check('.colpick-menu input[aria-label="Show column Code"]');
+  await page.waitForSelector('.page-table th:has-text("Code")');
+  ok((await text('.page-table table.data tbody')).includes('TX-00011'), 'turning a field on adds its column');
+  ok(await page.isVisible('.colpick-menu'), 'the menu stays open while picking');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.waitForSelector('.page-table table.data tbody tr');
+  ok(await page.isVisible('.page-table th:has-text("Code")'), 'the column choice is remembered');
+  await page.click('.page-table .colpick > summary');
+  await page.click('.colpick-menu button:has-text("Defaults")');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.page-table th')].some(t => t.textContent === 'Code'));
+  ok(true, 'Defaults puts the columns back');
+  await page.keyboard.press('Escape');
   await scan('transactions');
   await shot('04-transactions');
 
@@ -207,15 +227,36 @@ try {
   ok((await text('.history')).includes('Condition') && (await text('.history')).includes('fair'), 'History shows field changes from change_log');
   await page.click('.record-tab:has-text("Attachments")');
   await page.waitForSelector('[role=tabpanel]:not([hidden]) a:has-text("ZZ Jetta title")');
-  ok(true, 'the Jetta\'s title document is an attachment');
+  ok(await page.getAttribute('[role=tabpanel]:not([hidden]) a:has-text("ZZ Jetta title")', 'href') === '#/assets/all/document:1',
+    'the Jetta\'s title document is an attachment, opened over the page he is on (no Docs module)');
   await page.click('.record-tab:has-text("Work")');
-  await page.waitForSelector('[role=tabpanel]:not([hidden]) h3:has-text("Service log")');
-  ok(true, 'vehicle service log on the Work tab');
+  await page.waitForSelector('[role=tabpanel]:not([hidden]) table[aria-label="Service log"] tbody tr');
+  const svc = await text('[role=tabpanel]:not([hidden]) table[aria-label="Service log"]');
+  ok(svc.includes('ZZ oil') && svc.includes('135,000') && svc.includes('$65.00'), 'vehicle service log on the Work tab (date, service, odometer, cost)');
+  await scan('vehicle-work');
+  await shot('11b-vehicle-work');
   await page.click('.record-tab:has-text("Details")');
   await page.click('.record-head .rp-close');
   await page.goto('http://localhost:8765/index.html#/assets/all');
   await page.waitForSelector('table.data tbody tr');
   ok(await page.evaluate(() => document.body.dataset.view) === 'page' && await page.isHidden('#sheetHandle') && await page.isHidden('#sideRail'), 'Assets is a full page (no sheet handle, no button panel)');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Assets', 'Assets has one tab');
+  await page.waitForSelector('.page-table .above .kpi');
+  ok((await text('.page-table .above')).includes('Estimated value'), 'the inventory\'s key numbers sit above the table');
+  // Closet is a saved filter
+  await page.click('.seg-btn:has-text("Closet")');
+  await page.waitForFunction(() => document.querySelectorAll('table.data tbody tr').length === 1 && document.querySelector('table.data tbody').textContent.includes('ZZ Tee'));
+  ok(calls.some(c => c.path.endsWith('/v_asset_inventory') && c.query.asset_class === 'eq.Clothing'), 'Closet filters to clothing');
+  ok((await text('table.data')).includes('ZZ Tee') && await page.isVisible('table.data th:has-text("Condition")'), 'Closet shows its own columns (condition, color)');
+  ok((await page.evaluate(() => location.hash)) === '#/assets/closet', 'the address follows the saved filter');
+  await scan('closet');
+  await shot('11c-closet');
+  await page.goto('http://localhost:8765/index.html#/assets/closet');
+  await page.waitForFunction(() => document.querySelector('.seg-btn[aria-pressed=true]')?.textContent === 'Closet');
+  ok(true, 'an old Closet link opens Assets with the Closet filter');
+  await page.goto('http://localhost:8765/index.html#/assets/vehicle');
+  await page.waitForSelector('table.data tbody tr');
+  ok((await page.$eval('.pagetab[aria-current=page]', a => a.textContent)) === 'Assets', 'an old Vehicle log link lands on Assets');
 
   // Plan
   await page.goto('http://localhost:8765/index.html#/plan/today');
@@ -232,20 +273,66 @@ try {
   // Body
   await page.goto('http://localhost:8765/index.html#/body');
   await page.waitForSelector('.page-dash .kpi');
-  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Workouts,Sleep,Daily', 'Body tabs');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Workouts,Health', 'Body tabs: Overview, Workouts, Health');
   await page.waitForSelector('.page-dash figure.chart');
   ok(/Steps/.test(await page.$$eval('.page-dash .chart-title', a => a.map(x => x.textContent).join(' | '))), 'Body trends on the Overview');
   await scan('body');
   await shot('13-body');
-  await page.click('#pagetabs .pagetab:has-text("Sleep")');
+  await page.click('#pagetabs .pagetab:has-text("Health")');
+  await page.waitForSelector('.page-tables .seg-btn');
+  ok((await page.$$eval('.page-tables .seg-btn', b => b.map(x => x.textContent))).join(',') === 'Daily,Sleep', 'Health holds Daily and Sleep');
   await page.waitForSelector('table.data tbody tr');
-  ok((await text('table.data tbody')).includes('7h 00m'), 'Sleep table shows hours and minutes');
-  await scan('sleep');
+  ok((await text('table.data tbody')).includes('8,000'), 'Health opens on the daily table');
+  await page.click('.seg-btn:has-text("Sleep")');
+  await page.waitForFunction(() => document.querySelector('table.data tbody')?.textContent.includes('7h 00m'));
+  ok(true, 'Sleep table shows hours and minutes');
+  ok((await page.evaluate(() => location.hash)) === '#/body/sleep' && await page.isVisible('.page-tables .above figure.chart'), 'the address follows; the sleep chart sits above it');
+  await scan('health');
+  await shot('13b-health');
+  await page.goto('http://localhost:8765/index.html#/body/health/sleep:30');
+  await page.waitForSelector('.record-title');
+  ok((await page.$eval('.seg-btn[aria-pressed=true]', b => b.textContent)) === 'Sleep', 'a sleep record link opens Health on the Sleep table');
+  await page.click('.record-head .rp-close');
+
+  // Kitchen: Shopping (list, pantry, foods) and Recipes (with the meal log)
+  await page.goto('http://localhost:8765/index.html#/kitchen');
+  await page.waitForSelector('.page-tables .seg-btn');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Shopping,Recipes', 'Kitchen tabs: Shopping, Recipes');
+  ok((await page.$$eval('.page-tables .seg-btn', b => b.map(x => x.textContent))).join(',') === 'Shopping list,Pantry,Foods', 'Shopping holds the list, Pantry and Foods');
+  await page.waitForSelector('.page-tables .above .kpi');
+  ok((await text('.page-tables .above')).includes('To buy'), 'Kitchen\'s key numbers sit above Shopping');
+  await scan('shopping');
+  await shot('14-shopping');
+  await page.goto('http://localhost:8765/index.html#/kitchen/pantry');
+  await page.waitForFunction(() => document.querySelector('.seg-btn[aria-pressed=true]')?.textContent === 'Pantry');
+  ok((await page.$eval('.pagetab[aria-current=page]', a => a.textContent)) === 'Shopping', 'an old Pantry link opens Shopping › Pantry');
+  await page.click('#pagetabs .pagetab:has-text("Recipes")');
+  await page.waitForSelector('.page-tables .seg-btn:has-text("Meal log")');
+  ok((await page.$$eval('.page-tables .seg-btn', b => b.map(x => x.textContent))).join(',') === 'Recipes,Meal log', 'Recipes holds the meal log');
+  await page.goto('http://localhost:8765/index.html#/kitchen/shopping');
+  await page.waitForFunction(() => document.querySelector('.seg-btn[aria-pressed=true]')?.textContent);
+  await page.click('#pagetabs .pagetab:has-text("Recipes")');
+  await page.click('.seg-btn:has-text("Meal log")');
+  await page.click('#pagetabs .pagetab:has-text("Shopping")');
+  await page.click('#pagetabs .pagetab:has-text("Recipes")');
+  await page.waitForFunction(() => document.querySelector('.seg-btn[aria-pressed=true]')?.textContent === 'Meal log');
+  ok(true, 'a tab reopens on the table he picked last');
+
+  // Places (was More): Places (with Zones) and Visits
+  await page.goto('http://localhost:8765/index.html#/more');
+  await page.waitForSelector('.page-tables .seg-btn');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Places,Visits', 'an old More link opens Places: Places, Visits');
+  ok((await page.$$eval('.page-tables .seg-btn', b => b.map(x => x.textContent))).join(',') === 'Places,Zones', 'Places holds Zones');
+  await page.waitForSelector('table.data tbody tr');
+  ok((await text('table.data')).includes('ZZ Home'), 'Places lists places');
+  await scan('places');
+  await shot('15-places');
 
   // People, empty state, settings
   await page.goto('http://localhost:8765/index.html#/people');
   await page.waitForSelector('table.data tbody tr .avatar');
   ok((await text('table.data')).includes('zz.alex@example.com'), 'People opens on the contacts list');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Contacts,Gifts', 'People tabs: Contacts, Gifts (no Interactions)');
   await scan('contacts');
   await page.goto('http://localhost:8765/index.html#/body/workouts');
   await page.waitForSelector('.empty:not([hidden])');

@@ -28,7 +28,7 @@ function recentList(rows, label, href, sub) {
 }
 
 export function renderDashboard(name, nav) {
-  const fn = { money: moneyDash, health: healthDash, kitchen: kitchenDash, assets: assetsDash }[name];
+  const fn = { money: moneyDash, health: healthDash }[name];
   return fn ? fn(nav) : h('p.muted', 'No dashboard.');
 }
 
@@ -151,52 +151,6 @@ const sleepBars = (nights, byNight) => bars('Sleep, last 14 nights (hours asleep
   label: `Night of ${date(d)}`, value: (byNight.get(d) || 0) / 60, tick: dayTick(d, 2, i, nights.length) })),
   { fmt: v => hm(v * 60), goal: 8, color: 'var(--chart-3)' });
 
-// ───────────── Kitchen ─────────────
-function kitchenDash() {
-  const { root, body } = shell('Kitchen');
-  Promise.all([
-    select('pantry_items', { select: 'status,storage:location' }),
-    select('meal_log', { select: 'kind,eaten_on', eaten_on: `gte.${daysAgo(29)}` }),
-    countRows('recipes'),
-    countRows('grocery_list_items', { checked: 'is.false' })
-  ]).then(([{ data: pantry }, { data: meals }, recipes, shop]) => {
-    const tally = (rows, key) => [...rows.reduce((m, r) => m.set(r[key] || 'other', (m.get(r[key] || 'other') || 0) + 1), new Map())]
-      .map(([label, value]) => ({ label: label.replace(/_/g, ' '), value })).sort((a, b) => b.value - a.value);
-    clear(body,
-      kpis([{ label: 'Recipes', value: n0(recipes) }, { label: 'Pantry items', value: n0(pantry.length) },
-        { label: 'Low or out', value: n0(pantry.filter(p => !['have', 'in_stock'].includes(p.status)).length), tone: 'warn' }, { label: 'To buy', value: n0(shop) }]),
-      h('div.dash-grid',
-        card(null, hbars('Meals, last 30 days, by kind', tally(meals, 'kind'))),
-        card(null, hbars('Pantry by where it is kept', tally(pantry, 'storage'))),
-        card(null, hbars('Pantry by status', tally(pantry, 'status')))));
-    if (!pantry.length && !meals.length && !recipes) emptyNote(body, 'kitchen data');
-  }).catch(e => fail(body, e));
-  return root;
-}
-
-// ───────────── Assets ─────────────
-function assetsDash(nav) {
-  const { root, body } = shell('Assets', 'Portfolio › Asset class › Asset group › Asset type › Asset');
-  Promise.all([
-    select('v_asset_inventory', { select: 'id,asset_class,asset_type,estimated_value', status: 'eq.owned', limit: 5000 })
-      .then(r => ({ data: r.data.map(a => ({ ...a, asset_group: a.asset_class, estimated_value_cents: Math.round(Number(a.estimated_value || 0) * 100) })) })),
-    countRows('asset_portfolios')
-  ]).then(([{ data: assets }, portfolios]) => {
-    const by = (key, val) => [...assets.reduce((m, a) => m.set(a[key] || 'Unclassified', (m.get(a[key] || 'Unclassified') || 0) + val(a)), new Map())]
-      .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
-    const value = assets.reduce((s, a) => s + (a.estimated_value_cents || 0), 0);
-    clear(body,
-      kpis([{ label: 'Assets', value: n0(assets.length) }, { label: 'Estimated value', value: cents0(value) },
-        { label: 'Asset classes', value: n0(new Set(assets.map(a => a.asset_group)).size) }, { label: 'Portfolios', value: n0(portfolios) }]),
-      h('div.dash-grid',
-        card(null, hbars('Assets per class', by('asset_group', () => 1), { onPick: () => nav('#/assets/all') })),
-        card(null, hbars('Value per class', by('asset_group', a => a.estimated_value_cents || 0), { fmt: cents0 })),
-        card(null, hbars('Largest asset groups', by('asset_type', () => 1), { max: 10 }))));
-    if (!assets.length) emptyNote(body, 'assets');
-  }).catch(e => fail(body, e));
-  return root;
-}
-
 // ───────────── Plan › Today ─────────────
 export function renderToday() {
   const today = localToday();
@@ -242,6 +196,17 @@ export function renderAbove(name) {
             { label: 'Average deep', value: hm(avg(data.map(s => s.deep_min))) || '–' },
             { label: 'Average REM', value: hm(avg(data.map(s => s.rem_min))) || '–' }])));
       }).catch(() => box.remove());
-  }
+  } else if (name === 'kitchen') {   // Kitchen has two tabs and no Overview (Dec 20): its key numbers sit above Shopping
+    Promise.all([countRows('grocery_list_items', { checked: 'is.false' }), select('pantry_items', { select: 'status' }), countRows('recipes')])
+      .then(([shop, { data: pantry }, recipes]) => clear(box, kpis([{ label: 'To buy', value: n0(shop) }, { label: 'Pantry items', value: n0(pantry.length) },
+        { label: 'Low or out', value: n0(pantry.filter(p => !['have', 'in_stock'].includes(p.status)).length), tone: 'warn' }, { label: 'Recipes', value: n0(recipes) }])))
+      .catch(() => box.remove());
+  } else if (name === 'assets') {   // Assets is one tab (Dec 20): the inventory's key numbers sit above it
+    Promise.all([select('v_asset_inventory', { select: 'asset_class,estimated_value', status: 'eq.owned', limit: 5000 }), countRows('asset_portfolios')])
+      .then(([{ data }, portfolios]) => clear(box, kpis([{ label: 'Assets', value: n0(data.length) },
+        { label: 'Estimated value', value: cents0(data.reduce((s, a) => s + Math.round(Number(a.estimated_value || 0) * 100), 0)) },
+        { label: 'Asset classes', value: n0(new Set(data.map(a => a.asset_class || 'Unclassified')).size) }, { label: 'Portfolios', value: n0(portfolios) }])))
+      .catch(() => box.remove());
+  } else box.remove();
   return box;
 }

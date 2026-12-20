@@ -9,6 +9,7 @@ import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
 import { bankCard } from './banks.js';
+import { allSelect, extraColumns, jsonText, loadOn, saveOn, columnPicker } from './columns.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
@@ -18,6 +19,7 @@ export function renderPage(mod, page, nav) {
     case 'today': return renderToday();
     case 'accounts': return accountsPage(mod, page, nav);
     case 'table': return tablePage(mod, page, nav);
+    case 'tables': return tablesPage(mod, page, nav);
     case 'layers': return launcherPage(nav);
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
@@ -67,29 +69,57 @@ function cell(row, col) {
     case 'miles': return h('td.num', miles(v));
     case 'tel': return h('td.nowrap', v ? h('a', { href: `tel:${String(v).replace(/[^\d+]/g, '')}`, onClick: e => e.stopPropagation() }, v) : '');
     case 'email': return h('td', v ? h('a', { href: `mailto:${v}`, onClick: e => e.stopPropagation() }, v) : '');
-    default: return h('td', v == null ? '' : String(v));
+    case 'json': { const t = jsonText(v); return h('td.clip', { title: t.length > 40 ? t : null }, t); }
+    default: { const t = v == null ? '' : String(v); return t.length > 60 ? h('td.clip', { title: t }, t) : h('td', t); }
   }
 }
 
 // opts.fixed: extra PostgREST filters set by the page around the table (Accounts → its transactions).
+// opts.colKey: where the column choice is kept (defaults to module.page). Every field of the table is loaded (select=*,
+// plus the declared embeds); the declared columns show first and the Columns menu turns any other field on.
 function tablePage(mod, page, nav, opts = {}) {
-  const state = { q: '', order: page.order, filterVal: '', rows: [], total: null, offset: 0, fixed: opts.fixed || {} };
+  const urlKey = location.hash.replace(/^#\/?/, '').split('/')[1];
+  const state = { q: '', order: page.order, filterVal: '', rows: [], total: null, offset: 0, fixed: opts.fixed || {},
+    saved: page.saved?.find(s => s.key === urlKey) || null, extra: [], pickerOpen: false };
   const body = h('tbody');
   const countEl = h('span.count', { 'aria-live': 'polite' });
   const more = h('button.btn.ghost', { type: 'button', hidden: true, onClick: () => load(true) }, 'Load more');
   const emptyEl = h('div.empty', { hidden: true });
-  const thead = h('thead', h('tr', page.columns.map(col => {
-    const th = h('th', { scope: 'col', class: ['money', 'num'].includes(col.type) ? 'num' : '' },
-      h('button.sort', { type: 'button', onClick: () => sortBy(col) }, col.label));
-    return th;
-  })));
+  const thead = h('thead');
+  const pickerSlot = h('span.colpick-slot');
+  const selectAll = page.allFields === false ? page.select : allSelect(page.select, page.allSelect);
+
+  // ── columns: declared + every other field the rows carry; which are on is remembered per table (and per saved filter)
+  const colKey = () => `${opts.colKey || `${mod.key}.${page.key}`}${state.saved ? '.' + state.saved.key : ''}`;
+  const allCols = () => [...page.columns, ...state.extra];
+  const defaults = () => state.saved?.columns || page.columns.map(c => c.key);
+  let onKeys = loadOn(colKey(), defaults());
+  const visible = () => { const on = new Set(onKeys); const cols = allCols().filter(c => on.has(c.key)); return cols.length ? cols : page.columns; };
+
+  function drawHead() {
+    const cur = state.order.split(',')[0];
+    clear(thead, h('tr', visible().map(col => {
+      const sortable = col.type !== 'ref' && col.type !== 'json' && col.type !== 'count';
+      const sorted = cur.startsWith(`${col.key}.`) ? (cur.includes('.asc') ? 'ascending' : 'descending') : 'none';
+      return h('th', { scope: 'col', class: ['money', 'num', 'dollars'].includes(col.type) ? 'num' : '', 'aria-sort': sortable ? sorted : null },
+        sortable ? h('button.sort', { type: 'button', onClick: () => sortBy(col) }, col.label) : col.label);
+    })));
+  }
+  function drawPicker() {
+    clear(pickerSlot, columnPicker({ columns: allCols(), on: onKeys, defaults: defaults(), open: state.pickerOpen,
+      onToggle: o => { state.pickerOpen = o; },
+      onChange: keys => {
+        onKeys = keys; saveOn(colKey(), keys, defaults());
+        const focusLabel = document.activeElement?.getAttribute('aria-label');
+        drawPicker(); drawHead(); render(state.rows, false);
+        if (focusLabel) [...pickerSlot.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === focusLabel)?.focus();
+      } }));
+  }
 
   function sortBy(col) {
-    if (col.type === 'ref') return;   // embedded columns can't be sorted server-side
     const cur = state.order.split(',')[0];
-    state.order = cur === `${col.key}.asc` ? `${col.key}.desc.nullslast` : `${col.key}.asc.nullslast`;
-    thead.querySelectorAll('th').forEach((th, i) => th.setAttribute('aria-sort',
-      page.columns[i] === col ? (state.order.includes('.asc') ? 'ascending' : 'descending') : 'none'));
+    state.order = cur === `${col.key}.asc.nullslast` || cur === `${col.key}.asc` ? `${col.key}.desc.nullslast` : `${col.key}.asc.nullslast`;
+    drawHead();
     load(false);
   }
 
@@ -97,7 +127,7 @@ function tablePage(mod, page, nav, opts = {}) {
   async function load(append) {
     ctl?.abort(); ctl = new AbortController();
     if (!append) state.offset = 0;
-    const query = { select: page.select, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...(page.filter || {}), ...state.fixed };
+    const query = { select: selectAll, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...(page.filter || {}), ...(state.saved?.filter || {}), ...state.fixed };
     if (state.q && page.search?.length) {
       const term = state.q.replace(/[(),*]/g, ' ').trim();
       if (term) query.or = `(${page.search.map(k => `${k}.ilike.*${term}*`).join(',')})`;
@@ -109,6 +139,8 @@ function tablePage(mod, page, nav, opts = {}) {
       state.rows = append ? state.rows.concat(data) : data;
       state.total = total;
       state.offset = state.rows.length;
+      const extra = extraColumns(state.rows, page.columns, page.select);
+      if (extra.length !== state.extra.length || extra.some((c, i) => c.key !== state.extra[i]?.key)) { state.extra = extra; drawPicker(); drawHead(); }
       render(append ? data : state.rows, append);
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -119,16 +151,18 @@ function tablePage(mod, page, nav, opts = {}) {
 
   function render(rows, append) {
     if (!append) body.replaceChildren();
+    const cols = visible();
     for (const row of rows) {
       const id = row[page.idKey || 'id'];
       const tr = h('tr', { tabindex: page.entity ? '0' : null, class: page.entity ? 'clickable' : '' },
-        page.columns.map((col, i) => {
+        cols.map((col, i) => {
           const td = cell(row, col);
           if (i === 0 && page.avatar && row[page.avatar]) td.prepend(h('span.avatar', { 'aria-hidden': 'true' }, initials(row[page.avatar])));
           return td;
         }));
       if (page.entity && id != null) {
-        const open = () => nav(`#/${mod.key}/${page.key}/${page.entity}:${id}`);
+        // keep the address's own tab name (#/kitchen/pantry, #/assets/closet) so the table he is in stays put
+        const open = () => nav(`#/${mod.key}/${location.hash.replace(/^#\/?/, '').split('/')[1] || page.key}/${page.entity}:${id}`);
         tr.addEventListener('click', open);
         tr.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
         tr.dataset.id = id;
@@ -141,7 +175,7 @@ function tablePage(mod, page, nav, opts = {}) {
     emptyEl.hidden = state.rows.length > 0;
     if (!state.rows.length) clear(emptyEl, state.q || state.filterVal
       ? h('p', 'No rows match.')
-      : h('p', `No ${page.label.toLowerCase()} yet.`));
+      : h('p', `No ${(state.saved?.label || page.label).toLowerCase()} yet.`));
   }
 
   const search = page.search?.length
@@ -161,17 +195,82 @@ function tablePage(mod, page, nav, opts = {}) {
     }
   }
 
+  // Saved filters (Assets › Closet): a switch above the table; the address follows it (#/assets/closet), so it can be bookmarked.
+  let savedBar = null;
+  if (page.saved?.length) {
+    const pickSaved = sv => {
+      state.saved = sv; onKeys = loadOn(colKey(), defaults());
+      if (filterSel) { filterSel.value = ''; state.filterVal = ''; }   // a saved filter starts from all rows
+      savedBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === (sv?.key || ''))));
+      setTabKey(sv?.key || page.key);
+      drawPicker(); drawHead(); load(false);
+    };
+    savedBar = h('div.seg', { role: 'group', 'aria-label': 'Saved filters' },
+      [{ key: '', label: `All ${page.label.toLowerCase()}` }, ...page.saved].map(sv => h('button.seg-btn', { type: 'button', dataset: { key: sv.key },
+        'aria-pressed': String((state.saved?.key || '') === sv.key), onClick: () => pickSaved(sv.key ? sv : null) }, sv.label)));
+  }
+
   const layer = M.getCatalog().find(l => l.entity === page.entity && l.spatial);
+  drawHead(); drawPicker();
   load(false);
   const root = h('div.page.page-table',
     opts.noTitle || !page.above ? null : renderAbove(page.above),
-    h('div.toolbar', search, filterSel, h('span.spacer'), countEl,
+    savedBar,
+    h('div.toolbar', search, filterSel, h('span.spacer'), countEl, pickerSlot,
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
         onClick: () => { M.ensureLayers([layer.key]); M.fitKeys([layer.key]); } }, icon('map', 16), 'Map') : null),
-    h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
+    h('div.table-wrap', h('table.data.dense', { 'aria-label': state.saved?.label || page.label }, thead, body)),
     emptyEl, more);
   root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
+  root.select = key => {   // the router: same tab, another name (#/assets/closet ↔ #/assets/all)
+    if (!savedBar) return;
+    const sv = page.saved.find(s => s.key === key) || (key === page.key ? null : undefined);
+    if (sv !== undefined && sv !== state.saved) savedBar.querySelector(`[data-key="${sv?.key || ''}"]`)?.click();
+  };
   root.reload = () => load(false);
+  return root;
+}
+
+// The address names the table or saved filter he is on (#/kitchen/pantry, #/assets/closet); a record stays in it.
+function setTabKey(key) {
+  const parts = location.hash.split('/');
+  if (parts.length < 2 || parts[2] === key) return;
+  parts[2] = key;
+  history.replaceState(null, '', parts.join('/'));
+}
+
+// A tab that holds several tables (Body › Health: Daily and Sleep; Kitchen › Shopping: list, Pantry, Foods; Recipes: recipes
+// and the meal log; Places: places and zones). A switch picks the table; the address follows it (#/kitchen/pantry), and the
+// last one he picked is where the tab opens next time. A record link (#/body/health/sleep:30) opens on its own table.
+const LS_SECTION = 'otto.next.section.';
+function tablesPage(mod, page, nav) {
+  const [, urlKey, rec] = location.hash.replace(/^#\/?/, '').split('/');
+  const recEntity = rec?.includes(':') ? rec.split(':')[0] : null;
+  let stored = null;
+  try { stored = localStorage.getItem(LS_SECTION + `${mod.key}.${page.key}`); } catch { /* ignore */ }
+  const first = page.sections.find(s => s.key === urlKey && urlKey !== page.key)
+    || (recEntity && page.sections.find(s => s.entity === recEntity))
+    || page.sections.find(s => s.key === stored) || page.sections[0];
+  const slot = h('div.section-slot');
+  let shown = null;
+  const show = (sec, user) => {
+    shown = sec;
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === sec.key)));
+    clear(slot, tablePage(mod, { ...sec, key: page.key }, nav, { colKey: `${mod.key}.${page.key}.${sec.key}` }));
+    if (user) {
+      try { localStorage.setItem(LS_SECTION + `${mod.key}.${page.key}`, sec.key); } catch { /* ignore */ }
+      setTabKey(sec.key);
+      document.title = `${sec.label} · Otto`;
+    }
+  };
+  const bar = h('div.seg', { role: 'group', 'aria-label': `${page.label} tables` },
+    page.sections.map(sec => h('button.seg-btn', { type: 'button', dataset: { key: sec.key }, 'aria-pressed': 'false', onClick: () => show(sec, true) }, sec.label)));
+  show(first, false);
+  const root = h('div.page.page-tables', page.above ? renderAbove(page.above) : null, bar, slot);
+  root.select = key => {   // the router: #/kitchen/pantry while on Shopping
+    const sec = page.sections.find(s => s.key === key);
+    if (sec && sec !== shown) show(sec, false);
+  };
   return root;
 }
 

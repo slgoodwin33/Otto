@@ -2,8 +2,8 @@
 // iPad/desktop (drag to move, drag the corner to resize), a sheet on iPhone. It stays open and swaps record when
 // another dot is clicked. Four tabs:
 //   Details      every filled field (an asset's own type fields too)
-//   Work         linked tasks (asset, project, activity, automation) and service records
-//   Attachments  documents and 3D models on the record
+//   Work         linked tasks (asset, project, activity, automation) and a vehicle's service log
+//   Attachments  documents and 3D models on the record (there is no Docs module: documents live here, Dec 20)
 //   History      field-by-field changes from public.change_log
 import { h, clear, icon, humanize, money, date, dateTime, toast } from '../util.js';
 import { select, downloadBlob } from '../api.js';
@@ -71,9 +71,12 @@ async function workTab(entity, id, row) {
   const jobs = [];
   if (entity === 'asset') {
     jobs.push(tasks('Tasks on this asset', { asset_id: `eq.${id}` }, 'No tasks on this asset.'));
-    jobs.push(safe(select('vehicle_services', { select: 'id,service_on,kind,description,cost_cents', asset_id: `eq.${id}`, order: 'service_on.desc', limit: 50 }))
-      .then(rows => { if (rows?.length) parts.push(h('section.block', h('h3', 'Service log'),
-        list(rows, v => link('vehicle_service', v.id, `${date(v.service_on)} ${humanize(v.kind || 'service')}`, [v.description, v.cost_cents ? money(v.cost_cents) : null].filter(Boolean).join(' · ')), ''))); }));
+    // The vehicle service log lives on the vehicle (Dec 20: no Vehicle log tab). Always shown for vehicles; on any other
+    // asset only when it has service records.
+    const isVehicle = row.asset_class === 'Vehicle';
+    jobs.push(safe(select('vehicle_services', { select: 'id,service_on,kind,description,odometer_miles,cost_cents,shop,next_due_on,next_due_miles',
+      asset_id: `eq.${id}`, order: 'service_on.desc', limit: 200 }))
+      .then(rows => { if (rows?.length || isVehicle) parts.push(serviceLog(rows)); }));
   } else if (entity === 'project') jobs.push(tasks('Tasks in this project', { project_id: `eq.${id}` }, 'No tasks in this project.'));
   else if (entity === 'activity') jobs.push(tasks('Tasks of this activity', { activity_id: `eq.${id}` }, 'No tasks with this activity yet.'));
   else if (entity === 'automation') {
@@ -87,6 +90,24 @@ async function workTab(entity, id, row) {
   } else parts.push(h('p.muted', 'No linked work for this kind of record.'));
   await Promise.all(jobs);
   return parts;
+}
+
+function serviceLog(rows) {
+  if (rows == null) return h('section.block', h('h3', 'Service log'), h('p.muted', 'Service log unavailable.'));
+  if (!rows.length) return h('section.block', h('h3', 'Service log'), h('p.muted', 'No service records for this vehicle yet.'));
+  const spent = rows.reduce((s, v) => s + (v.cost_cents || 0), 0);
+  const next = rows.find(v => v.next_due_on || v.next_due_miles);
+  return h('section.block', h('h3', `Service log · ${rows.length}`),
+    h('p.muted.small', [spent ? `${money(spent)} spent` : null, next ? `next due ${[next.next_due_on ? date(next.next_due_on) : null,
+      next.next_due_miles ? `${Number(next.next_due_miles).toLocaleString()} mi` : null].filter(Boolean).join(' or ')}` : null].filter(Boolean).join(' · ') || null),
+    h('div.table-wrap', h('table.data.dense', { 'aria-label': 'Service log' },
+      h('thead', h('tr', ['Date', 'Service', 'Odometer', 'Cost', 'Shop'].map((l, i) => h('th', { scope: 'col', class: i === 2 || i === 3 ? 'num' : '' }, l)))),
+      h('tbody', rows.map(v => h('tr',
+        h('td.nowrap', h('a', { href: routeFor('vehicle_service', v.id) }, date(v.service_on) || 'No date')),
+        h('td', [humanize(v.kind || 'service'), v.description].filter(Boolean).join(' · ')),
+        h('td.num', v.odometer_miles != null ? Number(v.odometer_miles).toLocaleString() : ''),
+        h('td.num', money(v.cost_cents)),
+        h('td', v.shop || '')))))));
 }
 
 async function attachmentsTab(entity, id, row, quick3d, title) {
@@ -129,7 +150,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const meta = ENTITIES[entity];
   panel.hidden = false;
   document.body.classList.add('record-open');
-  const close = () => nav(closeHref);
+  const close = () => nav(typeof closeHref === 'function' ? closeHref() : closeHref);
   clear(panel,
     h('div.record-head',
       h('button.rp-grip', { type: 'button', title: 'Drag to move. Arrow keys move, Shift + arrows resize.',

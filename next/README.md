@@ -26,7 +26,7 @@ Otto, built around the map. Since Dec 20 it is the only version (the old one-fil
 └────────────┴───────────────────────────────────────────────────────────────────────────────────┴──────────────┘
 ```
 Since next-2026-12-20.5 (Samuel, Dec 20): the **OTTO wordmark** (first O an accent ring, then TTO) is the module menu
-(Map · Money · Plan · Body · Kitchen · Assets · People · Docs · More · Admin; arrow keys, Home/End, Escape); the header holds
+(Map · Money · Plan · Body · Kitchen · Assets · People · Places · Admin; arrow keys, Home/End, Escape); the header holds
 the current module's pages. **Every module but Map is its own full page.** On the map, **one button panel** holds
 everything: Layers and Work on top (each opens its own left panel, one at a time; press the open one again, or the panel's ‹,
 for map only), then Basemaps, Locate, Fit all, 3D, Table. Since .6 it **floats on the map** (rounded card) beside the open
@@ -61,7 +61,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 ## Files
 | File | What |
 |---|---|
-| `js/modules.js` | **The app's structure**: modules → pages → table, columns, sort, search, filter, map layers; `ENTITIES` = every record type. Add a page here and it appears. |
+| `js/modules.js` | **The app's structure**: modules → pages → table, columns, sort, search, filter, map layers; `ENTITIES` = every record type. Add a page here and it appears. A page can hold several tables (`kind: 'tables'`) or offer saved filters (`saved`). |
 | `js/main.js` | Shell + router. Routes: `#/<module>/<page>[/<entity>:<id>]`. Back = one level up the address. |
 | `js/sources.js` | Record sources a layer can show (assets, tasks, transactions, visits, places, people, apartments, trips, flights, zones; table-only bills, subscriptions, projects…): table, select, fields, filters → PostgREST query. |
 | `js/map.js` | The map: layers from `map_sets` + `sources.js`, symbols, stacked-feature click, highlight, locate, fit, 2D↔3D, saved camera. |
@@ -70,7 +70,8 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
-| `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
+| `js/ui/dashboards.js` | Overview dashboards (Money, Health), Plan › Today, visuals above tables (last 14 nights; Kitchen and Assets key numbers). |
+| `js/ui/columns.js` | All fields + the Columns menu (which columns are on, remembered per table), for module tables and the attribute table. |
 | `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |

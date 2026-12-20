@@ -42,7 +42,7 @@ function parse() {
   const page = findPage(mod, pageKey);
   let record = null;
   if (rec && rec.includes(':')) { const [entity, id] = rec.split(':'); record = { entity, id }; }
-  return { mod, page, record };
+  return { mod, page, record, key: pageKey };
 }
 
 // ───────────── header ─────────────
@@ -87,8 +87,10 @@ function setTabs(mod, page) {
 }
 
 // ───────────── route ─────────────
+// Closing a record goes back to the address he is on, minus the record (it keeps #/kitchen/pantry or #/assets/closet).
+const withoutRecord = () => location.hash.split('/').slice(0, 3).join('/');
 function route() {
-  const { mod, page, record } = parse();
+  const { mod, page, record, key } = parse();
   const pageChanged = current.mod !== mod.key || current.page !== page.key;
   const isMap = mod.key === 'map';
   document.body.dataset.view = isMap ? 'map' : 'page';   // other modules get the whole page (Samuel, Dec 20)
@@ -108,9 +110,11 @@ function route() {
       M.getMap()?.resize();
     } else { closePopup(); els.panel.hidden = false; els.layers.hidden = true; els.panel.dataset.size = 'full'; }
   }
+  // the same tab under another of its names: a table inside it (#/kitchen/pantry) or a saved filter (#/assets/closet)
+  else if (key) pageRoot?.select?.(key);
   const recKey = record ? `${record.entity}:${record.id}` : null;
   if (recKey !== current.rec) {
-    if (record) openRecord(els.record, record.entity, record.id, nav, `#/${mod.key}/${page.key}`);
+    if (record) openRecord(els.record, record.entity, record.id, nav, withoutRecord);
     else closeRecord(els.record);
   }
   current = { mod: mod.key, page: page.key, rec: recKey };
@@ -223,7 +227,7 @@ async function boot() {
     if (e.key === 'Escape' && !els.basemaps.hidden) { const b = els.side.querySelector('[aria-controls=basemapPanel]'); toggleBasemaps(b, false); b.focus(); return; }
     if (e.key === 'Escape' && document.querySelector('.feat-pop') && !document.querySelector('dialog[open]')) { closePopup(); return; }
     if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && document.activeElement?.id !== 'globalSearch') {
-      const { mod, page } = parse(); nav(`#/${mod.key}/${page.key}`);
+      nav(withoutRecord());
     }
   });
 

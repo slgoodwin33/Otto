@@ -396,7 +396,7 @@ export async function loadLayer(key) {
   const ctl = new AbortController(); inflight.set(key, ctl);
   try {
     // work layers list every matching record (the table), and draw the ones with a location; layers are map-only
-    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer' }), { signal: ctl.signal });
+    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', allFields: true }), { signal: ctl.signal });
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
     fc.rows = rows || [];
     data.set(key, fc);

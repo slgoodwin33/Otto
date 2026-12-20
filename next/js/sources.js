@@ -5,6 +5,10 @@
 //
 // Field types: text · choice (values) · num · money (cents) · date · datetime · bool
 // A field key with a dot reads an embedded row (asset.item); filtering on it makes the embed !inner.
+// Map layers load every column (select=* plus the embeds; allSelect where a table has big internal columns), so the
+// attribute table can show any field (Dec 20).
+
+import { allSelect } from './ui/columns.js';
 
 const F = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 
@@ -76,6 +80,7 @@ export const SOURCES = {
   },
   zones: {
     label: 'Zones', group: 'Places', entity: 'zone', table: 'zones', title: 'name', select: 'id,code,name,notes,geojson', order: 'name.asc',
+    allSelect: 'id,code,name,notes,geojson,created_at',   // not geom (raw PostGIS; geojson is the same shape)
     geojson: 'geojson', fields: [F('name', 'Name')]
   },
   // ── table-only (no location) ──
@@ -99,6 +104,7 @@ export const SOURCES = {
   documents: {
     label: 'Documents', group: 'Docs', entity: 'document', table: 'documents', title: 'name',
     select: 'id,name,kind,issuer,issued_on,expires_on,tags,asset_id', order: 'name.asc',
+    allSelect: 'id,name,kind,number_last4,issuer,issued_on,expires_on,renew_reminder_days,tags,notes,file_path,mime_type,file_size,asset_id,vehicle_id,area_id,created_at',   // not the OCR text
     fields: [F('name', 'Name'), F('kind', 'Kind', 'choice'), F('issuer', 'Issuer'), F('expires_on', 'Expires', 'date')]
   },
   vehicle_services: {
@@ -172,8 +178,8 @@ function condParam(source, c) {
 }
 
 // PostgREST query for a source with conditions (all must hold). Spatial sources fetch only rows with a location.
-export function buildQuery(source, where = [], { limit = 2000, spatialOnly = true, extra = {} } = {}) {
-  let sel = source.select;
+export function buildQuery(source, where = [], { limit = 2000, spatialOnly = true, extra = {}, allFields = false } = {}) {
+  let sel = allFields ? allSelect(source.select, source.allSelect) : source.select;
   const q = { order: source.order, limit, ...(source.fixed || {}) };
   for (const c of where || []) {
     if (!c?.field || !c.op) continue;

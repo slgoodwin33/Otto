@@ -627,3 +627,25 @@ table.data input[type=checkbox] { width: 20px; height: 20px; vertical-align: mid
 .boot-fail h2 { margin: 0; }
 .boot-fail p { margin: 0; color: var(--text-secondary); max-width: 40ch; }
 .boot-fail .btn { justify-self: center; }
+
+/* ── Tabs tidy (Dec 20): a tab that holds several tables, saved filters, the Columns menu ── */
+.page-tables > .seg, .page-table > .seg { margin: 2px 0 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg .seg-btn { color: var(--ink); white-space: nowrap; font-size: 14px; }
+.page-tables .above { margin-bottom: 10px; }
+.colpick-slot { display: contents; }
+.colpick { position: relative; }
+.colpick > summary { list-style: none; gap: 6px; }
+.colpick > summary::-webkit-details-marker { display: none; }
+.colpick-n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.colpick-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: min(280px, calc(100vw - 24px)); max-height: min(60vh, 420px);
+  overflow-y: auto; padding: 6px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+.colpick-actions { display: flex; gap: 6px; padding: 2px 2px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.colpick-list { list-style: none; margin: 0; padding: 0; }
+.colpick-list label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px; border-radius: var(--radius-sm); cursor: pointer; color: var(--ink); font-size: 14px; }
+.colpick-list label:hover { background: var(--bg-hover); }
+.colpick-list input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.attr-head .colpick-menu { top: auto; bottom: calc(100% + 4px); }
+table.data td.clip { max-width: 240px; }
+@media (max-width: 899px) {   /* iPhone: the Columns menu rises from the bottom, full width */
+  .colpick-menu, .attr-head .colpick-menu { position: fixed; left: 12px !important; right: 12px !important; top: auto; bottom: 12px; width: auto; max-height: 60vh; z-index: 60; }
+}
