@@ -1,11 +1,13 @@
-// Shared left-panel parts (Samuel's spec, Dec 19: "same parts everywhere"). The Layers panel and the Work panel
-// are both built from these:
-//   • an Add form: what (a source, or an asset class) + conditions (all must hold) + name
-//   • groups (asset class for asset layers, else the source's area), each with a toggle for the whole group
-//   • a row per layer: toggle · symbol · name · count · table · ▸ (opens the style + filter editor)
-//   • saved sets: Layers › Saved views, Work › Workspaces (which layers are on + where the map is)
+// Shared left-panel parts (Samuel's spec, Dec 19: "same parts everywhere"; layout Dec 20 after his GIS app screenshots).
+// The Layers panel and the Work panel are both built from these, top to bottom:
+//   • a title bar with the collapse arrow
+//   • the saved-set picker (Layers › saved views, Work › workspaces) with a ⋯ menu (save as new, update, delete);
+//     a dot marks a set whose layers were changed since it was saved
+//   • a count row (Layers: "2 of 5 layers on"; Work: "Show on the map" for every work layer) and "Add layer"
+//   • collapsible groups (asset class, else the source's area), each with a tick for the whole group and on/total
+//   • a row per layer: tick · symbol · name + what it shows (its conditions) · count · style (sliders) · ⋯ (zoom, table, remove)
 import { h, clear, icon, toast } from '../util.js';
-import { select, insert, remove } from '../api.js';
+import { select, insert, update, remove } from '../api.js';
 import * as M from '../map.js';
 import { SOURCES, OPS, opsFor } from '../sources.js';
 import { openAttributeTable } from './attribute-table.js';
@@ -163,99 +165,202 @@ function editor(l, close) {
       } }, icon('trash', 14), 'Remove layer')));
 }
 
-// ───────────── saved sets (views / workspaces) ─────────────
-function savedSets(setKind, layerKind, label, hint) {
-  const root = h('section.saved-sets');
-  let rows = [];
+// ───────────── ⋯ menus ─────────────
+// items() is built each time the menu opens: [{ label, icon, onClick, danger }] (falsy entries are skipped)
+function menuButton(label, items) {
+  const wrap = h('div.menu-wrap');
+  let menu = null;
+  const outside = e => { if (!wrap.contains(e.target)) close(); };
+  const close = focus => {
+    if (!menu) return;
+    menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+    if (focus) btn.focus();
+  };
+  const open = () => {
+    menu = h('ul.pop-menu', { role: 'menu', 'aria-label': label, onKeydown: e => {
+      const its = [...menu.querySelectorAll('[role=menuitem]')], i = its.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); its[(i + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); its[e.key === 'Home' ? 0 : its.length - 1].focus(); }
+      else if (e.key === 'Tab') close();
+    } }, items().filter(Boolean).map(it => h('li', { role: 'none' },
+      h(it.danger ? 'button.pop-item.danger' : 'button.pop-item', { type: 'button', role: 'menuitem', tabindex: '-1',
+        onClick: () => { close(true); it.onClick(); } }, it.icon ? icon(it.icon, 16) : h('span.pop-gap'), it.label))));
+    wrap.append(menu); btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true);
+    menu.querySelector('[role=menuitem]')?.focus();
+  };
+  const btn = h('button.icon-btn.sm.more-btn', { type: 'button', 'aria-label': label, title: label, 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+    onClick: () => (menu ? close(true) : open()) }, icon('more', 18));
+  wrap.append(btn);
+  return wrap;
+}
+
+// ───────────── saved sets: the picker (views / workspaces) ─────────────
+function setPicker(setKind, layerKind, noun) {
+  const LS = `otto.next.set.${setKind}`;
+  const root = h('div.lp-pick');
+  let rows = [], saving = false, cur = '';
+  try { cur = localStorage.getItem(LS) || ''; } catch { /* ignore */ }
+  const remember = v => { cur = v ? String(v) : ''; try { localStorage.setItem(LS, cur); } catch { /* ignore */ } };
+  const current = () => rows.find(r => String(r.id) === cur);
+  const onNow = () => M.getCatalog(layerKind).filter(l => M.isEnabled(l.key)).map(l => l.key);
+  const changed = r => { const now = new Set(onNow()), saved = (r.definition?.layers || []).filter(k => M.getLayer(k)); return now.size !== saved.length || saved.some(k => !now.has(k)); };
+  const apply = r => {
+    const keys = (r.definition?.layers || []).filter(k => M.getLayer(k));
+    M.onlyLayers(keys, layerKind);
+    if (r.definition?.camera) M.setCamera(r.definition.camera);
+    toast(`${r.name}: ${keys.length} ${keys.length === 1 ? 'layer' : 'layers'} on`);
+  };
   const load = async () => {
     try { ({ data: rows } = await select('map_sets', { select: 'id,code,name,definition', kind: `eq.${setKind}`, order: 'sort.asc,id.asc' })); } catch { rows = []; }
+    if (cur && !current()) remember('');
     draw();
   };
-  const nameId = uid('sv');
-  const draw = () => clear(root,
-    h('h3', label),
-    rows.length ? h('ul.set-list', rows.map(r => h('li',
-      h('button.set-btn', { type: 'button', onClick: () => {
-        const keys = (r.definition?.layers || []).filter(k => M.getLayer(k));
-        M.onlyLayers(keys, layerKind);
-        if (r.definition?.camera) M.setCamera(r.definition.camera);
-        toast(`${r.name}: ${keys.length} ${keys.length === 1 ? 'layer' : 'layers'} on`);
-      } }, h('span', r.name), h('span.muted.small', `${(r.definition?.layers || []).length} layers`)),
-      h('button.icon-btn.sm', { type: 'button', 'aria-label': `Remove ${r.name}`, onClick: async () => {
-        if (!confirm(`Remove "${r.name}"? Its layers stay.`)) return;
-        try { await remove('map_sets', r.id); load(); } catch (e) { toast(e.message, { error: true }); }
-      } }, icon('close', 14))))) : h('p.muted.small', hint),
-    h('form.form-row.inline', { onSubmit: async e => {
-      e.preventDefault();
-      const input = e.target.querySelector('input'); const name = input.value.trim();
-      if (!name) return input.focus();
-      const layers = M.getCatalog(layerKind).filter(l => M.isEnabled(l.key)).map(l => l.key);
-      try {
-        await insert('map_sets', { kind: setKind, name, sort: rows.length, definition: { layers, camera: M.getCamera() } });
-        input.value = ''; toast(`Saved ${name}`); load();
-      } catch (err) { toast(`Could not save: ${err.message}`, { error: true }); }
-    } }, h('label.sr-only', { for: nameId }, `Name for a new ${label.toLowerCase().replace(/s$/, '')}`),
-      h('input', { id: nameId, placeholder: `Save what's on as…` }), h('button.btn.sm', { type: 'submit' }, icon('save', 14), 'Save')));
+  const selId = uid('set'), nameId = uid('sv');
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
+  const draw = () => {
+    const r = current();
+    clear(root,
+      h('div.pick-line',
+        h('label.sr-only', { for: selId }, Noun),
+        h('div.pick-box', { class: r ? 'pick-box on' : 'pick-box' }, icon(setKind === 'view' ? 'map' : 'work', 18),
+          h('select.pick-sel', { id: selId, onChange: e => { remember(e.target.value); const x = current(); if (x) apply(x); draw(); } },
+            h('option', { value: '' }, rows.length ? `No ${noun} chosen` : `No saved ${noun}s yet`),
+            rows.map(x => h('option', { value: x.id, selected: String(x.id) === cur }, x.name))),
+          r && changed(r) ? h('span.pick-dot', { title: `Changed since the ${noun} was saved` }, h('span.sr-only', `${r.name} changed since it was saved`)) : null,
+          h('span.pick-caret', icon('down', 16))),
+        menuButton(`${Noun} options`, () => [
+          { label: `Save what's on as a new ${noun}`, icon: 'save', onClick: () => { saving = true; draw(); root.querySelector('.pick-save input')?.focus(); } },
+          r ? { label: `Update "${r.name}" with what's on`, icon: 'layers', onClick: async () => {
+            try { await update('map_sets', r.id, { definition: { ...r.definition, layers: onNow(), camera: M.getCamera() } }); toast(`Updated ${r.name}`); load(); }
+            catch (e) { toast(`Could not update: ${e.message}`, { error: true }); }
+          } } : null,
+          r ? { label: `Delete "${r.name}"`, icon: 'trash', danger: true, onClick: async () => {
+            if (!confirm(`Delete the ${noun} "${r.name}"? Its layers stay.`)) return;
+            try { await remove('map_sets', r.id); remember(''); toast(`Deleted ${r.name}`); load(); } catch (e) { toast(e.message, { error: true }); }
+          } } : null])),
+      saving ? h('form.pick-save', { onSubmit: async e => {
+        e.preventDefault();
+        const input = e.target.querySelector('input'); const name = input.value.trim();
+        if (!name) return input.focus();
+        try {
+          const made = await insert('map_sets', { kind: setKind, name, sort: rows.length, definition: { layers: onNow(), camera: M.getCamera() } });
+          const row = Array.isArray(made) ? made[0] : made;
+          if (row?.id != null) remember(row.id);
+          saving = false; toast(`Saved ${name}`); load();
+        } catch (err) { toast(`Could not save: ${err.message}`, { error: true }); }
+      } }, h('label.sr-only', { for: nameId }, `Name for the new ${noun}`),
+        h('input', { id: nameId, placeholder: `${Noun} name`, onKeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); saving = false; draw(); } } }),
+        h('button.btn.primary.sm', { type: 'submit' }, 'Save'),
+        h('button.btn.ghost.sm', { type: 'button', onClick: () => { saving = false; draw(); } }, 'Cancel')) : null);
+  };
+  root.refresh = draw;
   load();
   return root;
 }
 
+// What a layer shows, in words: "Tasks where Activity is Repair and Asset is ZZ Jetta"
+function describe(l) {
+  const src = SOURCES[l.source];
+  if (!src) return '';
+  const conds = (l.where || []).map(c => {
+    const f = src.fields.find(x => x.key === c.field);
+    const v = ['empty', 'filled'].includes(c.op) ? '' : ` ${c.value === true || c.value === 'true' ? 'yes' : c.value === false || c.value === 'false' ? 'no' : c.value}`;
+    return `${f?.label || c.field} ${OPS[c.op] || c.op}${v}`;
+  });
+  return (conds.length ? `${src.label} where ${conds.join(' and ')}` : src.label) + (src.spatial ? '' : ' · table only');
+}
+
 // ───────────── the panel ─────────────
 // kind: 'layer' (Layers panel) or 'work_layer' (Work panel)
-export function layerPanel({ kind, title, nav, intro, savedLabel, savedKind, savedHint, extra }) {
+const LS_COLLAPSED = 'otto.next.collapsed';
+let collapsed;
+try { collapsed = new Set(JSON.parse(localStorage.getItem(LS_COLLAPSED) || '[]')); } catch { collapsed = new Set(); }
+const saveCollapsed = () => { try { localStorage.setItem(LS_COLLAPSED, JSON.stringify([...collapsed])); } catch { /* ignore */ } };
+
+export function layerPanel({ kind, title, nav, savedKind, noun }) {
+  const isWork = kind === 'work_layer';
   const root = h('div.lp', { dataset: { kind } });
+  const picker = setPicker(savedKind, kind, noun);
   let adding = false, editing = null;
   const draw = () => {
     const layers = M.getCatalog(kind);
+    const on = layers.filter(l => M.isEnabled(l.key)).length;
     const groups = new Map();
     for (const l of layers) (groups.get(l.group) || groups.set(l.group, []).get(l.group)).push(l);
     const assetGroups = [...groups].filter(([, ls]) => ls.every(l => l.assetLayer));
     const otherGroups = [...groups].filter(([, ls]) => !ls.every(l => l.assetLayer));
+    const addBtn = h('button.btn.sm.add-btn', { type: 'button', 'aria-expanded': String(adding),
+      onClick: () => { adding = !adding; draw(); if (adding) root.querySelector('.add-form select')?.focus(); } },
+      icon('plus', 16), isWork ? 'Add work layer' : 'Add layer');
+    let showAll = null;
+    if (isWork) {
+      const sid = uid('show');
+      const box = h('input', { type: 'checkbox', id: sid, checked: layers.length > 0 && on === layers.length, disabled: !layers.length,
+        onChange: e => M.setLayers(layers.map(l => l.key), e.target.checked) });
+      box.indeterminate = on > 0 && on < layers.length;
+      showAll = h('label.show-all', { for: sid }, box, 'Show on the map');
+    }
+    picker.refresh();
     clear(root,
-      h('div.lp-head', h('h2.page-title', title), h('span.spacer'),
-        h('button.btn.sm', { type: 'button', 'aria-expanded': String(adding), onClick: () => { adding = !adding; draw(); if (adding) root.querySelector('.add-form select')?.focus(); } },
-          icon('plus', 16), 'Add')),
-      intro ? h('p.muted.small', intro) : null,
-      adding ? addForm(kind, key => { adding = false; if (key) editing = null; draw(); }) : null,
-      layers.length ? null : h('div.empty-note', h('p', kind === 'layer'
-        ? 'No layers yet. Add one: pick an asset class (Furniture, Vehicle…) or another record type. Nothing from the old map is drawn until you add it.'
-        : 'No work layers yet. A work layer is a filter, e.g. tasks where Activity is Repair and Asset is Jetta.')),
-      assetGroups.length ? h('h3.layer-head', 'Assets by class') : null,
-      assetGroups.map(([g, ls]) => groupSection(g, ls)),
-      otherGroups.length && assetGroups.length ? h('h3.layer-head', 'Other layers') : null,
-      otherGroups.map(([g, ls]) => groupSection(g, ls)),
-      savedSets(savedKind, kind, savedLabel, savedHint),
-      extra ? extra() : null);
+      h('div.lp-bar', h('h2.lp-title', title),
+        h('button.icon-btn.sm.lp-collapse', { type: 'button', 'aria-label': `Close ${title}`, title: `Close ${title}`,
+          onClick: () => root.dispatchEvent(new CustomEvent('side:close', { bubbles: true })) }, icon('left', 18))),
+      h('div.lp-scroll',
+        picker,
+        h('div.lp-count', isWork ? showAll : h('span.lp-n', layers.length ? `${on} of ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'} on` : 'No layers'),
+          h('span.spacer'), addBtn),
+        adding ? addForm(kind, key => { adding = false; if (key) editing = null; draw(); }) : null,
+        layers.length ? null : h('div.empty-note', h('p', isWork
+          ? 'No work layers yet. A work layer is a filter on your records, e.g. tasks where Activity is Repair and Asset is Jetta.'
+          : 'No layers yet. Add one: pick an asset class (Furniture, Vehicle…) or another record type.')),
+        assetGroups.length ? h('h3.layer-head', 'Assets by class', h('span.head-n', String(assetGroups.reduce((n, [, ls]) => n + ls.length, 0)))) : null,
+        assetGroups.map(([g, ls]) => groupSection(g, ls)),
+        otherGroups.length ? h('h3.layer-head', assetGroups.length ? 'Other layers' : 'Layers', h('span.head-n', String(otherGroups.reduce((n, [, ls]) => n + ls.length, 0)))) : null,
+        otherGroups.map(([g, ls]) => groupSection(g, ls))));
   };
   const groupSection = (g, ls) => {
-    const all = ls.every(l => M.isEnabled(l.key)), some = ls.some(l => M.isEnabled(l.key));
+    const key = `${kind}:${g}`, open = !collapsed.has(key);
+    const n = ls.filter(l => M.isEnabled(l.key)).length;
     const gid = uid('grp');
-    const box = h('input', { type: 'checkbox', id: gid, checked: all, 'aria-label': `All ${g} layers`, onChange: e => M.setLayers(ls.map(l => l.key), e.target.checked) });
-    box.indeterminate = some && !all;
-    return h('section.layer-group', h('div.layer-class', box, h('label', { for: gid }, g), h('span.layer-n', `${ls.length}`)),
-      ls.map(l => row(l)));
+    const box = h('input', { type: 'checkbox', checked: n === ls.length, 'aria-label': `Show all ${g}`, onChange: e => M.setLayers(ls.map(l => l.key), e.target.checked) });
+    box.indeterminate = n > 0 && n < ls.length;
+    return h('section.layer-group',
+      h('div.layer-class', box,
+        h('button.group-toggle', { type: 'button', 'aria-expanded': String(open), 'aria-controls': gid,
+          onClick: () => { if (open) collapsed.add(key); else collapsed.delete(key); saveCollapsed(); draw(); } },
+          h('span.group-name', g), h('span.group-n', `${n}/${ls.length}`), icon(open ? 'down' : 'right', 16))),
+      h('div.group-list', { id: gid, hidden: !open }, ls.map(l => row(l))));
   };
   const row = l => {
     const fc = M.layerData(l.key);
     const n = M.isEnabled(l.key) ? (l.spatial ? fc?.features?.length : fc?.rows?.length) : null;
     const id = uid('lyr');
     const open = editing === l.key;
-    return [h('div.layer-row.child', { dataset: { layer: l.key } },
+    const sub = describe(l);
+    return [h('div.layer-row', { dataset: { layer: l.key } },
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
       h('label', { for: id }, l.spatial ? M.symbolSwatch(l.style.symbol, l.style.color, 16) : h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)),
-        h('span.layer-name', l.title), l.where.length ? h('span.filter-mark', { title: `${l.where.length} condition${l.where.length > 1 ? 's' : ''}` }, icon('filter', 12)) : null),
+        h('span.layer-text', h('span.layer-name', l.title), sub ? h('span.layer-sub', { title: sub }, sub) : null)),
       h('span.layer-n', fc?.error ? '!' : n != null ? String(n) : ''),
-      h('button.icon-btn.sm', { type: 'button', title: `${l.title}: attribute table`, 'aria-label': `Open ${l.title} attribute table`,
-        onClick: () => { M.ensureLayers([l.key]); openAttributeTable(l.key, nav); } }, icon('table', 16)),
       h('button.icon-btn.sm.disclose', { type: 'button', 'aria-expanded': String(open), 'aria-label': `${l.title}: style and filter`, title: 'Style and filter',
-        onClick: () => { editing = open ? null : l.key; draw(); } }, icon(open ? 'down' : 'right', 16))),
+        onClick: () => { editing = open ? null : l.key; draw(); } }, icon('sliders', 18)),
+      menuButton(`More for ${l.title}`, () => [
+        l.spatial ? { label: 'Zoom to layer', icon: 'fit', onClick: () => { M.ensureLayers([l.key]); setTimeout(() => M.fitKeys([l.key]), 300); } } : null,
+        { label: 'Attribute table', icon: 'table', onClick: () => { M.ensureLayers([l.key]); openAttributeTable(l.key, nav); } },
+        { label: 'Remove layer', icon: 'trash', danger: true, onClick: async () => {
+          if (!confirm(`Remove the layer "${l.title}"? Only the layer goes; the records stay.`)) return;
+          try { await M.removeLayer(l.key); toast(`Removed ${l.title}`); } catch (e) { toast(e.message, { error: true }); }
+        } }])),
       open ? editor(l, () => { editing = null; draw(); }) : null];
   };
   draw();
   // Redraw on every layer change, except while he is typing in the panel; keep focus on the same control.
   M.onLayersChange(() => {
     const a = document.activeElement;
-    if (root.contains(a) && (a.matches('input:not([type=checkbox]), select, textarea'))) return;
+    if (root.contains(a) && (a.matches('input:not([type=checkbox]), select, textarea') || a.closest('.pop-menu'))) return;
     const label = root.contains(a) ? a.getAttribute('aria-label') : null;
     draw();
     if (label) [...root.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === label)?.focus({ preventScroll: true });

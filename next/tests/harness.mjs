@@ -279,8 +279,14 @@ export async function axe(page) {
   // a toast part-way through fading in or out would be read at half opacity: wait until it is settled
   await page.waitForFunction(() => { const t = document.getElementById('toast'); const o = t && getComputedStyle(t).opacity; return !t || o === '0' || o === '1'; }, null, { timeout: 5000 }).catch(() => {});
   await page.addScriptTag({ path: src });
-  return page.evaluate(async () => (await window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-    exclude: [['.maplibregl-canvas']]
-  })).violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, target: v.nodes[0]?.target?.join(' ') })));
+  return page.evaluate(async () => {
+    // no toast fade while scanning (its timer can run out mid-scan): it is either fully shown or gone
+    const st = document.createElement('style'); st.textContent = '#toast { transition: none !important; }'; document.head.append(st);
+    try {
+      return (await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+        exclude: [['.maplibregl-canvas']]
+      })).violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, target: v.nodes[0]?.target?.join(' ') }));
+    } finally { st.remove(); }
+  });
 }

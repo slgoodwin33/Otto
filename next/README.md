@@ -16,21 +16,29 @@ Otto, built around the map. Since Dec 20 it is the only version (the old one-fil
 ## Layout
 ```
 ┌ header ─ [OTTO ▾ Map]  <page tabs of the current module>  ·  search  ·  Ask Otto  ·  account ─────────────────────┐
-├ side panel ┬ button panel ┬──────────────── THE MAP ────────────────────────────────────────────┬ record panel ┤
-│ Layers  or │ Layers        │                                                                   │ fields       │
-│ Work       │ Work          │                                                                   │ show on map  │
-│ (flush to  │ ─────         │                                                                   │ linked       │
-│  the left) │ Basemaps      ├ attribute table (flush to the bottom) ───────────────────────────────┤ (flush right)│
-│            │ Locate · Fit all · 3D · Table                                                     │              │
-└────────────┴───────────────┴───────────────────────────────────────────────────────────────────┴──────────────┘
+├ side panel ┬──────────────────────── THE MAP ──────────────────────────────────────────────────┬ record panel ┤
+│ Layers ‹   │ ╭────────╮                                                                        │ fields       │
+│ [view ▾] ⋯ │ │Layers  │  ← the button panel floats on the map, beside the open side panel       │ show on map  │
+│ 2 of 5 on  │ │Work    │                                                                        │ linked       │
+│ ▾ Vehicle  │ │Basemaps│                                                                        │ (flush right)│
+│  ☑ ● Jetta │ │Locate… │                                                                        │              │
+│ (flush)    ├─╰────────╯── attribute table (flush to the bottom) ───────────────────────────────┤              │
+└────────────┴───────────────────────────────────────────────────────────────────────────────────┴──────────────┘
 ```
-Since next-2026-12-20.5 (Samuel, Dec 20): the **OTTO wordmark** is the module menu (Map · Money · Plan · Body · Kitchen ·
-Assets · People · Docs · More · Admin; arrow keys, Home/End, Escape); the header holds the current module's pages.
-**Every module but Map is its own full page** (no map, no button panel behind it). On the map, **one button panel** on the
-left holds everything: Layers and Work on top (each opens its own left panel, one at a time; press the open one again for
-map only), then Basemaps, Locate, Fit all, 3D, Table; it slides right as a panel opens. Panels, the table and the map touch
-the screen edges with no gap, each attached to the side it came from. iPhone: the button panel stays at the left edge and
-Layers / Work rise from the bottom beside it.
+Since next-2026-12-20.5 (Samuel, Dec 20): the **OTTO wordmark** (first O an accent ring, then TTO) is the module menu
+(Map · Money · Plan · Body · Kitchen · Assets · People · Docs · More · Admin; arrow keys, Home/End, Escape); the header holds
+the current module's pages. **Every module but Map is its own full page.** On the map, **one button panel** holds
+everything: Layers and Work on top (each opens its own left panel, one at a time; press the open one again, or the panel's ‹,
+for map only), then Basemaps, Locate, Fit all, 3D, Table. Since .6 it **floats on the map** (rounded card) beside the open
+panel. Side panels, the table and the record panel touch the screen edges, each attached to the side it came from. iPhone:
+the button panel floats top left; Layers / Work rise from the bottom, full width.
+**Layers / Work panel layout** (.6, after Samuel's GIS app screenshots): title bar with ‹ · saved view / workspace picker
+with ⋯ (save as new, update, delete; a dot = changed since saved) · "2 of 5 layers on" (Work: "Show on the map") and
+Add · collapsible groups with a tick for the group and on/total · rows: tick, symbol, name + what it shows
+("Tasks where Activity is Repair and Asset is Jetta"), count, style (sliders), ⋯ (Zoom to layer, Attribute table, Remove).
+**Start-up guard** (index.html): Pages lets browsers keep files 10 minutes, so right after an update a browser can mix
+new and old files and stop. If Otto has not started, it fetches fresh copies of every file and reloads once; if it still
+fails, it shows the error and Try again. `main.js` calls `window.__ottoStarted()` once the shell is built.
 Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
 - **Layers**: Add a layer (an asset class, or any record type with a location), auto-grouped by asset class; tick to show;
   the arrow opens the style editor (colour, symbol, size, conditions); saved views (layers that are on + the camera). Stored in `map_sets`.

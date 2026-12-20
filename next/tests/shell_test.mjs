@@ -39,7 +39,7 @@ try {
   ok(calls.some(c => c.path.startsWith('/auth/v1/token')), 'sign-in goes to Supabase auth');
 
   // Header + tabs
-  ok((await text('#ottoMenuBtn')).replace(/\s/g, '') === 'TTMap', 'header: OTTO wordmark + current module');
+  ok((await text('#ottoMenuBtn')).replace(/\s/g, '') === 'TTOMap', 'header: OTTO wordmark + current module');
   ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Map. Show all modules', 'the menu button names the module');
   await page.click('#ottoMenuBtn');
   const mods = await page.$$eval('#modMenu .modtab', a => a.map(x => x.textContent));

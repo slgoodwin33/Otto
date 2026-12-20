@@ -210,23 +210,15 @@ function accountsPage(mod, page, nav) {
 
 // ───────────── Work panel (the Map module's page in the Work panel) ─────────────
 // Work layers are condition filters on any record type (tasks where Activity is Repair and Asset is Jetta);
-// workspaces are saved sets of them. Same parts as the Layers panel. The module tiles stay below.
+// workspaces are saved sets of them. Same parts as the Layers panel (the module list is the OTTO menu now).
 function launcherPage(nav) {
-  const root = layerPanel({ kind: 'work_layer', title: 'Work', nav,
-    intro: 'Work layers filter your records by their fields. Save the ones that are on as a workspace.',
-    savedKind: 'workspace', savedLabel: 'Workspaces', savedHint: 'No workspaces yet, e.g. "Acworth projects": turn on its work layers, then save.',
-    extra: () => h('section.block', h('h3', 'Go to'),
-      h('div.tiles', MODULES.filter(m => m.key !== 'map').map(m =>
-        h('button.tile', { type: 'button', onClick: () => nav(`#/${m.key}`) }, h('span.tile-label', m.label))))) });
-  root.classList.add('page');
-  return root;
+  return layerPanel({ kind: 'work_layer', title: 'Work', nav, savedKind: 'workspace', noun: 'workspace' });
 }
 
-// ───────────── Layers panel (left rail › Layers) ─────────────
+// ───────────── Layers panel (button panel › Layers) ─────────────
 // Starting fresh (Dec 19): only layers he adds are listed (public.map_sets, kind 'layer').
 export function renderLayersPanel(nav) {
-  return layerPanel({ kind: 'layer', title: 'Layers', nav,
-    savedKind: 'view', savedLabel: 'Saved views', savedHint: 'No saved views yet. Turn on the layers you want, then save them as a view.' });
+  return layerPanel({ kind: 'layer', title: 'Layers', nav, savedKind: 'view', noun: 'view' });
 }
 
 // ───────────── Settings ─────────────

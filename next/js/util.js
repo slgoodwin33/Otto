@@ -92,7 +92,9 @@ const ICONS = {
   filter: 'M4 5h16l-6 7v6l-4 2v-8z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
-  bolt: 'M13 3 5 14h6l-1 7 8-11h-6z'
+  bolt: 'M13 3 5 14h6l-1 7 8-11h-6z',
+  more: 'M5 10.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm7 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm7 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'
 };
 export function icon(name, size = 20) {
   const ns = 'http://www.w3.org/2000/svg';

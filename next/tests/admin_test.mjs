@@ -44,7 +44,7 @@ try {
   await page.setInputFiles('.page input[type=file]', { name: 'zz_tools.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.waitForSelector('.import-file');
   ok((await page.textContent('.import-file')).includes('3 rows · 8 columns'), 'CSV read: 3 rows, 8 columns (quoted comma kept)');
-  ok(await page.inputValue('select >> nth=0') === 'Tool ID', 'name guessed from "Tool ID"');
+  ok(await page.inputValue('#pageBody select >> nth=0') === 'Tool ID', 'name guessed from "Tool ID"');
   const typeOf = c => page.inputValue(`select[aria-label="Type of ${c}"]`);
   ok(await typeOf('Weight lb') === 'number' && await typeOf('Bought') === 'date' && await typeOf('Working') === 'bool',
     'column types guessed: number, date, yes/no');

@@ -21,8 +21,16 @@ const openLayers = async () => { if (await page.isHidden('#layersPanel')) await 
 const openWork = async () => { if (await page.isHidden('#pagePanel')) await page.click('#sideRail [data-side=work]'); };
 
 // Add a layer from the panel's Add form: what = option value ("assets|Vehicle", "transactions", ...)
+// Save what's on as a new view / workspace through the picker's ⋯ menu
+async function saveSet(panel, name) {
+  await page.click(`${panel} .lp-pick .more-btn`);
+  await page.click(`${panel} .lp-pick [role=menuitem]:has-text("Save what's on")`);
+  await page.fill(`${panel} .pick-save input`, name);
+  await page.click(`${panel} .pick-save button[type=submit]`);
+  await page.waitForFunction(([p, n]) => [...document.querySelectorAll(`${p} .pick-sel option`)].some(o => o.textContent === n), [panel, name]);
+}
 async function addLayer(panel, what, name, conds = []) {
-  await page.click(`${panel} .lp-head button:has-text("Add")`);
+  await page.click(`${panel} .add-btn`);
   await page.waitForSelector(`${panel} .add-form select`);
   await page.waitForFunction(p => document.querySelectorAll(`${p} .add-form select option`).length > 5, panel);
   await page.selectOption(`${panel} .add-form > .form-row select`, what);
@@ -53,7 +61,7 @@ try {
   await addLayer('#layersPanel', 'transactions', 'Purchases');
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Purchases")');
-  const groups = await page.$$eval('#layersPanel .layer-class label', l => l.map(x => x.textContent));
+  const groups = await page.$$eval('#layersPanel .group-name', l => l.map(x => x.textContent));
   ok(groups.join(',') === 'Vehicle,Furniture,Money', `groups: asset classes first, then the rest: ${groups.join(', ')}`);
   ok((await text('#layersPanel h3.layer-head')).includes('Assets by class'), 'asset layers sit under "Assets by class"');
   const saved = fixtures.map_sets.filter(r => r.kind === 'layer');
@@ -88,11 +96,13 @@ try {
 
   // ── saved views
   await page.uncheck('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
-  await page.fill('#layersPanel .saved-sets input', 'ZZ Car only');
-  await page.click('#layersPanel .saved-sets button[type=submit]');
-  await page.waitForSelector('#layersPanel .set-btn:has-text("ZZ Car only")');
+  await saveSet('#layersPanel', 'ZZ Car only');
+  ok(await page.$eval('#layersPanel .pick-sel', s => s.selectedOptions[0].textContent) === 'ZZ Car only', 'the new view is the one shown in the picker');
   await page.check('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
-  await page.click('#layersPanel .set-btn:has-text("ZZ Car only")');
+  await page.waitForSelector('#layersPanel .pick-dot');
+  ok(true, 'a dot marks the view as changed since it was saved');
+  await page.selectOption('#layersPanel .pick-sel', '');
+  await page.selectOption('#layersPanel .pick-sel', { label: 'ZZ Car only' });
   ok(!(await page.isChecked('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]')) && await page.isChecked('#layersPanel .layer-row:has-text("Vehicle") input[type=checkbox]'),
     'a saved view turns exactly its layers on');
   await page.check('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
@@ -139,7 +149,7 @@ try {
 
   // ── Work panel: work layer = tasks where Activity is Repair AND Asset is ZZ Jetta
   await openWork();
-  await page.waitForSelector('#pagePanel .lp-head:has-text("Work")');
+  await page.waitForSelector('#pagePanel .lp-bar:has-text("Work")');
   ok(/No work layers yet/.test(await text('#pagePanel')), 'Work starts with no work layers');
   await addLayer('#pagePanel', 'tasks', 'ZZ Jetta repairs', [['activity.name', 'eq', 'Repair'], ['asset.item', 'eq', 'ZZ Jetta']]);
   await page.waitForSelector('#pagePanel .layer-row:has-text("ZZ Jetta repairs")');
@@ -152,16 +162,23 @@ try {
   await addLayer('#pagePanel', 'bills', 'ZZ Bills due');
   await page.waitForSelector('#pagePanel .layer-row:has-text("ZZ Bills due") .swatch.table-only');
   ok(true, 'a record type with no location is a table-only work layer');
-  await page.fill('#pagePanel .saved-sets input', 'ZZ Acworth projects');
-  await page.click('#pagePanel .saved-sets button[type=submit]');
-  await page.waitForSelector('#pagePanel .set-btn:has-text("ZZ Acworth projects")');
+  ok((await text('#pagePanel .layer-row:has-text("ZZ Jetta repairs") .layer-sub')) === 'Tasks where Activity is Repair and Asset is ZZ Jetta', 'each work layer says what it shows');
+  ok(await page.isChecked('#pagePanel .show-all input'), '"Show on the map" is ticked when every work layer is on');
+  await saveSet('#pagePanel', 'ZZ Acworth projects');
   ok(fixtures.map_sets.some(r => r.kind === 'workspace' && r.definition.layers.length === 2), 'workspace saves the work layers that are on');
-  ok((await page.$$('#pagePanel .tiles .tile')).length >= 8, 'the Work panel still links every module');
+  ok((await page.$$('#pagePanel .tiles .tile')).length === 0, 'no module tiles in Work (the OTTO menu has them)');
+  await page.click('#pagePanel .layer-row:has-text("ZZ Bills due") .more-btn');
+  await page.keyboard.press('ArrowDown');
+  ok(await page.evaluate(() => document.activeElement?.textContent) === 'Remove layer', 'arrow keys move through a layer\'s ⋯ menu');
+  await scan('work-menu');
+  await page.keyboard.press('Escape');
+  ok(await page.$('#pagePanel .pop-menu') === null && await page.evaluate(() => document.activeElement?.classList.contains('more-btn')), 'Escape closes the menu and returns focus');
   await scan('work');
   await shot('6-work');
 
   // ── attribute table: table-only layer, then a map layer with "Map extent"
-  await page.click('#pagePanel .layer-row:has-text("ZZ Bills due") button[aria-label$="attribute table"]');
+  await page.click('#pagePanel .layer-row:has-text("ZZ Bills due") .more-btn');
+  await page.click('#pagePanel [role=menuitem]:has-text("Attribute table")');
   await page.waitForSelector('#attrTable:not([hidden]) tbody tr');
   ok((await text('#attrTable')).includes('ZZ Rent') && (await text('#attrTable')).includes('No location: table only'), 'attribute table for a layer with no location');
   await page.click('#attrTable tbody tr:has-text("ZZ Rent")');

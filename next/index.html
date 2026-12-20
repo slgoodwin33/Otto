@@ -18,6 +18,48 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   document.documentElement.dataset.accent = a || 'blue'; } catch (e) { document.documentElement.dataset.accent = 'blue'; }</script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" defer></script>
+<script>/* Start-up guard. GitHub Pages lets browsers keep files for 10 minutes, so right after an update a browser can mix
+   the new page with old code and stop with a blank header. If Otto has not started (an error, or nothing after 12 s), fetch
+   fresh copies of every file it loads and reload once; if it still fails, show the error with a Try again button. */
+(function () {
+  var KEY = 'otto.next.healed', done = false;
+  window.__ottoStarted = function () { done = true; try { sessionStorage.removeItem(KEY); } catch (e) {} var c = document.getElementById('bootFail'); if (c) c.remove(); };
+  function refetch() {
+    var seen = {}, jobs = [];
+    function grab(url, walk) {
+      if (seen[url]) return; seen[url] = 1;
+      jobs.push(fetch(url, { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (t) {
+        if (!walk) return;
+        var re = /(?:import|from)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g, m;
+        while ((m = re.exec(t))) grab(new URL(m[1], url).href, true);
+      }).catch(function () {}));
+    }
+    grab(new URL('index.html', location.href).href, false);
+    grab(new URL('css/tokens.css', location.href).href, false);
+    grab(new URL('css/otto.css', location.href).href, false);
+    grab(new URL('js/main.js', location.href).href, true);
+    var settle = function () { var n = jobs.length; return Promise.all(jobs).then(function () { return jobs.length > n ? settle() : null; }); };
+    return settle();
+  }
+  function fail(msg) {
+    if (done || document.getElementById('bootFail')) return;
+    var healed = false; try { healed = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+    if (!healed) { try { sessionStorage.setItem(KEY, '1'); } catch (e) {} refetch().then(function () { location.reload(); }); return; }
+    var card = document.createElement('div'); card.id = 'bootFail'; card.className = 'boot-fail'; card.setAttribute('role', 'alert');
+    var h = document.createElement('h2'); h.textContent = 'Otto did not start';
+    var p = document.createElement('p'); p.textContent = msg || 'Something stopped it loading.';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Try again';
+    b.onclick = function () { b.disabled = true; b.textContent = 'Loading fresh copies…'; refetch().then(function () { location.reload(); }); };
+    card.append(h, p, b); document.body.append(card);
+  }
+  window.addEventListener('error', function (e) {
+    if (done) return;
+    var t = e.target; if (t && t.tagName === 'SCRIPT' && !/main\.js/.test(t.src || '')) return;
+    fail(e.message || (t && t.src ? 'Could not load ' + t.src : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { if (!done) fail(String((e.reason && e.reason.message) || e.reason || '')); });
+  setTimeout(function () { if (!done) fail('It took too long to start.'); }, 12000);
+})();</script>
 <script type="module" src="js/main.js"></script>
 </head>
 <body>

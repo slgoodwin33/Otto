@@ -1,7 +1,7 @@
 // Otto — app shell + router (layout per Samuel, Dec 20).
 // Header: the OTTO wordmark opens the list of modules; next to it, the current module's pages; search, Ask Otto, account.
-// Stage: the map fills it. One button panel on the left (Layers, Work, then the map tools) rides on the right edge of the
-// open side panel (iPad/desktop) or stays at the left edge (iPhone, where Layers and Work rise from the bottom).
+// Stage: the map fills it. One button panel (Layers, Work, then the map tools) floats on the map, just right of the open
+// side panel (iPad/desktop) or at the top left (iPhone, where Layers and Work rise from the bottom).
 // Every panel is flush with the edge it opens from: side panels left, record right, attribute table bottom.
 // Routes: #/<module>/<page>[/<entity>:<id>]
 import { h, clear, icon, toast } from './util.js';
@@ -46,8 +46,8 @@ function parse() {
 }
 
 // ───────────── header ─────────────
-// The OTTO wordmark (its O's in the accent colour) is the module menu: press it for every module.
-const wordmark = () => h('span.wordmark', { 'aria-hidden': 'true' }, h('span.wm-o'), h('span.wm-t', 'TT'), h('span.wm-o'));
+// The OTTO wordmark (the first O an accent ring, then TTO) is the module menu: press it for every module.
+const wordmark = () => h('span.wordmark', { 'aria-hidden': 'true' }, h('span.wm-o'), h('span.wm-t', 'TTO'));
 function toggleMenu(open = els.menu.hidden, focusBtn = false) {
   els.menu.hidden = !open;
   els.menuBtn.setAttribute('aria-expanded', String(open));
@@ -193,6 +193,11 @@ async function boot() {
   buildSideRail();
   setSide(savedSide());
   els.handle.addEventListener('click', cycleSheet);
+  for (const p of [els.layers, els.panel]) p.addEventListener('side:close', () => {   // the panel's collapse arrow
+    const was = document.body.dataset.side;
+    setSide(null);
+    els.side.querySelector(`[data-side=${was}]`)?.focus();
+  });
   setSheet('half');
   const movable = makeMovable(els.record);
   els.record.addEventListener('panel:dock', () => movable.dock());
@@ -228,6 +233,7 @@ async function boot() {
     else { showSignIn(els.signin); document.body.classList.add('signed-out'); }
   };
   gate();
+  window.__ottoStarted?.();   // the start-up guard in index.html can stand down
   let wasIn = signedIn();
   onAuth(async () => {
     gate();
