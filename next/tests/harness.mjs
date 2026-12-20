@@ -81,7 +81,8 @@ export const fixtures = {
   balance_snapshots: [
     { account_id: 1, captured_on: ago(64), balance_cents: 100000 }, { account_id: 2, captured_on: ago(64), balance_cents: -45000 },
     { account_id: 1, captured_on: ago(3), balance_cents: 123456 }, { account_id: 2, captured_on: ago(3), balance_cents: -64577 }],
-  v_bill_status: [{ id: 1, code: 'RB-00001', name: 'ZZ Rent', amount_cents: 150000, frequency: 'monthly', due_day: 1, autopay: false, status: 'due', next_due_on: ago(-10), paid_on: null }],
+  v_bill_status: [{ id: 1, code: 'RB-00001', name: 'ZZ Rent', amount_cents: 150000, frequency: 'monthly', due_day: 1, autopay: false, status: 'due', next_due_on: ago(-10), paid_on: null },
+    { id: 2, code: 'RB-00002', name: 'ZZ Electric', amount_cents: 8400, frequency: 'monthly', due_day: 12, autopay: true, status: 'scheduled', next_due_on: ago(-21), paid_on: null }],
   subscriptions: [{ id: 1, name: 'ZZ Music', amount_cents: 1199, cadence: 'monthly', next_charge_on: ago(-5), last_charge_on: ago(25), status: 'active' }],
   locations: [{ id: 1, code: 'LO-00001', name: 'ZZ Home', address: '1 Test St', lat: 42.5584, lng: -70.88, radius_m: 100 }],
   v_visits: [{ id: 21, code: 'VS-00021', place: 'ZZ Work', arrived_at: '2026-12-15T13:00:00Z', left_at: '2026-12-15T21:00:00Z', minutes: 480, status: 'confirmed', source: 'owntracks', lat: 42.549, lon: -70.877 }],

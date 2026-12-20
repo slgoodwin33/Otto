@@ -46,7 +46,13 @@ Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
   (bills, subscriptions) have no dots but open in the attribute table; workspaces save a set of them ("Acworth projects").
 - **Popup**: a quick look; stacked points page with the arrows in its bottom corner. **Open record** opens the right panel
   (Details · Work · Attachments · History); it stays open and swaps record when another dot is clicked.
-- **Attribute table** for any layer, with a "Map extent" filter; a row opens the record.
+- **Attribute table** for any layer (GIS-style, .7): sort by a column (asc → desc → off), drag the grip or Alt+←/→ to reorder
+  columns (saved per source), select rows (tap, Shift range, ⌘/Ctrl toggle, checkboxes) shown yellow on the map, Zoom to
+  selected, Selected only, Clear, Map extent; Open or double-click opens the record.
+- **Colour by** (.7): graduated (green→red ramp, quantile breaks; `abs` for spending, `age` for dates) or unique values, with a
+  legend. Conditions accept rolling dates (`today-30`). **Presets** (`"preset": true` in `map_sets`): 22 layers, 16 work layers,
+  18 views and 9 workspaces (Spending map, Today, Bills and subscriptions…); they start off and are picked from the picker.
+- **Record panel** slides in docked flush on the right; drag its left edge to change the width.
 - **Admin**: Import (new asset types by import only: CSV/GeoJSON, guessed column types, the other columns become the type's
   fields), Activities (matrix: activities down, asset classes across, default months), Automations (schedule → makes tasks;
   field calculation → sets a field from a formula; on/off, last/next run, Run now, history linking what each run made), Import history (Undo).
@@ -66,9 +72,9 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
 | `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
 | `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
-| `js/ui/panel.js` | Record panel on wide screens: drag by its header, resize from the corner, dock back; remembered. |
+| `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
-| `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map. |
+| `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map: sort, column reorder, selection set, zoom to selected. |
 | `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, finishing an OAuth bank's return. |
 | `js/theme.js` | Light / dark / device theme and accent (design tokens). |
 | `js/ui/search.js` | Header search: records across eight sources + addresses (Nominatim). `/` focuses it. |

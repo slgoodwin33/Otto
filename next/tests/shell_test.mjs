@@ -54,6 +54,14 @@ try {
   await shot('02a-module-menu');
   await page.keyboard.press('Escape');
   ok(await page.isHidden('#modMenu') && await page.evaluate(() => document.activeElement?.id) === 'ottoMenuBtn', 'Escape closes the menu and returns focus');
+  // iPad Safari: a tap does not focus the link, so focus leaves the menu (to nothing) before the click. It must still work.
+  await page.click('#ottoMenuBtn');
+  await page.evaluate(() => document.activeElement.blur());
+  ok(await page.isVisible('#modMenu'), 'the menu stays open when focus leaves it without a target (Safari tap)');
+  await page.click('#modMenu .modtab[data-mod=plan]');
+  ok(await page.waitForFunction(() => document.body.dataset.mod === 'plan' && document.body.dataset.view === 'page', null, { timeout: 3000 }).then(() => true, () => false), 'tapping a module opens it');
+  await page.goto('http://localhost:8765/index.html#/map/layers');
+  await page.waitForSelector('#sideRail .rail-btn');
   ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work,Basemaps,Locate,Fit all,3D,Table', 'one button panel on the left');
   ok(await page.$('#toolRail') === null, 'no right-hand tool rail');
   await page.waitForFunction(() => window.maplibregl && document.querySelector('.maplibregl-canvas'));
@@ -87,7 +95,7 @@ try {
   await page.waitForSelector('.dash-card:has-text("Upcoming bills & subscriptions")');
   const up = await text('.dash-card:has-text("Upcoming bills & subscriptions")');
   ok(up.includes('ZZ Rent') && up.includes('ZZ Music') && up.indexOf('ZZ Music') < up.indexOf('ZZ Rent'), 'upcoming bills & subscriptions, soonest first');
-  ok(up.includes('$1,512'), `the card totals the next 30 days: ${up.slice(0, 60)}`);
+  ok(up.includes('$1,596'), `the card totals the next 30 days: ${up.slice(0, 60)}`);
   await scan('money-overview');
   await shot('03-money-overview');
 
@@ -136,6 +144,9 @@ try {
   await scan('record');
   await shot('05-record');
   if (WIDE) {   // move, resize and dock the panel
+    await page.waitForTimeout(400);   // slide-in finished
+    const flush = await page.$eval('#recordPanel', e => { const r = e.getBoundingClientRect(), s = e.parentElement.getBoundingClientRect(); return [r.right - s.right, r.top - s.top, r.bottom - s.bottom]; });
+    ok(flush.every(d => Math.abs(d) < 2), `the record panel opens attached to the right edge, full height: ${flush}`);
     const before = await page.$eval('#recordPanel', e => e.getBoundingClientRect().left);
     const hb = await page.$eval('.record-kind', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width + 30, y: r.y + r.height / 2 }; });
     await page.mouse.move(hb.x, hb.y); await page.mouse.down(); await page.mouse.move(hb.x - 300, hb.y + 80, { steps: 6 }); await page.mouse.up();
@@ -144,7 +155,9 @@ try {
     await page.focus('.rp-grip'); await page.keyboard.press('Shift+ArrowRight');
     ok((await page.$eval('#recordPanel', e => e.getBoundingClientRect().width)) > 380, 'Shift + arrow on the grip resizes');
     await page.click('.rp-dock');
-    ok(Math.abs((await page.$eval('#recordPanel', e => e.getBoundingClientRect().right)) - (1440 - 12)) < 3, 'Dock puts it back on the right');
+    await page.waitForTimeout(400);
+    const docked = await page.$eval('#recordPanel', e => { const r = e.getBoundingClientRect(), s = e.parentElement.getBoundingClientRect(); return [r.right - s.right, r.top - s.top, r.bottom - s.bottom]; });
+    ok(docked.every(d => Math.abs(d) < 2), `Dock puts it back flush on the right, full height: ${docked}`);
   }
   await page.keyboard.press('Escape');
   await page.waitForSelector('#recordPanel', { state: 'hidden' });

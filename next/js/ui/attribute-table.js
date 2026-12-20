@@ -1,6 +1,11 @@
 // Attribute table (ArcGIS-style), opened from the bottom for any layer, including record types with no
-// location (tasks, bills). Columns are the source's fields; "Map extent" keeps only rows on screen.
-// Click a row → zoom to it (when it has a place) and open its record in the right panel.
+// location (tasks, bills). Samuel, Dec 20: "the behaviours GIS tables have":
+//   • sort: press a column header (ascending → descending → off)
+//   • reorder columns: drag a header's grip (or Alt + ← / → on a header); remembered per record type
+//   • select records: the tick column (header ticks all shown rows), a row tap selects just that row,
+//     Shift-tap selects a range; selected records light up yellow on the map
+//   • toolbar: N selected · Zoom to selected · Show selected only · Clear · Map extent
+//   • open a record: the row's Open button, or double-tap the row (opens in the right panel)
 import { h, clear, icon, money, date, dateTime, toast } from '../util.js';
 import * as M from '../map.js';
 import { SOURCES, titleOf, valueOf } from '../sources.js';
@@ -8,10 +13,14 @@ import { routeFor } from '../modules.js';
 
 let current = null;
 let unsub = [];
-let extentOnly = false;
+let extentOnly = false, selectedOnly = false;
 let sort = null;   // { key, dir }
+let selected = new Set();   // record ids (strings) of the current layer
+let anchor = null;          // last row picked, for Shift ranges
+const LS_COLS = 'otto.next.cols.';
 
 export function openAttributeTable(key, nav) {
+  if (key !== current) { selected = new Set(); anchor = null; selectedOnly = false; sort = null; }
   current = key;
   const drawer = document.getElementById('attrTable');
   drawer.hidden = false;
@@ -25,6 +34,7 @@ export function openAttributeTable(key, nav) {
 export function closeAttributeTable() {
   const drawer = document.getElementById('attrTable');
   drawer.hidden = true; current = null; unsub.forEach(f => f()); unsub = [];
+  selected = new Set(); M.highlight(null);
   document.body.classList.remove('attr-open');
 }
 
@@ -46,6 +56,17 @@ function centerOf(g) {
   return pts[Math.floor(pts.length / 2)] || null;
 }
 
+// Column order: the source's fields (title first), in the order he dragged them to.
+function columns(src) {
+  const all = [{ key: src.title, label: src.fields.find(f => f.key === src.title)?.label || 'Name', type: 'text', title: true },
+    ...src.fields.filter(f => f.key !== src.title)];
+  let order = [];
+  try { order = JSON.parse(localStorage.getItem(LS_COLS + src.key) || '[]'); } catch { /* ignore */ }
+  const rank = k => { const i = order.indexOf(k); return i < 0 ? 1e3 + all.findIndex(c => c.key === k) : i; };
+  return all.sort((a, b) => rank(a.key) - rank(b.key));
+}
+function saveOrder(src, cols) { try { localStorage.setItem(LS_COLS + src.key, JSON.stringify(cols.map(c => c.key))); } catch { /* ignore */ } }
+
 function draw(drawer, nav) {
   if (!current) return;
   const layer = M.getLayer(current);
@@ -53,57 +74,134 @@ function draw(drawer, nav) {
   const src = SOURCES[layer.source];
   const fc = M.layerData(current);
   const geoms = new Map((fc?.features || []).map(f => [String(f.id), f.geometry]));
-  let rows = fc?.rows || [];
+  const all = fc?.rows || [];
+  for (const id of selected) if (!all.some(r => String(r.id) === id)) selected.delete(id);   // rows that left the layer
+  let rows = all;
   if (extentOnly && layer.spatial) rows = rows.filter(r => M.inView(geoms.get(String(r.id))));
+  if (selectedOnly) rows = rows.filter(r => selected.has(String(r.id)));
+  const cols = columns(src);
   if (sort) {
-    const f = src.fields.find(x => x.key === sort.key);
+    const f = cols.find(x => x.key === sort.key);
     rows = [...rows].sort((a, b) => {
-      const x = valueOf(a, sort.key), y = valueOf(b, sort.key);
-      if (x == null) return 1; if (y == null) return -1;
-      const c = ['num', 'money'].includes(f?.type) ? Number(x) - Number(y) : String(x).localeCompare(String(y));
+      const x = f?.title ? titleOf(src, a) : valueOf(a, sort.key), y = f?.title ? titleOf(src, b) : valueOf(b, sort.key);
+      if (x == null || x === '') return 1; if (y == null || y === '') return -1;
+      const c = ['num', 'money'].includes(f?.type) ? Number(x) - Number(y) : String(x).localeCompare(String(y), undefined, { numeric: true });
       return sort.dir === 'asc' ? c : -c;
     });
   }
-  const cols = src.fields.filter(f => f.key !== src.title);
+  const shown = rows.slice(0, 500);
+  const showSelection = () => M.highlight([...selected].map(id => geoms.get(id)));
+  showSelection();
+  const redraw = () => {   // keep focus on the same control (or row) across the redraw
+    const a = document.activeElement, inside = drawer.contains(a);
+    const label = inside ? a.getAttribute('aria-label') : null, rowId = inside && a.matches('tr') ? a.dataset.id : null;
+    draw(drawer, nav);
+    if (rowId) drawer.querySelector(`tr[data-id="${CSS.escape(rowId)}"]`)?.focus({ preventScroll: true });
+    else if (label) [...drawer.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === label)?.focus({ preventScroll: true });
+  };
+
+  const pick = (id, e) => {   // a row tap: just this row; Shift: a range; ⌘/Ctrl: add or remove
+    const ids = shown.map(r => String(r.id));
+    if (e?.shiftKey && anchor && ids.includes(anchor)) {
+      const [a, b] = [ids.indexOf(anchor), ids.indexOf(id)].sort((x, y) => x - y);
+      ids.slice(a, b + 1).forEach(x => selected.add(x));
+    } else if (e?.metaKey || e?.ctrlKey) { if (selected.has(id)) selected.delete(id); else selected.add(id); anchor = id; }
+    else { selected = new Set(selected.size === 1 && selected.has(id) ? [] : [id]); anchor = id; }
+    redraw();
+  };
+  const open = r => {
+    const g = geoms.get(String(r.id));
+    if (g) { const c = centerOf(g); if (c) M.flyTo(c[0], c[1]); }
+    const route = routeFor(layer.entity, r.id);
+    if (!route) { toast('This record has no page yet'); return; }
+    const [, mod, page] = location.hash.split('/');
+    nav(mod && page ? `#/${mod}/${page}/${layer.entity}:${r.id}` : route);
+  };
+
+  // ── header row: sort button + drag grip per column
+  const moveCol = (from, to) => {
+    if (to < 0 || to >= cols.length || from === to) return;
+    const [c] = cols.splice(from, 1); cols.splice(to, 0, c);
+    saveOrder(src, cols); redraw();
+    drawer.querySelector(`th[data-col="${CSS.escape(c.key)}"] .sort`)?.focus();
+  };
+  const th = (c, i) => {
+    const on = sort?.key === c.key;
+    const cell = h('th', { scope: 'col', dataset: { col: c.key }, class: ['num', 'money'].includes(c.type) ? 'num' : '',
+      'aria-sort': on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
+      h('span.th-in',
+        h('span.col-grip', { 'aria-hidden': 'true', title: 'Drag to move this column' }, icon('grip', 14)),
+        h('button.sort', { type: 'button', title: 'Sort. Alt + arrow keys move the column.',
+          onClick: () => { sort = !on ? { key: c.key, dir: 'asc' } : sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : null; redraw(); },
+          onKeydown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moveCol(i, i + (e.key === 'ArrowLeft' ? -1 : 1)); } } },
+          c.label, h('span.sort-ind', { 'aria-hidden': 'true' }, on ? (sort.dir === 'asc' ? '▲' : '▼') : ''))));
+    // drag the grip sideways to move the column (pointer events: works with touch, pen and mouse)
+    cell.querySelector('.col-grip').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const grip = e.currentTarget; grip.setPointerCapture(e.pointerId);
+      const heads = [...drawer.querySelectorAll('thead th[data-col]')];
+      cell.classList.add('col-dragging');
+      let target = i;
+      const move = ev => {
+        target = heads.findIndex(x => { const r = x.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right; });
+        if (target < 0) target = ev.clientX < heads[0].getBoundingClientRect().left ? 0 : heads.length - 1;
+        heads.forEach((x, k) => x.classList.toggle('col-drop', k === target && k !== i));
+      };
+      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+        heads.forEach(x => x.classList.remove('col-drop', 'col-dragging')); moveCol(i, target); };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+    });
+    return cell;
+  };
+
+  const shownIds = shown.map(r => String(r.id));
+  const nSel = shownIds.filter(id => selected.has(id)).length;
+  const allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all shown rows', checked: shown.length > 0 && nSel === shown.length,
+    onChange: e => { shownIds.forEach(id => (e.target.checked ? selected.add(id) : selected.delete(id))); redraw(); } });
+  allBox.indeterminate = nSel > 0 && nSel < shown.length;
+
   const sel = h('select', { 'aria-label': 'Layer', onChange: e => openAttributeTable(e.target.value, nav) },
     M.getCatalog().map(l => h('option', { value: l.key, selected: l.key === current }, `${l.kind === 'work_layer' ? 'Work › ' : ''}${l.title}`)));
-  const total = fc?.rows?.length ?? 0;
+  const total = all.length;
   const count = fc?.error ? `Could not load: ${fc.error}` : !fc ? 'Loading…'
-    : extentOnly && layer.spatial ? `${rows.length} of ${total} in the map extent` : `${total} ${total === 1 ? 'row' : 'rows'}${total >= 2000 ? ' (first 2,000)' : ''}`;
-  const th = (key, label, type) => {
-    const on = sort?.key === key;
-    return h('th', { scope: 'col', class: ['num', 'money'].includes(type) ? 'num' : '', 'aria-sort': on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
-      h('button.sort', { type: 'button', onClick: () => { sort = { key, dir: on && sort.dir === 'asc' ? 'desc' : 'asc' }; draw(drawer, nav); } }, label));
-  };
-  const extId = 'attrExtent';
+    : [extentOnly && layer.spatial ? `${rows.length} of ${total} in the map extent` : `${total} ${total === 1 ? 'row' : 'rows'}${total >= 2000 ? ' (first 2,000)' : ''}`,
+      selected.size ? `${selected.size} selected` : null].filter(Boolean).join(' · ');
+  const selGeoms = [...selected].map(id => geoms.get(id)).filter(Boolean);
+  const extId = 'attrExtent', selOnlyId = 'attrSelOnly';
   clear(drawer,
     h('div.attr-head',
       icon('table', 16), sel,
       h('span.count', { 'aria-live': 'polite' }, count),
       h('span.spacer'),
+      h('div.attr-tools', { role: 'group', 'aria-label': 'Selection' },
+        h('button.btn.sm.ghost', { type: 'button', disabled: !selGeoms.length, onClick: () => M.fitGeometries(selGeoms) }, icon('fit', 14), 'Zoom to selected'),
+        h('label.attr-toggle', { for: selOnlyId },
+          h('input', { type: 'checkbox', id: selOnlyId, checked: selectedOnly, disabled: !selected.size && !selectedOnly, onChange: e => { selectedOnly = e.target.checked; redraw(); } }), 'Selected only'),
+        h('button.btn.sm.ghost', { type: 'button', disabled: !selected.size, onClick: () => { selected = new Set(); selectedOnly = false; redraw(); } }, 'Clear')),
       layer.spatial ? h('label.attr-toggle', { for: extId },
-        h('input', { type: 'checkbox', id: extId, checked: extentOnly, onChange: e => { extentOnly = e.target.checked; draw(drawer, nav); } }), 'Map extent') : h('span.muted.small', 'No location: table only'),
+        h('input', { type: 'checkbox', id: extId, checked: extentOnly, onChange: e => { extentOnly = e.target.checked; redraw(); } }), 'Map extent') : h('span.muted.small', 'No location: table only'),
       h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close attribute table', onClick: closeAttributeTable }, icon('close', 16))),
-    h('div.attr-body', rows.length
-      ? h('table.data.dense', { 'aria-label': `${layer.title} attributes` },
-          h('thead', h('tr', th(src.title, src.fields.find(f => f.key === src.title)?.label || 'Name'), cols.map(f => th(f.key, f.label, f.type)))),
-          h('tbody', rows.slice(0, 500).map(r => {
-            const g = geoms.get(String(r.id));
-            const tr = h('tr.clickable', { tabindex: '0', dataset: { id: r.id } },
-              h('td', titleOf(src, r)),
-              cols.map(f => h('td', { class: ['num', 'money'].includes(f.type) ? 'num' : '' }, fmt(f.type, valueOf(r, f.key)))));
-            const go = () => {
-              if (g) { const c = centerOf(g); if (c) M.flyTo(c[0], c[1]); M.highlight(g); }
-              const route = routeFor(layer.entity, r.id);
-              if (route) {
-                const [, mod, page] = location.hash.split('/');
-                nav(mod && page ? `#/${mod}/${page}/${layer.entity}:${r.id}` : route);
-              } else toast('This record has no page yet');
-            };
-            tr.addEventListener('click', go);
-            tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    h('div.attr-body', shown.length
+      ? h('table.data.dense.gis', { 'aria-label': `${layer.title} attributes` },
+          h('thead', h('tr', h('th.sel-col', { scope: 'col' }, allBox), cols.map(th), h('th.open-col', { scope: 'col' }, h('span.sr-only', 'Open')))),
+          h('tbody', shown.map(r => {
+            const id = String(r.id), on = selected.has(id), name = titleOf(src, r);
+            const tr = h('tr.clickable', { tabindex: '0', dataset: { id }, 'aria-selected': String(on), class: on ? 'clickable is-sel' : 'clickable' },
+              h('td.sel-col', h('input', { type: 'checkbox', checked: on, 'aria-label': `Select ${name}`,
+                onClick: e => e.stopPropagation(),
+                onChange: e => { if (e.target.checked) selected.add(id); else selected.delete(id); anchor = id; redraw(); } })),
+              cols.map(c => h('td', { class: ['num', 'money'].includes(c.type) ? 'num' : '' }, c.title ? name : fmt(c.type, valueOf(r, c.key)))),
+              h('td.open-col', h('button.icon-btn.sm', { type: 'button', 'aria-label': `Open ${name}`, title: 'Open record',
+                onClick: e => { e.stopPropagation(); open(r); } }, icon('right', 16))));
+            tr.addEventListener('click', e => pick(id, e));
+            tr.addEventListener('dblclick', () => open(r));
+            tr.addEventListener('keydown', e => {
+              if (e.target !== tr) return;
+              if (e.key === 'Enter') open(r);
+              else if (e.key === ' ') { e.preventDefault(); pick(id, { metaKey: true }); }
+            });
             return tr;
           })))
-      : h('p.muted.pad', !fc ? 'Loading…' : extentOnly ? 'Nothing in the map extent. Move the map or turn off "Map extent".' : 'No rows match this layer.'))
+      : h('p.muted.pad', !fc ? 'Loading…' : selectedOnly ? 'Nothing selected.' : extentOnly ? 'Nothing in the map extent. Move the map or turn off "Map extent".' : 'No rows match this layer.'))
   );
 }

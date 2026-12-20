@@ -128,11 +128,36 @@ export function opsFor(field) {
 }
 
 const clean = v => String(v ?? '').replace(/[(),*]/g, ' ').trim();
+
+// Rolling dates in conditions: "today", "today-30", "today+7" (so a saved layer like "last 30 days" stays current).
+const REL = /^\s*today\s*(?:([+-])\s*(\d+))?\s*$/i;
+export const isRelDate = v => REL.test(String(v ?? ''));
+export function resolveDate(v) {
+  const m = REL.exec(String(v ?? ''));
+  if (!m) return v;
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (m[1]) d.setDate(d.getDate() + (m[1] === '-' ? -1 : 1) * Number(m[2]));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export function relDateWords(v) {   // "today-30" → "30 days ago"
+  const m = REL.exec(String(v ?? ''));
+  if (!m) return String(v);
+  if (!m[1] || m[2] === '0') return 'today';
+  const n = Number(m[2]), d = n === 1 ? 'day' : 'days';
+  return m[1] === '-' ? `${n} ${d} ago` : `${n} ${d} from now`;
+}
+// Days since a date (negative: in the future). Used by "colour by" on dates.
+export function ageDays(v) {
+  if (v == null || v === '') return null;
+  const t = Date.parse(String(v).length === 10 ? `${v}T12:00:00` : v);
+  return Number.isFinite(t) ? Math.round((Date.now() - t) / 86400000) : null;
+}
 // One condition → [param, value] for PostgREST.
 function condParam(source, c) {
   const f = source.fields.find(x => x.key === c.field) || { type: 'text' };
   let v = c.value;
   if (f.type === 'money' && v !== '' && v != null) v = Math.round(Number(v) * 100);   // typed in dollars, stored in cents
+  if (['date', 'datetime'].includes(f.type)) v = resolveDate(v);
   const val = clean(v);
   switch (c.op) {
     case 'eq': return [c.field, f.type === 'bool' ? `is.${val === 'true' || val === 'yes'}` : ['text', 'choice'].includes(f.type) ? `ilike.${val}` : `eq.${val}`];
@@ -188,6 +213,10 @@ export function toFeatures(source, rows) {
     if (!geometry) continue;
     const props = { id: r.id, code: r.code || null, title: titleOf(source, r), subtitle: source.sub ? source.sub(r) : '' };
     for (const [k, v] of Object.entries(r)) if (v == null || typeof v !== 'object') props[k] ??= v;
+    for (const f of source.fields) {   // embedded fields (category.name) and date ages, for "colour by"
+      if (f.key.includes('.')) props[f.key] = dig(r, f.key) ?? null;
+      if (['date', 'datetime'].includes(f.type)) props[`${f.key}~age`] = ageDays(dig(r, f.key));
+    }
     out.push({ type: 'Feature', id: r.id, geometry, properties: props });
   }
   return { type: 'FeatureCollection', features: out };

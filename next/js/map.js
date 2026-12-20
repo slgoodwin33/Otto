@@ -80,7 +80,7 @@ function fromRow(r) {
   const src = SOURCES[d.source];
   return {
     key: `ms_${r.id}`, id: r.id, code: r.code, kind: r.kind, title: r.name, source: d.source, where: d.where || [],
-    style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1 },
+    style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1, ...(d.style?.by ? { by: d.style.by } : {}) },
     group: groupFor(d, src), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
     geometry_type: src?.geojson ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
   };
@@ -94,7 +94,7 @@ export async function loadCatalog() {
   } catch (e) { console.warn('map_sets', e); }
   catalog = (rows || []).map(fromRow).filter(l => SOURCES[l.source]);
   try { const s = JSON.parse(localStorage.getItem(LS_ON)); if (s && Array.isArray(s.on)) { enabled = new Set(s.on); knownKeys = new Set(s.known || []); } } catch { /* ignore */ }
-  for (const l of catalog) if (!knownKeys?.has(l.key)) enabled.add(l.key);   // a new layer starts on
+  for (const l of catalog) if (!knownKeys?.has(l.key) && !l.definition.preset) enabled.add(l.key);   // a new layer starts on (ready-made presets start off)
   knownKeys = new Set(catalog.map(l => l.key));
   for (const key of before) if (!knownKeys.has(key)) { removeMapLayers(key); enabled.delete(key); data.delete(key); }
   for (const key of [...enabled]) if (!knownKeys.has(key)) enabled.delete(key);
@@ -276,6 +276,35 @@ export function symbolSwatch(name, color, size = 18) {
   return c;
 }
 
+// ───────────── colour by a field (GIS symbology) ─────────────
+// style.by = { mode: 'graduated', field, abs?, age?, breaks: [b1…bn], colors: [n+1], sizes?: [n+1] }
+//          | { mode: 'unique', field, values: { value: colour }, other }
+// graduated: classes by a number (amount, minutes, value; age = days since a date); unique: one colour per value.
+export const RAMP = ['#4FB286', '#A8C94F', '#F2B43C', '#EB6F35', '#C8323E'];   // low → high (green → red)
+export const OTHER_COLOR = '#8A9099';
+const byValue = by => { let v = ['to-number', ['get', by.age ? `${by.field}~age` : by.field], 0]; return by.abs ? ['abs', v] : v; };
+const stepOf = (by, list) => ['step', byValue(by), list[0], ...by.breaks.flatMap((b, i) => [b, list[i + 1] ?? list[list.length - 1]])];
+function colorExpr(style) {
+  const by = style.by;
+  if (!by) return style.color;
+  if (by.mode === 'unique') {
+    const pairs = Object.entries(by.values || {}).flatMap(([k, c]) => [k, c]);
+    return pairs.length ? ['match', ['to-string', ['get', by.field]], ...pairs, by.other || OTHER_COLOR] : (by.other || OTHER_COLOR);
+  }
+  return by.breaks?.length ? stepOf(by, by.colors) : by.colors?.[0] || style.color;
+}
+const sizeExpr = style => (style.by?.mode === 'graduated' && style.by.sizes && style.by.breaks?.length ? stepOf(style.by, style.by.sizes) : 1);
+// The legend rows for a layer: [{ color, size, label }]
+export function legendFor(l, fmtValue = v => String(v)) {
+  const by = l.style?.by;
+  if (!by) return [];
+  if (by.mode === 'unique') return [...Object.entries(by.values || {}).map(([k, c]) => ({ color: c, label: k })), { color: by.other || OTHER_COLOR, label: 'Other' }];
+  const b = by.breaks || [], f = v => fmtValue(v, by);
+  if (!b.length) return [{ color: by.colors?.[0], label: 'All' }];
+  return by.colors.slice(0, b.length + 1).map((c, i) => ({ color: c, size: by.sizes?.[i],
+    label: i === 0 ? `Under ${f(b[0])}` : i === b.length ? `${f(b[b.length - 1])} and over` : `${f(b[i - 1])} – ${f(b[i])}` }));
+}
+
 // ───────────── layers on the map ─────────────
 const srcId = key => `L-${key}`;
 const SUBS = ['fill', 'line', 'pt', 'label'];
@@ -301,18 +330,19 @@ function addMapLayer(l) {
   if (SUBS.some(s => map.getLayer(`${id}-${s}`))) return;
   if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
   const vis = enabled.has(l.key) ? 'visible' : 'none';
-  const color = l.style.color;
   const dark = basemap !== 'light' && basemap !== 'streets';
   const halo = dark ? '#0E1013' : '#FFFFFF';   // --map-halo for the basemap (tokens.css)
   const before = map.getLayer('highlight-fill') ? 'highlight-fill' : undefined;
   if (l.geometry_type === 'polygon') {
-    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': color, 'fill-opacity': 0.35 } }, before);
-    map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': color, 'line-width': 1.5 } }, before);
+    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': colorExpr(l.style), 'fill-opacity': 0.35 } }, before);
+    map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': colorExpr(l.style), 'line-width': 1.5 } }, before);
   } else {
-    const k = Number(l.style.size) || 1;
+    const k = Number(l.style.size) || 1, sz = sizeExpr(l.style), by = l.style.by;
     map.addLayer({ id: `${id}-pt`, type: 'symbol', source: id, layout: { visibility: vis, 'icon-image': `sym-${l.style.symbol}`,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.55 * k, 16, 0.95 * k], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-      paint: { 'icon-color': color, 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 8, sz === 1 ? 0.55 * k : ['*', 0.55 * k, sz], 16, sz === 1 ? 0.95 * k : ['*', 0.95 * k, sz]],
+      'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      ...(by?.mode === 'graduated' ? { 'symbol-sort-key': byValue(by) } : {}) },   // bigger values drawn on top
+      paint: { 'icon-color': colorExpr(l.style), 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
     map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 15, layout: { visibility: vis,
       'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': dark ? '#E9EBEE' : '#16191E', 'text-halo-color': halo, 'text-halo-width': 1.4 } }, before);
@@ -365,7 +395,8 @@ export async function loadLayer(key) {
   inflight.get(key)?.abort();
   const ctl = new AbortController(); inflight.set(key, ctl);
   try {
-    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial }), { signal: ctl.signal });
+    // work layers list every matching record (the table), and draw the ones with a location; layers are map-only
+    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer' }), { signal: ctl.signal });
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
     fc.rows = rows || [];
     data.set(key, fc);
@@ -376,10 +407,19 @@ export async function loadLayer(key) {
   }
 }
 
-export function highlight(geometry) {
+export function highlight(geometry) {   // one geometry, a list (attribute-table selection), or null
   const src = map?.getSource('highlight');
   if (!src) return;
-  src.setData({ type: 'FeatureCollection', features: geometry ? [{ type: 'Feature', geometry, properties: {} }] : [] });
+  const list = Array.isArray(geometry) ? geometry.filter(Boolean) : geometry ? [geometry] : [];
+  src.setData({ type: 'FeatureCollection', features: list.map(g => ({ type: 'Feature', geometry: g, properties: {} })) });
+}
+export function fitGeometries(list) {   // zoom to several geometries (attribute table › Zoom to selected)
+  if (!map) return false;
+  const b = new maplibregl.LngLatBounds();
+  let any = false;
+  for (const g of list) if (g) eachCoord(g, c => { b.extend(c); any = true; });
+  if (any) map.fitBounds(b, { padding: viewPadding(80), maxZoom: 17, duration: 600 });
+  return any;
 }
 
 // A loaded feature for a record (the record panel highlights it in yellow).

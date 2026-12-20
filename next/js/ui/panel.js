@@ -1,6 +1,7 @@
-// The record side panel can be moved (drag its header, or the grip with arrow keys) and resized
-// (the corner grip, or Shift + arrow keys on the grip) on iPad and desktop. It starts docked on the
-// right; "Dock" (or a double-click on the header) puts it back. Size and place are remembered.
+// The record side panel starts docked: flush to the right edge, full height, sliding in from the right (Samuel, Dec 20:
+// "attached to the right like the layer panel is to the left"); drag its left edge to change its width. It can also be
+// moved off the edge (drag its header, or the grip with arrow keys) and resized (the corner grip, or Shift + arrow keys
+// on the grip) on iPad and desktop; "Dock" (or a double-click on the header) puts it back. Size and place are remembered.
 // On iPhone it stays a full-screen sheet.
 const LS = 'otto.next.recordPanel';
 const MIN_W = 320, MIN_H = 260;
@@ -15,10 +16,10 @@ export function makeMovable(panel) {
   function apply() {
     if (!wide() || panel.hidden) { panel.style.cssText = ''; document.body.classList.remove('record-floating'); return; }
     const { W, H, gap } = bounds();
-    const w = Math.min(Math.max(st.w || 380, MIN_W), W - gap * 2);
-    const hgt = st.floating ? Math.min(Math.max(st.h || H - gap * 2, MIN_H), H - gap * 2) : H - gap * 2;
-    const left = st.floating ? Math.min(Math.max(st.left ?? W - w - gap, 0), W - w) : W - w - gap;
-    const top = st.floating ? Math.min(Math.max(st.top ?? gap, 0), H - hgt) : gap;
+    const w = Math.min(Math.max(st.w || 400, MIN_W), W - gap * 2);
+    const hgt = st.floating ? Math.min(Math.max(st.h || H - gap * 2, MIN_H), H - gap * 2) : H;
+    const left = st.floating ? Math.min(Math.max(st.left ?? W - w - gap, 0), W - w) : W - w;
+    const top = st.floating ? Math.min(Math.max(st.top ?? gap, 0), H - hgt) : 0;
     Object.assign(panel.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${hgt}px`, right: 'auto', bottom: 'auto' });
     document.documentElement.style.setProperty('--record-w', `${w}px`);
     document.body.classList.toggle('record-floating', !!st.floating);
@@ -42,6 +43,19 @@ export function makeMovable(panel) {
     e.preventDefault();
   });
   panel.addEventListener('dblclick', e => { if (e.target.closest('.record-head') && !e.target.closest('button')) dock(); });
+
+  // docked: drag the left edge to change the width
+  panel.addEventListener('pointerdown', e => {
+    const edge = e.target.closest('.rp-edge');
+    if (!edge || !wide() || st.floating) return;
+    const s = stage.getBoundingClientRect();
+    edge.setPointerCapture(e.pointerId);
+    panel.classList.add('dragging');
+    const move = ev => { st = { ...st, w: Math.max(MIN_W, s.right - ev.clientX) }; apply(); };
+    const up = () => { edge.removeEventListener('pointermove', move); edge.removeEventListener('pointerup', up); panel.classList.remove('dragging'); save(); };
+    edge.addEventListener('pointermove', move); edge.addEventListener('pointerup', up);
+    e.preventDefault();
+  });
 
   // resize by the corner grip
   panel.addEventListener('pointerdown', e => {

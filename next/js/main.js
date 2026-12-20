@@ -61,11 +61,13 @@ function buildHeader() {
   els.menu.addEventListener('keydown', e => {
     const links = [...els.menu.querySelectorAll('a')], i = links.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); toggleMenu(false, true); }
+    else if (e.key === 'Tab') toggleMenu(false);
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); links[(i + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length].focus(); }
     else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); links[e.key === 'Home' ? 0 : links.length - 1].focus(); }
   });
   document.addEventListener('pointerdown', e => { if (!els.menu.hidden && !e.target.closest('.brand-wrap')) toggleMenu(false); });
-  els.menu.addEventListener('focusout', e => { if (!els.menu.hidden && !e.relatedTarget?.closest?.('.brand-wrap')) toggleMenu(false); });
+  // No close-on-focusout: iPad Safari does not focus a link when it is tapped, so focus leaves the menu before the tap's
+  // click arrives, and closing then swallowed every module choice (Dec 20). Tab out closes it instead.
   mountSearch(els.headSearch, nav);
   els.headRight.append(
     h('button.ask', { type: 'button', 'aria-label': 'Ask Otto', onClick: openAsk }, icon('sparkle', 18), h('span', 'Ask Otto')),

@@ -6,10 +6,10 @@
 //   • a count row (Layers: "2 of 5 layers on"; Work: "Show on the map" for every work layer) and "Add layer"
 //   • collapsible groups (asset class, else the source's area), each with a tick for the whole group and on/total
 //   • a row per layer: tick · symbol · name + what it shows (its conditions) · count · style (sliders) · ⋯ (zoom, table, remove)
-import { h, clear, icon, toast } from '../util.js';
+import { h, clear, icon, toast, money } from '../util.js';
 import { select, insert, update, remove } from '../api.js';
 import * as M from '../map.js';
-import { SOURCES, OPS, opsFor } from '../sources.js';
+import { SOURCES, OPS, opsFor, valueOf, ageDays, isRelDate, relDateWords } from '../sources.js';
 import { openAttributeTable } from './attribute-table.js';
 
 let seq = 0;
@@ -51,10 +51,13 @@ export function conditionEditor(source, where, onChange) {
           : field.type === 'bool' ? h('select.cond-val', { id, 'aria-label': 'Value', onChange: e => { c.value = e.target.value; onChange(list); } },
               ['true', 'false'].map(v => h('option', { value: v, selected: String(c.value) === v }, v === 'true' ? 'yes' : 'no')))
           : h('input.cond-val', { id, 'aria-label': 'Value', value: c.value ?? '', list: `${id}-dl`,
-              type: ['date', 'datetime'].includes(field.type) ? 'date' : ['num', 'money'].includes(field.type) ? 'number' : 'text',
+              type: ['date', 'datetime'].includes(field.type) ? (isRelDate(c.value) ? 'text' : 'date') : ['num', 'money'].includes(field.type) ? 'number' : 'text',
               placeholder: field.type === 'money' ? 'dollars' : 'value',
               onChange: e => { c.value = e.target.value; onChange(list); } });
         const dl = field.type === 'choice' || field.from ? h('datalist', { id: `${id}-dl` }) : null;
+        const rel = ['date', 'datetime'].includes(field.type) && !['empty', 'filled'].includes(c.op)
+          ? h('button.btn.ghost.sm.rel-btn', { type: 'button', title: 'A rolling date, e.g. today-30 for 30 days ago',
+              onClick: () => { c.value = isRelDate(c.value) ? '' : 'today-30'; draw(); onChange(list); } }, isRelDate(c.value) ? 'Pick a date' : 'Rolling date') : null;
         if (dl) choicesFor(source, field).then(vs => vs.forEach(v => dl.append(h('option', { value: v }))));
         if (field.type === 'bool' && c.value == null) c.value = 'true';
         return h('div.cond', i ? h('span.cond-and', 'and') : h('span.cond-and', 'where'),
@@ -62,7 +65,7 @@ export function conditionEditor(source, where, onChange) {
             source.fields.map(f => h('option', { value: f.key, selected: f.key === field.key }, f.label))),
           h('select', { 'aria-label': 'Test', onChange: e => { c.op = e.target.value; draw(); onChange(list); } },
             ops.map(o => h('option', { value: o, selected: o === c.op }, OPS[o]))),
-          valueIn, dl,
+          valueIn, dl, rel,
           h('button.icon-btn.sm', { type: 'button', 'aria-label': `Remove condition ${i + 1}`, onClick: () => { list.splice(i, 1); draw(); onChange(list); } }, icon('close', 14)));
       }),
       h('button.btn.ghost.sm', { type: 'button', onClick: () => { list.push({ field: source.fields[0].key, op: opsFor(source.fields[0])[0], value: '' }); draw(); onChange(list); } },
@@ -129,6 +132,51 @@ function addForm(kind, onDone) {
   return box;
 }
 
+// ───────────── colour by a field: classes worked out from the layer's rows ─────────────
+const BY_SIZES = [0.7, 0.85, 1, 1.2, 1.45];
+const nice = v => { if (!v) return 0; const m = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v))) - 1); return Math.round(v / m) * m; };
+export function autoBy(l, fieldKey) {
+  const src = SOURCES[l.source], f = src?.fields.find(x => x.key === fieldKey);
+  if (!f) return null;
+  const rows = M.layerData(l.key)?.rows || [];
+  if (['num', 'money', 'date', 'datetime'].includes(f.type)) {
+    const age = ['date', 'datetime'].includes(f.type);
+    let vals = rows.map(r => valueOf(r, fieldKey)).filter(v => v != null && v !== '').map(v => (age ? ageDays(v) : Number(v))).filter(Number.isFinite);
+    const abs = f.type === 'money' && vals.filter(v => v < 0).length > vals.length / 2;   // spending is stored as negative cents
+    if (abs) vals = vals.map(Math.abs);
+    vals.sort((a, b) => a - b);
+    const q = p => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
+    const breaks = vals.length > 4 ? [...new Set([0.2, 0.4, 0.6, 0.8].map(p => nice(q(p))))].filter((b, i, a) => b > (a[i - 1] ?? -Infinity)) : [];
+    const colors = M.RAMP.slice(0, breaks.length + 1);
+    return { mode: 'graduated', field: fieldKey, ...(abs ? { abs } : {}), ...(age ? { age } : {}), breaks,
+      colors: age ? [...colors].reverse() : colors,   // dates: recent = hot
+      sizes: BY_SIZES.slice(0, breaks.length + 1) };
+  }
+  const counts = new Map();
+  for (const r of rows) { const v = valueOf(r, fieldKey); const k = v == null || v === '' ? null : String(v); if (k) counts.set(k, (counts.get(k) || 0) + 1); }
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return { mode: 'unique', field: fieldKey, values: Object.fromEntries(top.map(([k], i) => [k, M.PALETTE[i % M.PALETTE.length]])), other: M.OTHER_COLOR };
+}
+function byValueText(v, by, src) {
+  const f = src?.fields.find(x => x.key === by.field);
+  if (by.age) return `${Math.abs(v)} ${Math.abs(v) === 1 ? 'day' : 'days'}${v < 0 ? ' ahead' : ''}`;
+  if (f?.type === 'money') return money(v).replace(/^[−-]/, '');
+  return Number(v).toLocaleString();
+}
+function legend(l) {
+  const src = SOURCES[l.source], items = M.legendFor(l, (v, by) => byValueText(v, by, src));
+  if (!items.length) return null;
+  const f = src?.fields.find(x => x.key === l.style.by.field);
+  return h('div.legend', { role: 'group', 'aria-label': `${l.title} legend` },
+    h('p.legend-head', `Colour by ${f?.label || l.style.by.field}${l.style.by.age ? ' (age)' : ''}`),
+    h('ul', items.map(it => h('li', h('span.lg-dot', { 'aria-hidden': 'true', style: { background: it.color, width: `${Math.round(10 * (it.size || 1))}px`, height: `${Math.round(10 * (it.size || 1))}px` } }), it.label))));
+}
+const rampSwatch = by => {
+  const cols = by.mode === 'unique' ? Object.values(by.values || {}).slice(0, 6) : by.colors || [];
+  return h('span.swatch.ramp', { 'aria-hidden': 'true', style: { background: cols.length > 1
+    ? (by.mode === 'unique' ? `conic-gradient(${cols.join(', ')})` : `linear-gradient(135deg, ${cols.join(', ')})`) : cols[0] || M.OTHER_COLOR } });
+};
+
 // ───────────── style + filter editor (the ▸ on a row) ─────────────
 function editor(l, close) {
   const src = SOURCES[l.source];
@@ -141,8 +189,17 @@ function editor(l, close) {
     h('label.form-label', { for: nameId }, 'Name'),
     h('div.form-row', h('input', { id: nameId, value: l.title, onChange: e => { name = e.target.value.trim(); if (name) save({ name }); } })),
     src?.spatial ? [
-      h('p.form-label', 'Colour'),
-      h('div.swatches', { role: 'radiogroup', 'aria-label': 'Colour' }, M.PALETTE.map((c, i) => h('button.color-opt', { type: 'button', role: 'radio',
+      h('label.form-label', { for: `${nameId}-by` }, 'Colour by'),
+      h('div.form-row', h('select', { id: `${nameId}-by`, onChange: e => {
+        const by = e.target.value ? autoBy(l, e.target.value) : null;
+        const { by: _old, ...rest } = l.style;
+        save({ definition: { style: by ? { ...rest, by } : rest } });
+      } }, h('option', { value: '' }, 'One colour'),
+        src.fields.filter(f => f.type !== 'text' || f.from).map(f => h('option', { value: f.key, selected: l.style.by?.field === f.key },
+          `${f.label}${['num', 'money'].includes(f.type) ? ' (graduated)' : ['date', 'datetime'].includes(f.type) ? ' (by age)' : ' (by value)'}`)))),
+      l.style.by ? legend(l) : null,
+      l.style.by ? null : h('p.form-label', 'Colour'),
+      l.style.by ? null : h('div.swatches', { role: 'radiogroup', 'aria-label': 'Colour' }, M.PALETTE.map((c, i) => h('button.color-opt', { type: 'button', role: 'radio',
         'aria-checked': String(c.toLowerCase() === l.style.color.toLowerCase()), 'aria-label': M.PALETTE_NAMES[i], title: M.PALETTE_NAMES[i], style: { '--c': c },
         onClick: () => save({ definition: { style: { ...l.style, color: c } } }) })), colorIn),
       h('p.form-label', 'Symbol'),
@@ -207,11 +264,15 @@ function setPicker(setKind, layerKind, noun) {
   const current = () => rows.find(r => String(r.id) === cur);
   const onNow = () => M.getCatalog(layerKind).filter(l => M.isEnabled(l.key)).map(l => l.key);
   const changed = r => { const now = new Set(onNow()), saved = (r.definition?.layers || []).filter(k => M.getLayer(k)); return now.size !== saved.length || saved.some(k => !now.has(k)); };
-  const apply = r => {
+  const apply = async r => {
     const keys = (r.definition?.layers || []).filter(k => M.getLayer(k));
     M.onlyLayers(keys, layerKind);
-    if (r.definition?.camera) M.setCamera(r.definition.camera);
     toast(`${r.name}: ${keys.length} ${keys.length === 1 ? 'layer' : 'layers'} on`);
+    if (r.definition?.camera) M.setCamera(r.definition.camera);
+    else if (r.definition?.fit !== false) {   // preset views have no saved camera: zoom to what they show
+      await Promise.all(keys.map(k => (M.layerData(k) ? null : M.loadLayer(k))));
+      M.fitKeys(keys);
+    }
   };
   const load = async () => {
     try { ({ data: rows } = await select('map_sets', { select: 'id,code,name,definition', kind: `eq.${setKind}`, order: 'sort.asc,id.asc' })); } catch { rows = []; }
@@ -267,7 +328,7 @@ function describe(l) {
   if (!src) return '';
   const conds = (l.where || []).map(c => {
     const f = src.fields.find(x => x.key === c.field);
-    const v = ['empty', 'filled'].includes(c.op) ? '' : ` ${c.value === true || c.value === 'true' ? 'yes' : c.value === false || c.value === 'false' ? 'no' : c.value}`;
+    const v = ['empty', 'filled'].includes(c.op) ? '' : ` ${c.value === true || c.value === 'true' ? 'yes' : c.value === false || c.value === 'false' ? 'no' : isRelDate(c.value) ? relDateWords(c.value) : f?.type === 'money' ? `$${c.value}` : c.value}`;
     return `${f?.label || c.field} ${OPS[c.op] || c.op}${v}`;
   });
   return (conds.length ? `${src.label} where ${conds.join(' and ')}` : src.label) + (src.spatial ? '' : ' · table only');
@@ -336,13 +397,13 @@ export function layerPanel({ kind, title, nav, savedKind, noun }) {
   };
   const row = l => {
     const fc = M.layerData(l.key);
-    const n = M.isEnabled(l.key) ? (l.spatial ? fc?.features?.length : fc?.rows?.length) : null;
+    const n = M.isEnabled(l.key) ? (l.spatial && l.kind !== 'work_layer' ? fc?.features?.length : fc?.rows?.length) : null;   // work layers count every matching record
     const id = uid('lyr');
     const open = editing === l.key;
     const sub = describe(l);
     return [h('div.layer-row', { dataset: { layer: l.key } },
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
-      h('label', { for: id }, l.spatial ? M.symbolSwatch(l.style.symbol, l.style.color, 16) : h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)),
+      h('label', { for: id }, !l.spatial ? h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)) : l.style.by ? rampSwatch(l.style.by) : M.symbolSwatch(l.style.symbol, l.style.color, 16),
         h('span.layer-text', h('span.layer-name', l.title), sub ? h('span.layer-sub', { title: sub }, sub) : null)),
       h('span.layer-n', fc?.error ? '!' : n != null ? String(n) : ''),
       h('button.icon-btn.sm.disclose', { type: 'button', 'aria-expanded': String(open), 'aria-label': `${l.title}: style and filter`, title: 'Style and filter',
@@ -354,6 +415,7 @@ export function layerPanel({ kind, title, nav, savedKind, noun }) {
           if (!confirm(`Remove the layer "${l.title}"? Only the layer goes; the records stay.`)) return;
           try { await M.removeLayer(l.key); toast(`Removed ${l.title}`); } catch (e) { toast(e.message, { error: true }); }
         } }])),
+      l.style.by && M.isEnabled(l.key) && !open ? legend(l) : null,
       open ? editor(l, () => { editing = null; draw(); }) : null];
   };
   draw();

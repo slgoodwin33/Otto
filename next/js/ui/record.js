@@ -140,7 +140,8 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
         onClick: () => panel.dispatchEvent(new CustomEvent('panel:dock')) }, icon('dock', 16)),
       h('button.icon-btn.rp-close', { type: 'button', 'aria-label': 'Close record', onClick: close }, icon('close', 18))),
     h('div.record-body', h('p.muted', 'Loading…')),
-    h('span.rp-resize', { 'aria-hidden': 'true', title: 'Drag to resize' }));
+    h('span.rp-resize', { 'aria-hidden': 'true', title: 'Drag to resize' }),
+    h('span.rp-edge', { 'aria-hidden': 'true', title: 'Drag to change the width' }));
   panel.querySelector('.record-head .rp-close').focus({ preventScroll: true });
   const body = panel.querySelector('.record-body');
   if (!meta) { clear(body, h('p', `Unknown record type ${entity}.`)); return; }
