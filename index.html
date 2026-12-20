@@ -6,23 +6,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Otto">
-<meta name="theme-color" content="#0B0C0A">
+<meta name="theme-color" content="#15181D">
 <title>Otto</title>
-<!-- The Otto link (and the Home Screen icon) opens the old Otto on "Personal Database" (Samuel, Dec 19:
-     the move to a new database is off). next/ is being brought over to that database; until then it
-     stays reachable at /Otto/next/ with an empty database. -->
+<!-- The Otto link (and the Home Screen icon) opens the new Otto in next/ (Samuel, Dec 20). Both apps run on
+     "Personal Database". The old Otto stays at /Otto/old/ and still finishes bank sign-ins (Plaid OAuth). -->
 <script>
   (function () {
     var q = location.search;
-    // The old app also finishes bank sign-ins (Plaid OAuth) that return here.
-    var to = 'old/' + q + location.hash;
+    // Bank sign-ins (Plaid OAuth) that return here are finished by the old app.
+    var to = /oauth_state_id=/.test(q) ? 'old/' + q + location.hash : 'next/' + location.hash;
     location.replace(to);
   })();
 </script>
 <style>
-  html, body { margin: 0; height: 100%; background: #0B0C0A; color: #F2F5EA; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #0E1013; color: #E9EBEE; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
   main { display: grid; place-content: center; height: 100%; text-align: center; gap: 8px; }
-  a { color: #D7FF3D; }
+  a { color: #6FA8FF; }
 </style>
 </head>
 <body>
