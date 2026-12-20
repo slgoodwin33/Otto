@@ -1,0 +1,196 @@
+// Every record type on Personal Database that can be a layer, a work layer or an attribute table.
+// A source says where its rows are (table + select), how to title them, where they sit on the map
+// (lat/lng columns, possibly inside an embed; or none: then it is table-only), and which fields
+// can be used in conditions (Layers › filter, Work › work layers, Automations).
+//
+// Field types: text · choice (values) · num · money (cents) · date · datetime · bool
+// A field key with a dot reads an embedded row (asset.item); filtering on it makes the embed !inner.
+
+const F = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
+
+export const SOURCES = {
+  assets: {
+    label: 'Assets', group: 'Assets', entity: 'asset', table: 'v_asset_inventory', title: 'item',
+    select: 'id,code,item,portfolio,asset_class,asset_group,asset_type,asset_type_id,status,brand,model,color,condition,place,estimated_value,purchase_price,acquired_date,lat,lng',
+    order: 'asset_class.asc,item.asc', lat: 'lat', lng: 'lng', classField: 'asset_class', sub: r => [r.asset_type, r.place].filter(Boolean).join(' · '),
+    fields: [F('item', 'Name'), F('asset_class', 'Asset class', 'choice'), F('asset_group', 'Asset group', 'choice'), F('asset_type', 'Asset type', 'choice'),
+      F('status', 'Status', 'choice', { values: ['owned', 'sold', 'lost', 'disposed'] }), F('brand', 'Brand'), F('model', 'Model'), F('color', 'Color'),
+      F('condition', 'Condition'), F('place', 'Place'), F('estimated_value', 'Estimated value', 'num'), F('acquired_date', 'Acquired', 'date')]
+  },
+  tasks: {
+    label: 'Tasks', group: 'Plan', entity: 'task', table: 'todos', title: 'title',
+    select: 'id,code,title,status,priority,due_date,category,scheduled_start,project:projects(title),asset:assets(item,location_lat,location_lng),activity:activities(name)',
+    order: 'due_date.asc.nullslast,id.desc', lat: 'asset.location_lat', lng: 'asset.location_lng', sub: r => [r.status, r.due_date].filter(Boolean).join(' · '),
+    fields: [F('title', 'Title'), F('status', 'Status', 'choice', { values: ['open', 'done', 'cancelled'] }),
+      F('priority', 'Priority', 'choice', { values: ['high', 'medium', 'low'] }), F('due_date', 'Due', 'date'), F('category', 'Category', 'choice'),
+      F('activity.name', 'Activity', 'choice', { from: { table: 'activities', col: 'name' } }),
+      F('asset.item', 'Asset', 'choice', { from: { table: 'assets', col: 'item' } }),
+      F('project.title', 'Project', 'choice', { from: { table: 'projects', col: 'title' } })]
+  },
+  transactions: {
+    label: 'Purchases', group: 'Money', entity: 'transaction', table: 'transactions', title: 'merchant', fallbackTitle: 'description',
+    select: 'id,code,transaction_date,merchant,description,amount_cents,pending,location_city,location_lat,location_lon,category:transaction_categories(name),account:accounts(name)',
+    order: 'transaction_date.desc,id.desc', fixed: { removed_at: 'is.null' }, lat: 'location_lat', lng: 'location_lon',
+    sub: r => [r.transaction_date, r.category?.name].filter(Boolean).join(' · '),
+    fields: [F('merchant', 'Merchant'), F('description', 'Description'), F('amount_cents', 'Amount', 'money'), F('transaction_date', 'Date', 'date'),
+      F('pending', 'Pending', 'bool'), F('location_city', 'City'),
+      F('category.name', 'Category', 'choice', { from: { table: 'transaction_categories', col: 'name' } }),
+      F('account.name', 'Account', 'choice', { from: { table: 'accounts', col: 'name' } })]
+  },
+  visits: {
+    label: 'Visits', group: 'Places', entity: 'visit', table: 'v_visits', title: 'place',
+    select: 'id,code,place,arrived_at,left_at,minutes,status,source,lat,lon', order: 'arrived_at.desc', lat: 'lat', lng: 'lon',
+    sub: r => r.arrived_at?.slice(0, 10) || '',
+    fields: [F('place', 'Place'), F('arrived_at', 'Arrived', 'datetime'), F('minutes', 'Minutes', 'num'), F('status', 'Status', 'choice')]
+  },
+  places: {
+    label: 'Places', group: 'Places', entity: 'place', table: 'locations', title: 'name',
+    select: 'id,code,name,address,lat,lng,radius_m', order: 'name.asc', lat: 'lat', lng: 'lng', sub: r => r.address || '',
+    fields: [F('name', 'Name'), F('address', 'Address')]
+  },
+  people: {
+    label: 'People', group: 'People', entity: 'person', table: 'people', title: 'name',
+    select: 'id,code,name,relationship,category,phone,email,birthday,last_seen_on,location:locations(name,lat,lng)', order: 'name.asc',
+    lat: 'location.lat', lng: 'location.lng', sub: r => r.relationship || '',
+    fields: [F('name', 'Name'), F('relationship', 'Relationship'), F('category', 'Circle', 'choice'), F('birthday', 'Birthday', 'date'),
+      F('last_seen_on', 'Last seen', 'date')]
+  },
+  apartments: {
+    label: 'Apartment listings', group: 'Places', entity: 'listing', table: 'apartment_listings', title: 'title', fallbackTitle: 'address',
+    select: 'id,title,address,rent_cents,beds,baths,sqft,available_on,status,room_type,source,lat,lon', order: 'rent_cents.asc.nullslast',
+    lat: 'lat', lng: 'lon', sub: r => [r.address, r.beds != null ? `${r.beds} bd` : null].filter(Boolean).join(' · '),
+    fields: [F('title', 'Title'), F('address', 'Address'), F('rent_cents', 'Rent', 'money'), F('beds', 'Beds', 'num'), F('baths', 'Baths', 'num'),
+      F('status', 'Status', 'choice'), F('room_type', 'Room type', 'choice'), F('available_on', 'Available', 'date')]
+  },
+  trips: {
+    label: 'Trips', group: 'Places', entity: 'trip', table: 'trips', title: 'name',
+    select: 'id,name,destination,start_on,end_on,status,budget_cents,lat,lon', order: 'start_on.desc.nullslast', lat: 'lat', lng: 'lon',
+    sub: r => r.destination || '',
+    fields: [F('name', 'Name'), F('destination', 'Destination'), F('start_on', 'From', 'date'), F('status', 'Status', 'choice')]
+  },
+  flights: {
+    label: 'Drone flights', group: 'Work', entity: 'flight', table: 'drone_flights', title: 'location_name',
+    select: 'id,flown_on,location_name,purpose,aircraft,duration_min,lat,lon', order: 'flown_on.desc', lat: 'lat', lng: 'lon',
+    sub: r => r.flown_on || '',
+    fields: [F('location_name', 'Location'), F('purpose', 'Purpose'), F('flown_on', 'Flown', 'date'), F('aircraft', 'Aircraft', 'choice')]
+  },
+  zones: {
+    label: 'Zones', group: 'Places', entity: 'zone', table: 'zones', title: 'name', select: 'id,code,name,notes,geojson', order: 'name.asc',
+    geojson: 'geojson', fields: [F('name', 'Name')]
+  },
+  // ── table-only (no location) ──
+  bills: {
+    label: 'Bills', group: 'Money', entity: 'bill', table: 'v_bill_status', title: 'name',
+    select: 'id,code,name,amount_cents,frequency,due_day,autopay,status,next_due_on,paid_on', order: 'next_due_on.asc.nullslast',
+    fields: [F('name', 'Name'), F('amount_cents', 'Amount', 'money'), F('frequency', 'Every', 'choice'), F('status', 'Status', 'choice'),
+      F('next_due_on', 'Next due', 'date'), F('autopay', 'Autopay', 'bool')]
+  },
+  subscriptions: {
+    label: 'Subscriptions', group: 'Money', entity: 'subscription', table: 'subscriptions', title: 'name',
+    select: 'id,name,amount_cents,cadence,next_charge_on,last_charge_on,status', order: 'next_charge_on.asc.nullslast',
+    fields: [F('name', 'Name'), F('amount_cents', 'Amount', 'money'), F('cadence', 'Every', 'choice'), F('status', 'Status', 'choice'),
+      F('next_charge_on', 'Next charge', 'date')]
+  },
+  projects: {
+    label: 'Projects', group: 'Plan', entity: 'project', table: 'projects', title: 'title',
+    select: 'id,code,title,status,kind,target_date,domain_tag', order: 'status.asc,target_date.asc.nullslast',
+    fields: [F('title', 'Title'), F('status', 'Status', 'choice'), F('kind', 'Kind', 'choice'), F('target_date', 'Target', 'date')]
+  },
+  documents: {
+    label: 'Documents', group: 'Docs', entity: 'document', table: 'documents', title: 'name',
+    select: 'id,name,kind,issuer,issued_on,expires_on,tags,asset_id', order: 'name.asc',
+    fields: [F('name', 'Name'), F('kind', 'Kind', 'choice'), F('issuer', 'Issuer'), F('expires_on', 'Expires', 'date')]
+  },
+  vehicle_services: {
+    label: 'Vehicle services', group: 'Assets', entity: 'vehicle_service', table: 'vehicle_services', title: 'kind',
+    select: 'id,service_on,kind,description,odometer_miles,cost_cents,shop,next_due_on,asset:assets(item)', order: 'service_on.desc',
+    fields: [F('kind', 'Kind', 'choice'), F('service_on', 'Date', 'date'), F('odometer_miles', 'Odometer', 'num'), F('cost_cents', 'Cost', 'money'),
+      F('shop', 'Shop'), F('asset.item', 'Asset', 'choice', { from: { table: 'assets', col: 'item' } })]
+  },
+  workouts: {
+    label: 'Workouts', group: 'Body', entity: 'workout', table: 'workouts', title: 'activity_type',
+    select: 'id,code,activity_type,start_time,duration_seconds,active_energy_kcal,distance_qty,distance_unit,avg_heart_rate', order: 'start_time.desc',
+    fields: [F('activity_type', 'Workout', 'choice'), F('start_time', 'When', 'datetime'), F('duration_seconds', 'Seconds', 'num')]
+  }
+};
+for (const [key, s] of Object.entries(SOURCES)) { s.key = key; s.spatial = !!(s.lat || s.geojson); }
+
+export const OPS = {
+  eq: 'is', neq: 'is not', contains: 'contains', gt: 'more than', lt: 'less than', before: 'before', after: 'after',
+  empty: 'is empty', filled: 'is filled in'
+};
+export function opsFor(field) {
+  if (['num', 'money'].includes(field?.type)) return ['eq', 'neq', 'gt', 'lt', 'empty', 'filled'];
+  if (['date', 'datetime'].includes(field?.type)) return ['eq', 'before', 'after', 'empty', 'filled'];
+  if (field?.type === 'bool') return ['eq'];
+  if (field?.type === 'choice') return ['eq', 'neq', 'contains', 'empty', 'filled'];
+  return ['contains', 'eq', 'neq', 'empty', 'filled'];
+}
+
+const clean = v => String(v ?? '').replace(/[(),*]/g, ' ').trim();
+// One condition → [param, value] for PostgREST.
+function condParam(source, c) {
+  const f = source.fields.find(x => x.key === c.field) || { type: 'text' };
+  let v = c.value;
+  if (f.type === 'money' && v !== '' && v != null) v = Math.round(Number(v) * 100);   // typed in dollars, stored in cents
+  const val = clean(v);
+  switch (c.op) {
+    case 'eq': return [c.field, f.type === 'bool' ? `is.${val === 'true' || val === 'yes'}` : ['text', 'choice'].includes(f.type) ? `ilike.${val}` : `eq.${val}`];
+    case 'neq': return [c.field, ['text', 'choice'].includes(f.type) ? `not.ilike.${val}` : `neq.${val}`];
+    case 'contains': return [c.field, `ilike.*${val}*`];
+    case 'gt': case 'after': return [c.field, `gt.${val}`];
+    case 'lt': case 'before': return [c.field, `lt.${val}`];
+    case 'empty': return [c.field, 'is.null'];
+    case 'filled': return [c.field, 'not.is.null'];
+    default: return null;
+  }
+}
+
+// PostgREST query for a source with conditions (all must hold). Spatial sources fetch only rows with a location.
+export function buildQuery(source, where = [], { limit = 2000, spatialOnly = true, extra = {} } = {}) {
+  let sel = source.select;
+  const q = { order: source.order, limit, ...(source.fixed || {}) };
+  for (const c of where || []) {
+    if (!c?.field || !c.op) continue;
+    const p = condParam(source, c);
+    if (!p) continue;
+    const [k, v] = p;
+    const embed = k.includes('.') ? k.split('.')[0] : null;
+    if (embed) sel = sel.replace(new RegExp(`\\b${embed}:([a-z_]+)\\(`), `${embed}:$1!inner(`);
+    // the same field twice (between two dates): PostgREST takes and=(…)
+    if (q[k] != null) q.and = `(${[q.and?.slice(1, -1), `${k}.${v}`].filter(Boolean).join(',')})`;
+    else q[k] = v;
+  }
+  if (spatialOnly && source.lat && !source.lat.includes('.')) { q[source.lat] = 'not.is.null'; }
+  if (spatialOnly && source.lat?.includes('.')) {
+    const embed = source.lat.split('.')[0];
+    sel = sel.replace(new RegExp(`\\b${embed}:([a-z_]+)\\(`), `${embed}:$1!inner(`);
+    q[source.lat] = 'not.is.null';
+  }
+  return { ...q, ...extra, select: sel };
+}
+
+const dig = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+export const titleOf = (source, r) => String(r[source.title] ?? (source.fallbackTitle ? r[source.fallbackTitle] : null) ?? r.code ?? `#${r.id}`).replace(/_/g, ' ');
+
+// Rows → GeoJSON features (points from lat/lng, or the stored GeoJSON for zones).
+export function toFeatures(source, rows) {
+  const out = [];
+  for (const r of rows || []) {
+    let geometry = null;
+    if (source.geojson) {
+      const g = r[source.geojson];
+      geometry = g?.type === 'Feature' ? g.geometry : g?.type === 'FeatureCollection' ? g.features?.[0]?.geometry : g;
+    } else if (source.lat) {
+      const lat = Number(dig(r, source.lat)), lng = Number(dig(r, source.lng));
+      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) geometry = { type: 'Point', coordinates: [lng, lat] };
+    }
+    if (!geometry) continue;
+    const props = { id: r.id, code: r.code || null, title: titleOf(source, r), subtitle: source.sub ? source.sub(r) : '' };
+    for (const [k, v] of Object.entries(r)) if (v == null || typeof v !== 'object') props[k] ??= v;
+    out.push({ type: 'Feature', id: r.id, geometry, properties: props });
+  }
+  return { type: 'FeatureCollection', features: out };
+}
+
+export const valueOf = dig;

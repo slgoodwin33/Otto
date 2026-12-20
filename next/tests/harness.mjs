@@ -29,80 +29,120 @@ export function serve(port = 8765) {
   return new Promise(r => server.listen(port, () => r(server)));
 }
 
-// ───────────── fake data (tests only) ─────────────
-const P = (id, code, name, kind, lat, lng) => ({ id, code, name, kind, address: `${id} Test St`, lat, lng, radius_m: 100, archived_at: null });
+// ───────────── fake data (tests only), shaped like Personal Database ─────────────
 const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+const A = (id, item, cls, group, type, typeId, lat, lng, extra = {}) => ({ id, code: `AS-${String(id).padStart(5, '0')}`, item, portfolio: 'ZZ Personal',
+  asset_class: cls, asset_group: group, asset_type: type, asset_type_id: typeId, status: 'owned', brand: 'ZZ', model: null, color: null, condition: 'good',
+  owner: 'Samuel', purchase_price: null, estimated_value: 500, acquired_date: null, notes: null, location_id: 1, place: 'ZZ Home', lat, lng,
+  location_basis: 'own', location_source: 'manual', location_updated_at: null, created_at: '2026-12-01T00:00:00Z', ...extra });
+const inventory = [
+  A(1, 'ZZ Jetta', 'Vehicle', 'Car', 'Passenger car', 1, 42.5584, -70.8800, { estimated_value: 9000 }),
+  A(2, 'ZZ Couch', 'Furniture', 'Seating', 'Sofa', 2, 42.5584, -70.8800),          // same spot as the Jetta: stacked points
+  A(3, 'ZZ Guitar', 'Musical Instrument', 'Strings', 'Electric guitar', 3, 42.5700, -70.8950),
+  A(4, 'ZZ Tee', 'Clothing', 'Tops', 'Long-sleeve tee', 4, null, null)
+];
 export const fixtures = {
-  map_layers: [
-    { key: 'track', title: 'Route', group_name: 'Your day', module: 'map', geometry_type: 'line', entity: null, style: { color: '#D7FF3D' }, default_visible: true, time_aware: true, sort: 10 },
-    { key: 'visits', title: 'Stops', group_name: 'Your day', module: 'map', geometry_type: 'point', entity: 'visit', style: { color: '#F2F5EA' }, default_visible: true, time_aware: true, sort: 20 },
-    { key: 'spending', title: 'Purchases', group_name: 'Money', module: 'money', geometry_type: 'point', entity: 'transaction', style: { color: '#EF7A52' }, default_visible: false, time_aware: true, sort: 30 },
-    { key: 'places', title: 'Saved places', group_name: 'Places & people', module: 'places', geometry_type: 'point', entity: 'place', style: { color: '#8FB4E8' }, default_visible: true, time_aware: false, sort: 40 },
-    { key: 'zones', title: 'Zones', group_name: 'Places & people', module: 'places', geometry_type: 'polygon', entity: 'zone', style: { color: '#8FB4E8' }, default_visible: false, time_aware: false, sort: 60 },
-    { key: 'things', title: 'Things', group_name: 'Things', module: 'things', geometry_type: 'point', entity: 'thing', style: { color: '#E9B35C' }, default_visible: false, time_aware: false, sort: 70 }
-  ],
-  places: [P(1, 'PL-00001', 'ZZ Home', 'home', 42.5584, -70.8800), P(2, 'PL-00002', 'ZZ Work', 'work', 42.5490, -70.8770), P(3, 'PL-00003', 'ZZ Market', 'store', 42.5700, -70.8950)],
+  map_sets: [],
+  v_asset_inventory: inventory,
+  assets: inventory.map(a => ({ id: a.id, code: a.code, item: a.item, notes: null, location_note: null, location_lat: a.lat, location_lng: a.lng,
+    asset_type_id: a.asset_type_id, import_batch_id: null,
+    attributes: a.id === 3 ? { body_wood: 'Alder', frets: 22 } : {},
+    asset_type: { name: a.asset_type, field_defs: a.id === 3 ? [{ key: 'body_wood', label: 'Body wood', type: 'text' }, { key: 'frets', label: 'Frets', type: 'number' }] : [] } })),
+  asset_portfolios: [{ id: 1, code: 'PF-00001', name: 'ZZ Personal' }],
+  asset_classes: [{ id: 1, name: 'Vehicle', sort: 1 }, { id: 2, name: 'Furniture', sort: 2 }, { id: 3, name: 'Musical Instrument', sort: 3 }, { id: 4, name: 'Clothing', sort: 4 }],
+  asset_groups: [{ id: 1, name: 'Car', class_id: 1 }, { id: 2, name: 'Seating', class_id: 2 }, { id: 3, name: 'Strings', class_id: 3 }, { id: 4, name: 'Tops', class_id: 4 }],
+  asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [],
+    group: { name: inventory[id - 1].asset_group, class: { name: inventory[id - 1].asset_class } } })),
+  activities: [{ id: 1, code: 'AV-00001', name: 'Repair', default_every_months: null, active: true, sort: 0 },
+    { id: 2, code: 'AV-00002', name: 'Oil change', default_every_months: 5, active: true, sort: 1 }],
+  activity_asset_classes: [{ activity_id: 2, asset_class_id: 1, every_months: 5 }],
+  todos: [
+    { id: 5, code: 'TD-00005', title: 'ZZ Fix Jetta door', status: 'open', priority: 'high', due_date: ago(-2), category: null, scheduled_start: null,
+      project_id: 2, asset_id: 1, activity_id: 1, automation_id: null, created_at: '2026-12-10T00:00:00Z',
+      project: { title: 'ZZ Otto development' }, asset: { item: 'ZZ Jetta', location_lat: 42.5584, location_lng: -70.8800 }, activity: { name: 'Repair' } },
+    { id: 6, code: 'TD-00006', title: 'ZZ Restring guitar', status: 'open', priority: 'low', due_date: ago(1), category: null, scheduled_start: null,
+      project_id: null, asset_id: 3, activity_id: null, automation_id: null, created_at: '2026-12-11T00:00:00Z',
+      project: null, asset: { item: 'ZZ Guitar', location_lat: 42.57, location_lng: -70.895 }, activity: null },
+    { id: 7, code: 'TD-00007', title: 'ZZ Call the bank', status: 'open', priority: null, due_date: ago(0), category: null, scheduled_start: null,
+      project_id: null, asset_id: null, activity_id: null, automation_id: null, created_at: '2026-12-12T00:00:00Z', project: null, asset: null, activity: null }],
+  projects: [{ id: 2, code: 'PR-00002', title: 'ZZ Otto development', kind: 'project', status: 'active', target_date: null, parent: null }],
   transactions: [
-    { id: 11, code: 'TX-00011', posted_on: '2026-12-14', merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, account_id: 1, category: { name: 'Groceries' }, account: { name: 'ZZ Checking' }, lat: 42.57, lng: -70.895, place: { name: 'ZZ Market' } },
-    { id: 12, code: 'TX-00012', posted_on: '2026-12-13', merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, account_id: 2, category: { name: 'Dining' }, account: { name: 'ZZ Card' }, lat: null, lng: null },
-    { id: 13, code: 'TX-00013', posted_on: '2026-12-12', merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, account_id: 1, category: { name: 'Income' }, account: { name: 'ZZ Checking' } }
-  ],
-  v_accounts: [
-    { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', type: 'checking', mask: '1234', balance_cents: 123456, balance_at: '2026-12-15T12:00:00Z', status: 'open' },
-    { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', type: 'credit', mask: '9876', balance_cents: -64577, balance_at: '2026-12-15T12:00:00Z', status: 'open' }
-  ],
-  accounts: [{ id: 1, name: 'ZZ Checking' }, { id: 2, name: 'ZZ Card' }],
+    { id: 11, code: 'TX-00011', transaction_date: ago(3), merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, account_id: 1,
+      location_lat: 42.57, location_lon: -70.895, location_city: 'Beverly', exclude_from_budget: false, removed_at: null,
+      category: { name: 'Groceries', kind: 'expense' }, account: { name: 'ZZ Checking' } },
+    { id: 12, code: 'TX-00012', transaction_date: ago(4), merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, account_id: 2,
+      location_lat: null, location_lon: null, exclude_from_budget: false, removed_at: null, category: { name: 'Dining', kind: 'expense' }, account: { name: 'ZZ Card' } },
+    { id: 13, code: 'TX-00013', transaction_date: ago(5), merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, account_id: 1,
+      location_lat: null, location_lon: null, exclude_from_budget: false, removed_at: null, category: { name: 'Income', kind: 'income' }, account: { name: 'ZZ Checking' } }],
+  accounts: [
+    { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', account_type: 'checking', type: 'checking', mask: '1234', current_balance_cents: 123456, balance_cents: 123456, balance_updated_at: '2026-12-15T12:00:00Z', status: 'active' },
+    { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', account_type: 'credit card', type: 'credit card', mask: '9876', current_balance_cents: -64577, balance_cents: -64577, balance_updated_at: '2026-12-15T12:00:00Z', status: 'active' }],
+  transaction_categories: [{ id: 1, name: 'Groceries' }, { id: 2, name: 'Dining' }, { id: 3, name: 'Income' }],
   balance_snapshots: [
-    { account_id: 1, captured_on: ago(95), balance_cents: 90000 }, { account_id: 2, captured_on: ago(95), balance_cents: -30000 },
     { account_id: 1, captured_on: ago(64), balance_cents: 100000 }, { account_id: 2, captured_on: ago(64), balance_cents: -45000 },
-    { account_id: 1, captured_on: ago(33), balance_cents: 110000 }, { account_id: 2, captured_on: ago(33), balance_cents: -50000 },
     { account_id: 1, captured_on: ago(3), balance_cents: 123456 }, { account_id: 2, captured_on: ago(3), balance_cents: -64577 }],
-  tasks: [{ id: 5, code: 'T-00005', title: 'ZZ Restring guitar', status: 'open', priority: 2, due_on: '2026-12-18', thing_id: 7,
-    fields: { strings: 'Ernie Ball 10s', cost: 899 },
-    activity: { name: 'ZZ Restring', area: { name: 'ZZ Errands' }, layout: { sections: [
-      { title: 'Parts', fields: [{ key: 'strings', label: 'Strings', type: 'text' }, { key: 'cost', label: 'Cost', type: 'money' }] },
-      { title: 'Check', fields: [{ key: 'tuned', label: 'Tuned after', type: 'bool' }] }] } },
-    project: { title: 'ZZ Apartment' }, place: { name: 'ZZ Market' }, thing: { name: 'ZZ Guitar' } }],
-  activities: [{ id: 3, code: 'AC-00003', name: 'ZZ Restring', description: 'New strings', area: { name: 'ZZ Errands' }, asset_type: { name: 'ZZ Electric guitar' },
-    layout: { sections: [{ title: 'Parts', fields: [{ key: 'strings', label: 'Strings', type: 'text' }, { key: 'cost', label: 'Cost', type: 'money' }] }] } }],
-  v_assets: [{ id: 7, code: 'TH-00007', name: 'ZZ Guitar', asset_group: 'ZZ Instruments', asset_type: 'ZZ Electric guitar', brand: 'ZZ', model: 'Strat', status: 'owned', estimated_value_cents: 90000, place_name: 'ZZ Home' }],
-  things: [{ id: 7, code: 'TH-00007', name: 'ZZ Guitar', brand: 'ZZ', model: 'Strat', status: 'owned', estimated_value_cents: 90000, place: { name: 'ZZ Home' },
-    attributes: { body_wood: 'Alder' },
-    asset_type: { name: 'ZZ Electric guitar', group: { name: 'ZZ Instruments' }, layout: { sections: [{ title: 'Specs', fields: [
-      { key: 'body_wood', label: 'Body wood', type: 'text' }, { key: 'frets', label: 'Frets', type: 'number' }] }] } } }],
-  links: [{ id: 1, from_type: 'transaction', from_id: 11, to_type: 'place', to_id: 3, relation: 'bought_at', note: null }],
-  asset_groups: [{ id: 1, code: 'AG-00001', name: 'ZZ Instruments', sort: 0 }],
-  asset_types: [{ id: 2, code: 'AT-00002', group_id: 1, name: 'ZZ Electric guitar', sort: 0, group: { name: 'ZZ Instruments' },
-    class: { id: 1, name: 'ZZ Instruments', color: null, sort: 0, portfolio: { name: 'ZZ Personal' } },
-    layout: { sections: [{ title: 'Specs', fields: [{ key: 'body_wood', label: 'Body wood', type: 'text' }] }] } }],
-  life_areas: [{ id: 4, code: 'AR-00004', key: 'errands', name: 'ZZ Errands', sort: 0 }],
-  imports: [],
-  models: [{ id: 9, code: 'MD-00009', thing_id: 7, place_id: null, name: 'ZZ Guitar model', file_path: 'u1/thing-7/zz-guitar.glb', file_bytes: 2048,
-    created_at: '2026-12-17T20:00:00Z', thing: { name: 'ZZ Guitar' }, place: null }],
-  enrollments: [{ id: 1, code: 'EN-00001', school: 'ZZ State College', status: 'attended', starts_on: '2022-09-01', ends_on: '2022-12-31', credits_earned: null,
-    notes: 'ZZ fall only', place: null, project: null, created_at: '2026-12-18T00:00:00Z', updated_at: '2026-12-18T00:00:00Z' }],
-  portfolios: [{ id: 1, code: 'PF-00001', name: 'ZZ Personal', description: 'Things he owns' }],
-  projects: [{ id: 1, code: 'PR-00001', title: 'ZZ Finish degree', kind: 'project', status: 'active', target_date: null, parent_id: null },
-    { id: 2, code: 'PR-00002', title: 'ZZ Transfer paperwork', kind: 'project', status: 'active', target_date: null, parent_id: 1, parent: { title: 'ZZ Finish degree' } }],
-  people: [{ id: 1, code: 'PE-00001', name: 'ZZ Alex Rivera', relationship: 'Friend', circle: 'friend', phone: '+1 978 555 0101', email: 'zz.alex@example.com', birthday: null, last_seen_on: null },
-    { id: 2, code: 'PE-00002', name: 'ZZ Mom', relationship: 'Mother', circle: 'family', phone: null, email: null, birthday: '1970-03-04', last_seen_on: null }],
-  sleep_nights: [0, 1, 2, 3].map(n => ({ id: 30 + n, night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_at: `${ago(n)}T11:00:00Z`,
+  v_bill_status: [{ id: 1, code: 'RB-00001', name: 'ZZ Rent', amount_cents: 150000, frequency: 'monthly', due_day: 1, autopay: false, status: 'due', next_due_on: ago(-10), paid_on: null }],
+  subscriptions: [{ id: 1, name: 'ZZ Music', amount_cents: 1199, cadence: 'monthly', next_charge_on: ago(-5), last_charge_on: ago(25), status: 'active' }],
+  locations: [{ id: 1, code: 'LO-00001', name: 'ZZ Home', address: '1 Test St', lat: 42.5584, lng: -70.88, radius_m: 100 }],
+  v_visits: [{ id: 21, code: 'VS-00021', place: 'ZZ Work', arrived_at: '2026-12-15T13:00:00Z', left_at: '2026-12-15T21:00:00Z', minutes: 480, status: 'confirmed', source: 'owntracks', lat: 42.549, lon: -70.877 }],
+  people: [{ id: 1, code: 'PE-00001', name: 'ZZ Alex Rivera', relationship: 'Friend', category: 'friend', phone: '+1 978 555 0101', email: 'zz.alex@example.com', birthday: null, last_seen_on: null, location: null }],
+  documents: [{ id: 1, name: 'ZZ Jetta title', kind: 'title', issuer: 'ZZ RMV', issued_on: null, expires_on: null, tags: [], asset_id: 1, file_path: null }],
+  models: [{ id: 9, code: 'MD-00009', asset_id: 3, name: 'ZZ Guitar model', file_path: 'u1/asset-3/zz-guitar.glb', file_bytes: 2048, file_type: 'glb',
+    created_at: '2026-12-17T20:00:00Z', asset: { item: 'ZZ Guitar' } }],
+  vehicle_services: [{ id: 1, service_on: ago(40), kind: 'oil_change', description: 'ZZ oil', odometer_miles: 135000, cost_cents: 6500, shop: 'ZZ Shop', next_due_on: null, asset_id: 1, asset: { item: 'ZZ Jetta' } }],
+  change_log: [{ id: 1, table_name: 'assets', row_id: 1, action: 'update', changes: { condition: ['fair', 'good'] }, changed_at: '2026-12-20T10:00:00Z' }],
+  automations: [], automation_runs: [], import_batches: [],
+  sleep_nights: [0, 1, 2].map(n => ({ id: 30 + n, sleep_date: ago(n + 1), night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_time: `${ago(n)}T11:00:00Z`,
     in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
-  daily_metrics: [0, 1, 2].map(n => ({ id: 40 + n, on_date: ago(n), steps: 8000 + n * 900, active_kcal: 420, distance_m: 6000, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
-  custom_layers: [],
-  custom_features: []
+  daily_activity: [0, 1, 2].map(n => ({ id: 40 + n, activity_date: ago(n), on_date: ago(n), steps: 8000 + n * 900, active_energy_kcal: 420, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
+  workouts: [], pantry_items: [], meal_log: [], recipes: [], grocery_list_items: [], food_items: [], apartment_listings: [], trips: [], drone_flights: [],
+  zones: [], calendar_events: [], courses: [], drone_invoices: [], interactions: [], gifts: []
 };
 let nextId = 100;
-const empty = { type: 'FeatureCollection', features: [] };
-const pt = (id, lng, lat, props) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { id, ...props } });
-const layerFC = {
-  places: { type: 'FeatureCollection', features: fixtures.places.map(p => pt(p.id, p.lng, p.lat, { code: p.code, title: p.name, subtitle: p.address, kind: p.kind })) },
-  track: { type: 'FeatureCollection', features: [{ type: 'Feature', id: 9480, geometry: { type: 'LineString', coordinates: [[-70.88, 42.5584], [-70.877, 42.549], [-70.895, 42.57]] }, properties: { id: 9480, code: '2026-12-15', title: 'Tue Dec 15', kind: 'track' } }] },
-  visits: { type: 'FeatureCollection', features: [pt(21, -70.877, 42.549, { code: 'VS-00021', title: 'ZZ Work', kind: 'confirmed' })] },
-  spending: { type: 'FeatureCollection', features: [pt(11, -70.895, 42.57, { code: 'TX-00011', title: 'ZZ Market Basket', subtitle: '$42.50', kind: 'Groceries', amount_cents: -4250 })] },
-  zones: empty, things: { type: 'FeatureCollection', features: [pt(7, -70.88, 42.5584, { code: 'TH-00007', title: 'ZZ Guitar', kind: 'ZZ Instruments',
-    asset_class_id: 1, asset_class: 'ZZ Instruments', asset_group_id: 2, asset_group: 'ZZ Electric guitar', portfolio: 'ZZ Personal' })] }
-};
+
+// PostgREST filters the app uses, on fixture rows (dotted keys read embedded rows; a missing embed fails the test, like !inner).
+const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'or', 'and']);
+const dig = (o, k) => k.split('.').reduce((a, x) => (a == null ? undefined : a[x]), o);
+const like = (v, pat) => new RegExp('^' + pat.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i').test(String(v ?? ''));
+function test(v, expr) {
+  const not = expr.startsWith('not.');
+  const e = not ? expr.slice(4) : expr;
+  const [op, ...rest] = e.split('.'); const arg = rest.join('.');
+  let r;
+  switch (op) {
+    case 'eq': r = String(v) === arg; break;
+    case 'neq': r = v != null && String(v) !== arg; break;
+    case 'ilike': r = like(v, arg); break;
+    case 'gt': r = v != null && (isNaN(arg) ? String(v) > arg : Number(v) > Number(arg)); break;
+    case 'lt': r = v != null && (isNaN(arg) ? String(v) < arg : Number(v) < Number(arg)); break;
+    case 'gte': r = v != null && (isNaN(arg) ? String(v) >= arg : Number(v) >= Number(arg)); break;
+    case 'lte': r = v != null && (isNaN(arg) ? String(v) <= arg : Number(v) <= Number(arg)); break;
+    case 'is': r = arg === 'null' ? v == null : arg === 'true' ? v === true : v === false; break;
+    case 'in': r = arg.replace(/^\(|\)$/g, '').split(',').includes(String(v)); break;
+    default: r = true;
+  }
+  return not ? !r : r;
+}
+// select=alias:column renames (top level only; embeds come ready-made in the fixtures)
+function applyAliases(rows, sel) {
+  const al = String(sel || '').split(/,(?![^(]*\))/).map(x => /^(\w+):(\w+)$/.exec(x.trim())).filter(Boolean);
+  return al.length ? rows.map(r => { const o = { ...r }; for (const [, a, c] of al) o[a] = r[c]; return o; }) : rows;
+}
+function filterRows(rows, query) {
+  return rows.filter(r => {
+    for (const [k, v] of Object.entries(query)) {
+      if (RESERVED.has(k)) continue;
+      const val = dig(r, k);
+      if (val === undefined && !k.includes('.') && !(k in r)) continue;   // a column the fixture doesn't have
+      if (!test(val, String(v))) return false;
+    }
+    if (query.or) {
+      const parts = query.or.replace(/^\(|\)$/g, '').split(/,(?![^(]*\))/);
+      if (!parts.some(p => { const m = /^([\w.]+?)\.((?:not\.)?(?:eq|neq|ilike|gt|lt|gte|lte|is|in)\..*)$/.exec(p); return m && test(dig(r, m[1]), m[2]); })) return false;
+    }
+    return true;
+  });
+}
 
 // A tiny valid GLB (a coloured box), for the 3D viewer tests.
 export function makeGLB() {
@@ -150,50 +190,40 @@ async function fakeSupabase(route) {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ Key: p.slice('/storage/v1/object/'.length) }) });
   }
 
-  if (p === '/rest/v1/rpc/layer_geojson') return json(layerFC[body.p_layer] || empty);
-  if (p === '/rest/v1/rpc/custom_layer_geojson') return json({ type: 'FeatureCollection', features: fixtures.custom_features
-    .filter(f => f.layer_id === body.p_layer).map(f => ({ type: 'Feature', id: f.id, geometry: f.geojson, properties: { id: f.id, title: f.properties.trail || `#${f.id}` } })) });
-  if (p === '/rest/v1/rpc/undo_import') {
-    const imp = fixtures.imports.find(i => i.id === body.p_import);
-    if (imp) imp.undone_at = new Date().toISOString();
-    return json(imp?.row_count ?? 0);
+  if (p === '/rest/v1/rpc/eval_formula') {
+    const f = String(body.formula || '').toLowerCase().replace(/\b[a-z_]\w*\b/g, k => (k in (body.vals || {}) ? `(${body.vals[k]})` : k)).replace(/\^/g, '**');
+    try { return json(/^[\d.+\-*/() ]*(sqrt|abs|round)?[\d.+\-*/() a-z]*$/.test(f) ? Function(`"use strict";const {sqrt,abs,round}=Math;return (${f})`)() : null); } catch { return json(null); }
   }
-  if (p === '/rest/v1/rpc/search_all') {
-    const q = String(body.q).toLowerCase();
-    const rows = [
-      ...fixtures.transactions.map(t => ({ entity: 'transaction', id: t.id, code: t.code, title: t.merchant || t.description, subtitle: t.posted_on, module: 'money', lat: t.lat ?? null, lng: t.lng ?? null })),
-      ...fixtures.places.map(x => ({ entity: 'place', id: x.id, code: x.code, title: x.name, subtitle: x.address, module: 'places', lat: x.lat, lng: x.lng }))
-    ].filter(r => (r.title || '').toLowerCase().includes(q));
-    return json(rows);
+  if (p === '/rest/v1/rpc/run_automation_now') {
+    const a = fixtures.automations.find(x => x.id === body.p_id);
+    const made = { id: nextId++, code: `TD-ZZ${nextId}`, title: `${a?.action?.title || a?.name} · ZZ Jetta`, status: 'open', asset_id: 1, automation_id: a?.id, project: null, asset: { item: 'ZZ Jetta' }, activity: null };
+    fixtures.todos.push(made);
+    fixtures.automation_runs.push({ id: nextId++, automation_id: a?.id, ran_at: new Date().toISOString(), status: 'ok', made_table: 'todos', made_id: made.id, note: 'Task made for ZZ Jetta' });
+    if (a) a.last_run_at = new Date().toISOString();
+    return json(1);
   }
+  const table = p.slice('/rest/v1/'.length);
   if (p.startsWith('/rest/v1/') && req.method() === 'POST') {
-    const table = p.slice('/rest/v1/'.length);
-    const defaults = { custom_layers: { group_name: 'My layers', sort: 0 } }[table] || {};   // database column defaults
-    const rows = (Array.isArray(body) ? body : [body]).map(r => ({ id: nextId++, code: `ZZ-${nextId}`, created_at: new Date().toISOString(), ...defaults, ...r }));
+    const rows = (Array.isArray(body) ? body : [body]).map(r => ({ id: nextId++, code: `ZZ-${nextId}`, created_at: new Date().toISOString(), ...r }));
     (fixtures[table] ||= []).push(...rows);
     return json(/return=representation/.test(req.headers().prefer || '') ? rows : null, 201);
   }
   if (p.startsWith('/rest/v1/') && req.method() === 'PATCH') {
-    const table = p.slice('/rest/v1/'.length);
-    const row = (fixtures[table] || []).find(r => `eq.${r.id}` === query.id);
-    if (row) Object.assign(row, body);
-    return json(row ? [row] : []);
+    const rows = filterRows(fixtures[table] || [], query);
+    rows.forEach(r => Object.assign(r, body));
+    return json(rows);
+  }
+  if (p.startsWith('/rest/v1/') && req.method() === 'DELETE') {
+    const gone = new Set(filterRows(fixtures[table] || [], query));
+    fixtures[table] = (fixtures[table] || []).filter(r => !gone.has(r));
+    return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   }
   if (p.startsWith('/rest/v1/')) {
-    const table = p.slice('/rest/v1/'.length);
-    let rows = fixtures[table] || [];
-    if (query.id?.startsWith('eq.')) rows = rows.filter(r => String(r.id) === query.id.slice(3));
-    for (const [k, v] of Object.entries(query)) {   // simple eq. filters on columns the fixture rows have
-      if (k === 'id' || k.includes('.') || !String(v).startsWith('eq.')) continue;
-      rows = rows.filter(r => !(k in r) || String(r[k]) === String(v).slice(3));
-    }
-    if (query.or && table !== 'links') {
-      const term = /ilike\.\*(.*?)\*/.exec(query.or)?.[1]?.toLowerCase() || '';
-      rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(term));
-    }
+    if (!(table in fixtures)) return json({ message: `relation "public.${table}" does not exist` }, 404);
+    let rows = filterRows(fixtures[table], query);
     const total = rows.length;
     const off = Number(query.offset || 0), lim = Number(query.limit || 1000);
-    const page = rows.slice(off, off + lim);
+    const page = applyAliases(rows.slice(off, off + lim), query.select);
     return json(page, 200, { 'content-range': `${off}-${off + page.length - 1}/${total}` });
   }
   return json({ message: 'not faked' }, 404);

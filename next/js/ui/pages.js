@@ -7,6 +7,7 @@ import { APP_BUILD, SUPABASE_URL } from '../config.js';
 import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
+import { layerPanel } from './layerpanel.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
@@ -27,7 +28,7 @@ function overviewPage(mod, nav) {
   const tables = mod.pages.filter(p => p.kind === 'table');
   const tiles = h('div.tiles');
   const empty = h('p.empty-note', { hidden: true },
-    'Nothing in this module yet. This is the new database: the structure is ready, and your data moves over in the next step.');
+    'Nothing in this module yet.');
   let total = 0, done = 0;
   for (const p of tables) {
     const n = h('span.tile-num', '–');
@@ -37,23 +38,7 @@ function overviewPage(mod, nav) {
       .catch(() => { n.textContent = '—'; })
       .finally(() => { if (++done === tables.length) empty.hidden = total > 0; });
   }
-  const layers = (mod.layers || []).map(k => M.getCatalog().find(l => l.key === k)).filter(Boolean);
-  return h('div.page',
-    h('h2.page-title', mod.label),
-    tiles,
-    empty,
-    layers.length ? h('section.block',
-      h('h3', 'On the map'),
-      h('div.chips', layers.map(l => layerChip(l)))) : null
-  );
-}
-
-function layerChip(l) {
-  const btn = h('button.chip', { type: 'button', 'aria-pressed': String(M.isEnabled(l.key)),
-    style: { '--dot': l.style?.color || 'var(--accent)' },
-    onClick: () => { M.setLayer(l.key, !M.isEnabled(l.key)); btn.setAttribute('aria-pressed', String(M.isEnabled(l.key))); } },
-    h('span.dot'), l.title);
-  return btn;
+  return h('div.page', h('h2.page-title', mod.label), tiles, empty);
 }
 
 // ───────────── Data table ─────────────
@@ -67,6 +52,8 @@ function cell(row, col) {
   }
   switch (col.type) {
     case 'money': return h('td.num', { class: Number(v) > 0 ? 'num pos' : 'num' }, money(v));
+    case 'dollars': return h('td.num', v == null ? '' : money(Math.round(Number(v) * 100)));
+    case 'count': return h('td.num', Array.isArray(v) ? String(v.length) : '');
     case 'num': return h('td.num', v == null ? '' : Number(v).toLocaleString());
     case 'date': return h('td.nowrap', date(v));
     case 'datetime': return h('td.nowrap', dateTime(v));
@@ -152,7 +139,7 @@ function tablePage(mod, page, nav, opts = {}) {
     emptyEl.hidden = state.rows.length > 0;
     if (!state.rows.length) clear(emptyEl, state.q || state.filterVal
       ? h('p', 'No rows match.')
-      : [h('p', `No ${page.label.toLowerCase()} yet.`), h('p.muted', 'Rows appear here once data is in the new database.')]);
+      : h('p', `No ${page.label.toLowerCase()} yet.`));
   }
 
   const search = page.search?.length
@@ -168,17 +155,17 @@ function tablePage(mod, page, nav, opts = {}) {
       (page.filterBy.values || []).map(v => h('option', { value: v }, v.replace(/_/g, ' '))));
     if (page.filterBy.table) {
       select(page.filterBy.table, { select: `id,${page.filterBy.title}`, order: `${page.filterBy.title}.asc` })
-        .then(({ data }) => data.forEach(r => filterSel.append(h('option', { value: r.id }, r[page.filterBy.title])))).catch(() => {});
+        .then(({ data }) => data.forEach(r => filterSel.append(h('option', { value: r[page.filterBy.valueCol || 'id'] }, r[page.filterBy.title])))).catch(() => {});
     }
   }
 
-  const layer = M.getCatalog().find(l => l.entity === page.entity);
+  const layer = M.getCatalog().find(l => l.entity === page.entity && l.spatial);
   load(false);
   const root = h('div.page.page-table',
     opts.noTitle || !page.above ? null : renderAbove(page.above),
     h('div.toolbar', search, filterSel, h('span.spacer'), countEl,
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
-        onClick: () => { M.ensureLayers([layer.key]); M.fitAll(); } }, icon('map', 16), 'Map') : null),
+        onClick: () => { M.ensureLayers([layer.key]); M.fitKeys([layer.key]); } }, icon('map', 16), 'Map') : null),
     h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
     emptyEl, more);
   root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
@@ -199,16 +186,16 @@ function accountsPage(mod, page, nav) {
     heading.textContent = picked == null ? 'All transactions' : `Transactions · ${a.name}`;
     tx.setFixed(picked == null ? {} : { account_id: `eq.${picked}` });
   };
-  select('v_accounts', { select: 'id,code,name,institution,type,mask,balance_cents,balance_at,status', order: 'status.desc,type.asc,name.asc' })
+  select('accounts', { select: 'id,code,name,institution,account_type,mask,current_balance_cents,balance_updated_at,status', order: 'status.asc,account_type.asc,name.asc' })
     .then(({ data }) => {
       if (!data.length) return clear(cards, h('p.muted', 'No accounts yet.'));
       clear(cards, data.map(a => {
         const btn = h('button.acct-card', { type: 'button', 'aria-pressed': 'false', class: a.status === 'closed' ? 'acct-card closed' : 'acct-card',
           onClick: () => pick(a, btn) },
           h('span.acct-name', a.name),
-          h('span.acct-meta', [a.institution, a.type, a.mask ? `••${a.mask}` : null].filter(Boolean).join(' · ')),
-          h('span.acct-bal', money(a.balance_cents)),
-          h('span.acct-meta', a.status === 'closed' ? 'Closed' : a.balance_at ? `Updated ${date(a.balance_at, { month: 'short', day: 'numeric' })}` : ''));
+          h('span.acct-meta', [a.institution, a.account_type, a.mask ? `••${a.mask}` : null].filter(Boolean).join(' · ')),
+          h('span.acct-bal', money(a.current_balance_cents)),
+          h('span.acct-meta', a.status === 'closed' ? 'Closed' : a.balance_updated_at ? `Updated ${date(a.balance_updated_at, { month: 'short', day: 'numeric' })}` : ''));
         btn.addEventListener('dblclick', () => nav(`#/${mod.key}/${page.key}/account:${a.id}`));
         return btn;
       }));
@@ -217,64 +204,25 @@ function accountsPage(mod, page, nav) {
     cards, heading, tx);
 }
 
-// ───────────── Work launcher (the Map module's page in the Work panel) ─────────────
+// ───────────── Work panel (the Map module's page in the Work panel) ─────────────
+// Work layers are condition filters on any record type (tasks where Activity is Repair and Asset is Jetta);
+// workspaces are saved sets of them. Same parts as the Layers panel. The module tiles stay below.
 function launcherPage(nav) {
-  return h('div.page',
-    h('h2.page-title', 'Work'),
-    h('p.muted.dash-sub', 'Pick what to work on. The map stays where it is.'),
-    h('div.tiles', MODULES.filter(m => m.key !== 'map').map(m =>
-      h('button.tile', { type: 'button', onClick: () => nav(`#/${m.key}`) }, h('span.tile-label', m.label)))));
-}
-
-// ───────────── Layers panel (left rail › Layers) ─────────────
-// Starting fresh (Dec 19): only layers added since then are listed; the earlier ones stay in the database, hidden
-// (LAYERS_FRESH_START in config.js).
-export function renderLayersPanel(nav) {
-  const root = h('div.lp');   // not .page: the Work panel's page stays the only .page on screen
-  const draw = () => {
-    const groups = new Map();
-    for (const l of M.getCatalog()) {
-      if (l.hidden) continue;   // drawn through its asset-group layers
-      if (!groups.has(l.group_name)) groups.set(l.group_name, []);
-      groups.get(l.group_name).push(l);
-    }
-    const assetGroups = [...groups].filter(([, ls]) => ls[0].asset);
-    const otherGroups = [...groups].filter(([, ls]) => !ls[0].asset);
-    clear(root,
-      h('h2.page-title', 'Layers'),
-      M.getCatalog().length ? null : h('div.empty-note',
-        h('p', 'No layers yet. The layer list is starting fresh: the earlier layers are hidden and their data is kept.'),
-        h('button.btn', { type: 'button', onClick: () => nav('#/admin/import') }, 'Import a layer')),
-      assetGroups.length ? h('h3.layer-head', 'Assets by class') : null,
-      assetGroups.map(([g, layers]) => layerSection(g, layers, nav, true)),
-      otherGroups.length ? h('h3.layer-head', 'Other layers') : null,
-      otherGroups.map(([g, layers]) => layerSection(g, layers, nav, false))
-    );
-  };
-  draw();
-  M.onLayersChange(draw);
+  const root = layerPanel({ kind: 'work_layer', title: 'Work', nav,
+    intro: 'Work layers filter your records by their fields. Save the ones that are on as a workspace.',
+    savedKind: 'workspace', savedLabel: 'Workspaces', savedHint: 'No workspaces yet, e.g. "Acworth projects": turn on its work layers, then save.',
+    extra: () => h('section.block', h('h3', 'Go to'),
+      h('div.tiles', MODULES.filter(m => m.key !== 'map').map(m =>
+        h('button.tile', { type: 'button', onClick: () => nav(`#/${m.key}`) }, h('span.tile-label', m.label))))) });
+  root.classList.add('page');
   return root;
 }
 
-function layerSection(g, layers, nav, isAsset) {
-  const all = layers.every(l => M.isEnabled(l.key));
-  const head = isAsset
-    ? h('div.layer-class',
-        h('input', { type: 'checkbox', id: `cls-${g}`, checked: all, 'aria-label': `All ${g} layers`,
-          onChange: e => layers.forEach(l => M.setLayer(l.key, e.target.checked)) }),
-        h('label', { for: `cls-${g}` }, g), h('span.layer-n', layers[0].portfolio || ''))
-    : h('h4.layer-class-name', g);
-  return h('section.layer-group', head,
-    layers.map(l => {
-      const n = M.featuresOf(l.key)?.length;
-      const id = `lyr-${l.key}`;
-      return h('div.layer-row', { class: isAsset ? 'layer-row child' : 'layer-row' },
-        h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
-        h('label', { for: id }, h('span.swatch', { class: `swatch ${l.geometry_type}`, style: { '--c': l.style?.color || 'var(--accent)' } }), l.title),
-        h('span.layer-n', M.isEnabled(l.key) && n != null ? String(n) : ''),
-        h('button.icon-btn.sm', { type: 'button', title: `Open ${l.title} attribute table`, 'aria-label': `Open ${l.title} attribute table`,
-          onClick: () => { M.ensureLayers([l.key]); openAttributeTable(l.key, nav); } }, icon('table', 16)));
-    }));
+// ───────────── Layers panel (left rail › Layers) ─────────────
+// Starting fresh (Dec 19): only layers he adds are listed (public.map_sets, kind 'layer').
+export function renderLayersPanel(nav) {
+  return layerPanel({ kind: 'layer', title: 'Layers', nav,
+    savedKind: 'view', savedLabel: 'Saved views', savedHint: 'No saved views yet. Turn on the layers you want, then save them as a view.' });
 }
 
 // ───────────── Settings ─────────────
@@ -285,7 +233,7 @@ function settingsPage() {
     h('h2.page-title', 'Settings'),
     h('dl.fields',
       h('dt', 'Signed in as'), h('dd', u?.email || '—'),
-      h('dt', 'Database'), h('dd', `Supabase project ${host} (new)`),
+      h('dt', 'Database'), h('dd', `Personal Database (${host})`),
       h('dt', 'Build'), h('dd', APP_BUILD),
       h('dt', 'Modules'), h('dd', MODULES.map(m => m.label).join(' · ')),
       h('dt', 'Record types'), h('dd', String(Object.keys(ENTITIES).length))),

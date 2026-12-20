@@ -1,11 +1,32 @@
-// Global search in the header: records (public.search_all) and addresses (Nominatim geocoder).
+// Global search in the header: records (a few record types searched by their title column) and addresses (Nominatim geocoder).
 // Keyboard: "/" focuses, arrows move, Enter opens, Escape closes.
 import { h, clear, debounce, humanize } from '../util.js';
-import { rpc, signedIn } from '../api.js';
+import { select, signedIn } from '../api.js';
+import { SOURCES, titleOf, valueOf } from '../sources.js';
 import { routeFor } from '../modules.js';
 import * as M from '../map.js';
 
 let addressMarker = null;
+
+// Record search: the title column (and a second one) of each main record type, case-insensitive.
+const SEARCH = [['assets', ['item', 'brand']], ['tasks', ['title', 'code']], ['places', ['name', 'address']], ['people', ['name']],
+  ['transactions', ['merchant', 'description']], ['projects', ['title', 'code']], ['documents', ['name', 'issuer']], ['apartments', ['title', 'address']]];
+async function searchRecords(q) {
+  const term = q.replace(/[(),*]/g, ' ').trim();
+  if (!term) return [];
+  const per = await Promise.all(SEARCH.map(async ([key, cols]) => {
+    const src = SOURCES[key];
+    try {
+      const { data } = await select(src.table, { select: src.select, or: `(${cols.map(c => `${c}.ilike.*${term}*`).join(',')})`, limit: 4, ...(src.fixed || {}) });
+      return data.map(r => {
+        const lat = src.lat ? Number(valueOf(r, src.lat)) : NaN, lng = src.lng ? Number(valueOf(r, src.lng)) : NaN;
+        return { entity: src.entity, id: r.id, code: r.code, title: titleOf(src, r), subtitle: src.sub ? src.sub(r) : src.label,
+          lat: Number.isFinite(lat) && lat ? lat : null, lng: Number.isFinite(lng) && lng ? lng : null };
+      });
+    } catch { return []; }
+  }));
+  return per.flat().slice(0, 14);
+}
 
 export function mountSearch(host, nav) {
   const input = h('input#globalSearch', { type: 'search', placeholder: 'Search records and addresses', autocomplete: 'off',
@@ -54,7 +75,7 @@ export function mountSearch(host, nav) {
     const q = input.value.trim();
     const my = ++seq;
     if (q.length < 2) { close(); return; }
-    const recP = signedIn() ? rpc('search_all', { q, lim: 12 }).catch(() => []) : Promise.resolve([]);
+    const recP = signedIn() ? searchRecords(q) : Promise.resolve([]);
     const c = M.getMap()?.getCenter();
     const addrP = q.length >= 4
       ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&q=${encodeURIComponent(q)}${c ? `&viewbox=${c.lng - 1},${c.lat + 1},${c.lng + 1},${c.lat - 1}` : ''}`,

@@ -11,7 +11,7 @@ export function h(tag, attrs, ...children) {
     if (v == null || v === false) continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') for (const [p, val] of Object.entries(v)) { if (p.startsWith('--')) el.style.setProperty(p, val); else el.style[p] = val; }
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -83,7 +83,16 @@ const ICONS = {
   expand: 'M4 14v6h6M20 10V4h-6',
   minus: 'M5 12h14',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
-  dock: 'M3 4h18v16H3zM15 4v16'
+  dock: 'M3 4h18v16H3zM15 4v16',
+  plus: 'M12 5v14M5 12h14',
+  left: 'm15 6-6 6 6 6',
+  right: 'm9 6 6 6-6 6',
+  down: 'm6 9 6 6 6-6',
+  style: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.2-1.7-.4-1 .3-2.3 1.5-2.3H17a4 4 0 0 0 4-4c0-5-4-10-9-10zM7.5 11h.01M10 7h.01M15 7h.01',
+  filter: 'M4 5h16l-6 7v6l-4 2v-8z',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
+  bolt: 'M13 3 5 14h6l-1 7 8-11h-6z'
 };
 export function icon(name, size = 20) {
   const ns = 'http://www.w3.org/2000/svg';

@@ -1,98 +1,131 @@
-// Record side panel: right side on iPad/desktop, a sheet on iPhone. Two tabs:
-//   Details: the layout sections of the record's activity (tasks) or asset type (assets), every
-//            field shown, empty ones too, then the record's own filled fields.
-//   Linked:  records linked through public.links, plus open tasks on an asset.
-// "Show on map" appears when the record has a location.
-import { h, clear, icon, humanize, money, date, dateTime } from '../util.js';
-import { select } from '../api.js';
+// Record panel (Samuel's spec, Dec 19): opens from "Open record" in the map popup or a table row; right side on
+// iPad/desktop (drag to move, drag the corner to resize), a sheet on iPhone. It stays open and swaps record when
+// another dot is clicked. Four tabs:
+//   Details      every filled field (an asset's own type fields too)
+//   Work         linked tasks (asset, project, activity, automation) and service records
+//   Attachments  documents and 3D models on the record
+//   History      field-by-field changes from public.change_log
+import { h, clear, icon, humanize, money, date, dateTime, toast } from '../util.js';
+import { select, downloadBlob } from '../api.js';
 import { ENTITIES, routeFor } from '../modules.js';
+import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
-const HIDDEN = new Set(['id', 'owner_id', 'geom', 'boundary', 'route', 'flight_area', 'search', 'content', 'attributes', 'fields', 'layout',
-  'properties']);
-const TYPE_LABEL = { text: 'Text', longtext: 'Long text', number: 'Number', money: 'Money', date: 'Date', bool: 'Yes / no',
-  choice: 'Choice', multichoice: 'Choices', url: 'Link', thing: 'Asset', person: 'Person', place: 'Place' };
-const REF_ENTITY = { thing: 'thing', person: 'person', place: 'place' };
-
-// One value of a layout field, shown by its type.
-function fieldValue(f, v) {
-  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return h('span.muted', '—');
-  switch (f.type) {
-    case 'money': return money(v);
-    case 'date': return date(v);
-    case 'bool': return v ? 'Yes' : 'No';
-    case 'number': return `${Number(v).toLocaleString()}${f.unit ? ` ${f.unit}` : ''}`;
-    case 'multichoice': return v.join(', ');
-    case 'url': return h('a', { href: v, target: '_blank', rel: 'noopener' }, v.replace(/^https?:\/\//, ''));
-    case 'thing': case 'person': case 'place': {
-      const r = routeFor(REF_ENTITY[f.type], v);
-      return r ? h('a', { href: r }, `${humanize(f.type)} #${v}`) : `#${v}`;
-    }
-    default: return String(v);
-  }
-}
-
-// Layout sections with values (a task's activity, an asset's type).
-function layoutSections(layout, values) {
-  return (layout?.sections || []).map(sec => h('section.block',
-    h('h3', sec.title),
-    sec.fields?.length
-      ? h('dl.fields', sec.fields.flatMap(f => [h('dt', f.label), h('dd', fieldValue(f, values?.[f.key]))]))
-      : h('p.muted', 'No fields in this section yet.')));
-}
-
-// The layout itself (activity or asset type record): which fields its records get.
-function layoutPreview(layout) {
-  const secs = layout?.sections || [];
-  if (!secs.length) return [h('section.block', h('h3', 'Field layout'), h('p.muted', 'No fields yet. Records of this kind show only their standard fields.'))];
-  return secs.map(sec => h('section.block', h('h3', sec.title),
-    h('dl.fields', (sec.fields || []).flatMap(f => [h('dt', f.label),
-      h('dd', [TYPE_LABEL[f.type] || f.type, f.unit ? ` (${f.unit})` : '', f.required ? ' · required' : '',
-        f.options?.length ? ` · ${f.options.join(', ')}` : ''].join(''))]))));
-}
-
-let tabSeq = 0;
-const KIND_LABEL = { thing: 'Asset', asset_type: 'Asset group', asset_class: 'Asset class', vehicle_log: 'Vehicle log' };
+const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
+  'plaid_account_id', 'external_id', 'external_uid', 'file_url', 'import_key', 'claimed_by', 'claimed_at']);
+// Base table of a record (for change_log), when the entity reads a view.
+const BASE = { asset: 'assets', visit: 'visits', bill: 'recurring_bills' };
+const KIND_LABEL = { asset: 'Asset', task: 'Task' };
 
 function value(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
   if (k.endsWith('_cents')) return money(v);
-  if (/_(on|date)$|^birthday$|^night_of$/.test(k)) return date(v);
-  if (/_at$|^bedtime$/.test(k)) return dateTime(v);
+  if (/^(estimated_value|purchase_price)$/.test(k)) return money(Math.round(Number(v) * 100));
+  if (/_(on|date)$|^birthday$|^last_made$/.test(k)) return date(v);
+  if (/_at$|^bedtime$|^wake_time$|^start_time$|^end_time$|^starts_at$|^ends_at$/.test(k)) return dateTime(v);
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (Array.isArray(v)) return v.join(', ');
-  if (typeof v === 'object') {
-    const named = v.name || v.title;
-    return named || null;   // embedded relation (place, account…) or detail row; detail rows render below
-  }
+  if (Array.isArray(v)) return v.every(x => typeof x !== 'object') ? v.join(', ') : `${v.length} items`;
+  if (typeof v === 'object') return v.name || v.title || v.item || null;   // embedded relation
   return String(v);
 }
 
-// The filled fields of a record as [label, value] pairs: the layout's values first (activity or asset
-// type), then the record's own fields. Used by the map popup.
+// The filled fields of a record as [label, value] pairs. Used by the map popup and the Details tab.
 export function recordFields(entity, row) {
   const meta = ENTITIES[entity] || {};
-  const source = meta.layoutFrom ? row[meta.layoutFrom] : null;
-  const vals = (meta.valuesIn && row[meta.valuesIn]) || {};
   const out = [];
-  if (source?.name) out.push([meta.layoutFrom === 'activity' ? 'Activity' : 'Type',
-    [source.group?.name || source.area?.name, source.name].filter(Boolean).join(' › ')]);
-  for (const f of (source?.layout?.sections || []).flatMap(s => s.fields || [])) {
-    const v = vals[f.key];
-    if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) out.push([f.label, fieldValue(f, v)]);
-  }
-  if (meta.propsIn) for (const [k, v] of Object.entries(row[meta.propsIn] || {}))
-    if (v != null && v !== '' && typeof v !== 'object') out.push([k, String(v)]);
   for (const [k, v] of Object.entries(row)) {
-    if (HIDDEN.has(k) || k === meta.title || k === 'code' || k === meta.layoutFrom || k.endsWith('_id') || /_at$/.test(k)) continue;
+    if (HIDDEN.has(k) || k === meta.title || k === 'code' || k.endsWith('_id') || /^(lat|lng|lon|location_lat|location_lon|location_lng)$/.test(k)) continue;
     const shown = value(k, v);
     if (shown != null) out.push([humanize(k), shown]);
   }
   return out;
 }
 
+export function titleFor(entity, row, id) {
+  const meta = ENTITIES[entity] || {};
+  return String(meta.titleOf ? meta.titleOf(row) : row[meta.title] ?? (meta.fallbackTitle ? row[meta.fallbackTitle] : null) ?? row.code ?? `#${id}`).replace(/_/g, ' ');
+}
+
+function geometryOf(entity, id, row) {
+  const f = M.findFeature(entity, id);
+  if (f) return f.geometry;
+  const src = SOURCES[ENTITIES[entity]?.source];
+  const dig = p => p?.split('.').reduce((a, k) => a?.[k], row);
+  if (src?.geojson && row[src.geojson]) return row[src.geojson].type === 'Feature' ? row[src.geojson].geometry : row[src.geojson];
+  const lat = Number(dig(src?.lat) ?? row.lat), lng = Number(dig(src?.lng) ?? row.lng ?? row.lon);
+  return Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { type: 'Point', coordinates: [lng, lat] } : null;
+}
+
+const list = (rows, item, empty) => rows.length ? h('ul.linked', rows.map(item)) : h('p.muted', empty);
+const link = (entity, id, text, sub) => h('li', routeFor(entity, id) ? h('a', { href: routeFor(entity, id) }, text) : text, sub ? h('span.muted', ` · ${sub}`) : null);
+const safe = p => p.then(r => r.data || []).catch(() => null);
+
+// ───────────── tabs ─────────────
+async function workTab(entity, id, row) {
+  const q = 'id,code,title,status,due_date,activity:activities(name)';
+  const parts = [];
+  const tasks = (label, filter, empty) => safe(select('todos', { select: q, ...filter, order: 'status.desc,due_date.asc.nullslast', limit: 100 }))
+    .then(rows => parts.push(h('section.block', h('h3', label), rows == null ? h('p.muted', 'Tasks unavailable.')
+      : list(rows, t => link('task', t.id, `${t.code || ''} ${t.title}`.trim(), [t.status, t.activity?.name, t.due_date ? date(t.due_date) : null].filter(Boolean).join(' · ')), empty))));
+  const jobs = [];
+  if (entity === 'asset') {
+    jobs.push(tasks('Tasks on this asset', { asset_id: `eq.${id}` }, 'No tasks on this asset.'));
+    jobs.push(safe(select('vehicle_services', { select: 'id,service_on,kind,description,cost_cents', asset_id: `eq.${id}`, order: 'service_on.desc', limit: 50 }))
+      .then(rows => { if (rows?.length) parts.push(h('section.block', h('h3', 'Service log'),
+        list(rows, v => link('vehicle_service', v.id, `${date(v.service_on)} ${humanize(v.kind || 'service')}`, [v.description, v.cost_cents ? money(v.cost_cents) : null].filter(Boolean).join(' · ')), ''))); }));
+  } else if (entity === 'project') jobs.push(tasks('Tasks in this project', { project_id: `eq.${id}` }, 'No tasks in this project.'));
+  else if (entity === 'activity') jobs.push(tasks('Tasks of this activity', { activity_id: `eq.${id}` }, 'No tasks with this activity yet.'));
+  else if (entity === 'automation') {
+    jobs.push(tasks('Tasks it made', { automation_id: `eq.${id}` }, 'It has not made any tasks yet.'));
+  } else if (entity === 'task') {
+    parts.push(h('section.block', h('h3', 'This task is on'), h('ul.linked',
+      row.asset_id ? link('asset', row.asset_id, row.asset?.item || `Asset #${row.asset_id}`, 'asset') : null,
+      row.project_id ? link('project', row.project_id, row.project?.title || `Project #${row.project_id}`, 'project') : null,
+      row.activity_id ? link('activity', row.activity_id, row.activity?.name || `Activity #${row.activity_id}`, 'activity') : null,
+      !row.asset_id && !row.project_id && !row.activity_id ? h('li.muted', 'Not linked to an asset, project or activity.') : null)));
+  } else parts.push(h('p.muted', 'No linked work for this kind of record.'));
+  await Promise.all(jobs);
+  return parts;
+}
+
+async function attachmentsTab(entity, id, row, quick3d, title) {
+  const parts = [];
+  if (entity === 'asset') {
+    const docs = await safe(select('documents', { select: 'id,name,kind,expires_on', asset_id: `eq.${id}`, order: 'name.asc' }));
+    parts.push(h('section.block', h('h3', 'Documents'), docs == null ? h('p.muted', 'Documents unavailable.')
+      : list(docs, d => link('document', d.id, d.name, [d.kind, d.expires_on ? `expires ${date(d.expires_on)}` : null].filter(Boolean).join(' · ')), 'No documents on this asset.')));
+    parts.push(modelBlock({ kind: 'asset', id: Number(id), name: title }, quick3d));
+  } else if (entity === 'document' && row.file_path) {
+    parts.push(h('section.block', h('h3', 'File'), h('button.btn.sm', { type: 'button', onClick: async e => {
+      e.target.disabled = true;
+      try { const blob = await downloadBlob('documents', row.file_path); window.open(URL.createObjectURL(blob), '_blank', 'noopener'); }
+      catch (err) { toast(err.message, { error: true }); } finally { e.target.disabled = false; }
+    } }, `Open ${row.mime_type?.includes('pdf') ? 'PDF' : 'file'}`)));
+  } else if (entity === 'model') {
+    parts.push(h('div.row-actions', h('button.btn.primary', { type: 'button', onClick: () => openViewer(row) }, 'View 3D model')));
+  } else parts.push(h('p.muted', 'No attachments on this kind of record.'));
+  return parts;
+}
+
+async function historyTab(entity, id, row) {
+  const table = BASE[entity] || ENTITIES[entity]?.table;
+  const rows = await safe(select('change_log', { select: 'id,action,changes,changed_at', table_name: `eq.${table}`, row_id: `eq.${id}`, order: 'changed_at.desc', limit: 100 }));
+  const items = (rows || []).map(c => h('li.hist',
+    h('span.hist-when', dateTime(c.changed_at)),
+    c.action === 'insert' ? h('span', 'Created') : h('dl.hist-changes', Object.entries(c.changes || {}).flatMap(([k, [a, b]]) =>
+      [h('dt', humanize(k)), h('dd', h('span.old', value(k, a) ?? '—'), ' → ', h('span.new', value(k, b) ?? '—'))]))));
+  if (row.created_at && !(rows || []).some(c => c.action === 'insert')) items.push(h('li.hist', h('span.hist-when', dateTime(row.created_at)), h('span', 'Created')));
+  return [rows == null ? h('p.muted', 'History unavailable.') : null,
+    items.length ? h('ul.history', items) : h('p.muted', 'No changes recorded yet. Changes are kept from Dec 20 on.')];
+}
+
+// ───────────── panel ─────────────
+let tabSeq = 0;
+let lastTab = 'details';
+let openSeq = 0;
 export async function openRecord(panel, entity, id, nav, closeHref) {
+  const mine = ++openSeq;
   const meta = ENTITIES[entity];
   panel.hidden = false;
   document.body.classList.add('record-open');
@@ -109,110 +142,88 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     h('div.record-body', h('p.muted', 'Loading…')),
     h('span.rp-resize', { 'aria-hidden': 'true', title: 'Drag to resize' }));
   panel.querySelector('.record-head .rp-close').focus({ preventScroll: true });
-  if (!meta) { clear(panel.querySelector('.record-body'), h('p', `Unknown record type ${entity}.`)); return; }
+  const body = panel.querySelector('.record-body');
+  if (!meta) { clear(body, h('p', `Unknown record type ${entity}.`)); return; }
 
   let row;
   try {
     const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 });
     row = data?.[0];
+    if (row && entity === 'asset') {   // the asset's own type fields (from an import) and its notes
+      const { data: extra } = await select('assets', { select: 'notes,location_note,attributes,asset_type:asset_types(name,field_defs)', id: `eq.${id}`, limit: 1 }).catch(() => ({ data: [] }));
+      if (extra?.[0]) { const { asset_type: typeDef, ...rest } = extra[0]; row = { ...row, ...rest, type_def: typeDef }; }
+    }
   } catch (e) {
-    clear(panel.querySelector('.record-body'), h('p', 'Could not load this record.'), h('p.muted', e.message)); return;
+    if (mine === openSeq) clear(body, h('p', 'Could not load this record.'), h('p.muted', e.message));
+    return;
   }
-  const body = panel.querySelector('.record-body');
-  if (!row) { clear(body, h('p', 'This record was not found.'), h('p.muted', 'It may have been removed, or it belongs to someone else.')); return; }
+  if (mine !== openSeq) return;
+  if (!row) { clear(body, h('p', 'This record was not found.'), h('p.muted', 'It may have been removed.')); return; }
 
-  const title = meta.titleOf ? meta.titleOf(row) : row[meta.title] ?? row.description ?? row.code ?? `#${id}`;
-  const feature = M.findFeature(entity, id);
-  const lat = row.lat ?? null, lng = row.lng ?? null;
-  const geom = feature?.geometry || (lat != null && lng != null ? { type: 'Point', coordinates: [lng, lat] } : null);
-  if (geom) M.highlight(geom); else M.highlight(null);
+  const title = titleFor(entity, row, id);
+  const geom = geometryOf(entity, id, row);
+  M.highlight(geom);
 
-  const fields = Object.entries(row)
-    .filter(([k]) => !HIDDEN.has(k) && k !== meta.title && k !== 'code' && k !== meta.layoutFrom && !k.endsWith('_id'))
-    .map(([k, v]) => [k, value(k, v)])
-    .filter(([, v]) => v != null);
-  const details = Object.entries(row).filter(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) && !v.name && !v.title && !HIDDEN.has(k));
-
-  const source = meta.layoutFrom ? row[meta.layoutFrom] : null;
-  const sections = source ? layoutSections(source.layout, row[meta.valuesIn]) : [];
-  const ownFields = [
-    h('section.block', sections.length ? h('h3', meta.layoutFrom === 'activity' ? 'Task' : 'Asset') : null,
-      h('dl.fields', fields.flatMap(([k, v]) => [h('dt', humanize(k)), h('dd', v)]))),
-    details.map(([k, obj]) => h('section.block', h('h3', humanize(k)),
-      h('dl.fields', Object.entries(obj).filter(([dk]) => !HIDDEN.has(dk) && dk !== 'thing_id')
-        .map(([dk, dv]) => [dk, value(dk, dv)]).filter(([, dv]) => dv != null)
-        .flatMap(([dk, dv]) => [h('dt', humanize(dk)), h('dd', dv)]))))
-  ];
-
-  const linked = h('ul.linked', h('li.muted', 'Loading…'));
-  const tasksList = entity === 'thing' ? h('ul.linked', h('li.muted', 'Loading…')) : null;
+  const fields = recordFields(entity, row).filter(([k]) => entity !== 'asset' || !['Type def', 'Asset class', 'Asset group', 'Asset type'].includes(k));
+  const own = (row.type_def?.field_defs || []).map(f => [f.label || humanize(f.key), row.attributes?.[f.key]]);
+  const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => !(row.type_def?.field_defs || []).some(f => f.key === k));
   const quick3d = h('span.quick3d');
-  const models = entity === 'thing' || entity === 'place' ? modelBlock({ kind: entity, id: Number(id), name: String(title) }, quick3d) : null;
   const n = ++tabSeq;
   const tabs = [
-    { key: 'details', label: 'Details', panel: h('div', { role: 'tabpanel' },
-      entity === 'model' ? h('div.row-actions', h('button.btn.primary', { type: 'button', onClick: () => openViewer(row) }, 'View 3D model')) : null,
-      sections, meta.showsLayout ? layoutPreview(row.layout) : null,
-      meta.propsIn ? h('section.block', h('h3', 'Attributes'), h('dl.fields', Object.entries(row[meta.propsIn] || {})
-        .filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [h('dt', k), h('dd', typeof v === 'object' ? JSON.stringify(v) : String(v))]))) : null,
-      ownFields, models,
-      row.content ? h('section.block', h('h3', 'Text'), h('p.prewrap', row.content.slice(0, 2000))) : null) },
-    { key: 'linked', label: 'Linked', panel: h('div', { role: 'tabpanel', hidden: true },
-      tasksList ? h('section.block', h('h3', 'Open tasks'), tasksList) : null,
-      meta.linkable === false ? null : h('section.block', h('h3', 'Linked records'), linked)) }
+    { key: 'details', label: 'Details', load: () => [
+      h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
+      own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),
+        h('dl.fields', [...own, ...extraAttrs.map(([k, v]) => [humanize(k), v])].flatMap(([k, v]) =>
+          [h('dt', k), h('dd', v == null || v === '' ? h('span.muted', '—') : String(v))]))) : null,
+      entity === 'zone' && row.geojson ? h('p.muted.small', `Zone shape: ${row.geojson.type || 'GeoJSON'}`) : null] },
+    { key: 'work', label: 'Work', load: () => workTab(entity, id, row) },
+    { key: 'attachments', label: 'Attachments', load: () => attachmentsTab(entity, id, row, quick3d, title) },
+    { key: 'history', label: 'History', load: () => historyTab(entity, id, row) }
   ];
   const tablist = h('div.record-tabs', { role: 'tablist', 'aria-label': 'Record sections' });
-  const select_ = (i, focus) => tabs.forEach((t, j) => {
-    t.btn.setAttribute('aria-selected', String(i === j));
-    t.btn.tabIndex = i === j ? 0 : -1;
-    t.panel.hidden = i !== j;
-    if (i === j && focus) t.btn.focus();
-  });
+  const show = async (i, focus) => {
+    tabs.forEach((t, j) => {
+      t.btn.setAttribute('aria-selected', String(i === j));
+      t.btn.tabIndex = i === j ? 0 : -1;
+      t.panel.hidden = i !== j;
+    });
+    const t = tabs[i];
+    lastTab = t.key;
+    if (focus) t.btn.focus();
+    if (!t.loaded) {
+      t.loaded = true;
+      clear(t.panel, h('p.muted', 'Loading…'));
+      try { const kids = await t.load(); if (mine === openSeq) clear(t.panel, kids); }
+      catch (e) { clear(t.panel, h('p.muted', `Could not load: ${e.message}`)); }
+    }
+  };
   tabs.forEach((t, i) => {
-    t.btn = h('button.record-tab', { type: 'button', role: 'tab', id: `rt${n}-${t.key}`, 'aria-controls': `rp${n}-${t.key}`,
-      onClick: () => select_(i),
-      onKeydown: e => {
-        const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-        if (k) { e.preventDefault(); select_((i + k + tabs.length) % tabs.length, true); }
-      } }, t.label);
-    t.panel.id = `rp${n}-${t.key}`;
+    t.panel = h('div', { role: 'tabpanel', id: `rp${n}-${t.key}`, hidden: true });
+    t.btn = h('button.record-tab', { type: 'button', role: 'tab', id: `rt${n}-${t.key}`, 'aria-controls': t.panel.id,
+      onClick: () => show(i),
+      onKeydown: e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { e.preventDefault(); show((i + k + tabs.length) % tabs.length, true); } } }, t.label);
     t.panel.setAttribute('aria-labelledby', t.btn.id);
     tablist.append(t.btn);
   });
-  select_(0);
 
   clear(body,
-    h('h2.record-title', String(title).replace(/_/g, ' ')),
+    h('h2.record-title', title),
     row.code ? h('p.record-code', row.code) : null,
-    source?.name ? h('p.record-class', [source.group?.name || source.area?.name, source.name].filter(Boolean).join(' › ')) : null,
+    entity === 'asset' ? h('p.record-class', [row.asset_class, row.asset_group, row.asset_type].filter(Boolean).join(' › ')) : null,
     h('div.record-actions',
       geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
-      quick3d),
+      quick3d,
+      entity === 'model' && row.file_path ? h('button.btn.primary.sm', { type: 'button', onClick: () => openViewer(row) }, 'View 3D model') : null),
     tablist, tabs.map(t => t.panel));
-
-  if (tasksList) {
-    try {
-      const { data } = await select('tasks', { select: 'id,code,title,due_on,activity:activities(name)', thing_id: `eq.${id}`,
-        status: 'eq.open', order: 'due_on.asc.nullslast', limit: 50 });
-      clear(tasksList, data.length ? data.map(t => h('li', h('a', { href: routeFor('task', t.id) }, `${t.code} ${t.title}`),
-        h('span.muted', ` · ${[t.activity?.name, t.due_on ? date(t.due_on) : null].filter(Boolean).join(' · ')}`)))
-        : h('li.muted', 'No open tasks on this asset.'));
-    } catch { clear(tasksList, h('li.muted', 'Tasks unavailable.')); }
-  }
-  if (meta.linkable === false) return;
-  try {
-    const or = `(and(from_type.eq.${entity},from_id.eq.${id}),and(to_type.eq.${entity},to_id.eq.${id}))`;
-    const { data } = await select('links', { select: 'id,from_type,from_id,to_type,to_id,relation,note', or, limit: 50 });
-    clear(linked, data.length ? data.map(l => {
-      const out = l.from_type === entity && String(l.from_id) === String(id);
-      const t = out ? l.to_type : l.from_type, tid = out ? l.to_id : l.from_id;
-      const r = routeFor(t, tid);
-      return h('li', r ? h('a', { href: r }, `${humanize(t)} #${tid}`) : `${humanize(t)} #${tid}`, h('span.muted', ` · ${l.relation}`));
-    }) : h('li.muted', 'Nothing linked yet.'));
-  } catch { clear(linked, h('li.muted', 'Links unavailable.')); }
+  // the same tab as the last record, so swapping dots keeps him where he was
+  show(Math.max(0, tabs.findIndex(t => t.key === lastTab)));
+  if (entity === 'asset') attachmentsTab(entity, id, row, quick3d, title).then(kids => {   // the 3D button by "Show on map"
+    const t = tabs[2]; if (!t.loaded && mine === openSeq) { t.loaded = true; clear(t.panel, kids); }
+  });
 }
 
 export function closeRecord(panel) {
+  openSeq++;
   panel.hidden = true;
   panel.replaceChildren();
   document.body.classList.remove('record-open');

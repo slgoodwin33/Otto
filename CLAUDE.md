@@ -1,7 +1,7 @@
 # Otto — Samuel's personal life app
 
 Otto is a single-user personal app: money, plan, body, food, places, closet, car, documents, people, school and more.
-Frontend: the Otto link opens the **old Otto**, one file `old/index.html` (vanilla JS + Leaflet), on Personal Database (Samuel, Dec 19: the move to a new database is off; the root `index.html` forwards to `old/`). The **new Otto** in `next/` (at `/Otto/next/`) still points at the empty new project "Otto" (`wjopvobliryldmnavwho`, leave it alone) until it is brought over to Personal Database. GitHub Pages serves this repo (`slgoodwin33/Otto`, branch `main`).
+Frontend: the Otto link opens the **old Otto**, one file `old/index.html` (vanilla JS + Leaflet), on Personal Database (Samuel, Dec 19: the move to a new database is off; the root `index.html` forwards to `old/`). The **new Otto** in `next/` (at `/Otto/next/`, GIS-centric: map in the middle, Layers / Work rail, record panel, Admin with import, activities and automations) runs on Personal Database too since build next-2026-12-20.1 (see `next/README.md`); its schema changes are additive only. The empty new project "Otto" (`wjopvobliryldmnavwho`) is unused: leave it alone. GitHub Pages serves this repo (`slgoodwin33/Otto`, branch `main`).
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 

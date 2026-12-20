@@ -1,10 +1,9 @@
-// Map popup: tap a feature → a plain list of its fields and two buttons, "Open record" (the full
-// record page) and "View 3D model" (only when the asset or place has one). Samuel, Dec 18: the record
-// panel had too many buttons for a quick look.
-import { h, clear } from '../util.js';
+// Map popup: tap a feature → a quick look (its fields) and "Open record" (the record panel), plus
+// "View 3D model" when the asset has one. Stacked points: arrows in the bottom corner page through them.
+import { h, clear, icon } from '../util.js';
 import { select } from '../api.js';
 import { ENTITIES } from '../modules.js';
-import { recordFields } from './record.js';
+import { recordFields, titleFor } from './record.js';
 import { openViewer } from './viewer3d.js';
 
 let popup = null;
@@ -30,49 +29,61 @@ function keepInView(map, el) {
 
 export function closePopup() { if (popup) { popup.remove(); popup = null; } }
 
-// props = the feature's own properties (title, code) so the popup shows something before the row loads.
-export async function showPopup(map, { entity, id, lngLat, props = {} }, openRecord) {
+// hits = every feature under the tap [{ entity, id, layerTitle, props }]: stacked points page with the arrows in the
+// bottom corner (Samuel's spec). openRecord(hit) opens the record panel for the one shown.
+export function showPopup(map, hits, lngLat, openRecord) {
   closePopup();
-  const meta = ENTITIES[entity];
-  const titleId = `pop-${entity}-${id}`;
-  const list = h('dl.pop-fields', h('dt.sr-only', 'Status'), h('dd.muted', 'Loading…'));
-  const actions = h('div.pop-actions',
-    h('button.btn.primary.sm', { type: 'button', onClick: () => { closePopup(); openRecord(); } }, 'Open record'));
-  const title = h('h2.pop-title', { id: titleId }, String(props.title || props.code || `#${id}`));
-  const code = h('p.pop-code', props.code || '');
-  const box = h('div.pop', { role: 'dialog', 'aria-labelledby': titleId }, title, code, list, actions);
-
+  const list = Array.isArray(hits) ? hits : [hits];
+  let i = 0;
+  const box = h('div.pop', { role: 'dialog' });
   const p = new maplibregl.Popup({ className: 'feat-pop', maxWidth: 'min(320px, calc(100vw - 90px))', focusAfterOpen: false, closeButton: true, offset: 10 })
     .setLngLat(lngLat).setDOMContent(box).addTo(map);
   p.getElement()?.querySelector('.maplibregl-popup-close-button')?.setAttribute('aria-label', 'Close');
   popup = p;
   p.on('close', () => { if (popup === p) popup = null; });
-  actions.querySelector('button').focus({ preventScroll: true });
   const fit = () => requestAnimationFrame(() => { if (popup === p) keepInView(map, p.getElement()); });
   setTimeout(fit, 320);   // after the phone sheet drops to its peek size
-  if (!meta) { clear(list); return; }
-
-  try {
-    const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 });
-    const row = data?.[0];
-    if (popup !== p) return;
-    if (!row) { clear(list, h('dt.sr-only', 'Status'), h('dd.muted', 'Not found.')); return; }
-    title.textContent = String(meta.titleOf ? meta.titleOf(row) : row[meta.title] ?? props.title ?? `#${id}`).replace(/_/g, ' ');
-    code.textContent = row.code || props.code || '';
-    const fields = recordFields(entity, row);
-    clear(list, fields.length
-      ? fields.slice(0, MAX_FIELDS).flatMap(([k, v]) => [h('dt', k), h('dd', v)])
-      : [h('dt.sr-only', 'Fields'), h('dd.muted', 'No fields filled in yet.')]);
+  let seq = 0;
+  const show = async (focusSel) => {
+    const mine = ++seq;
+    const hit = list[i];
+    const meta = ENTITIES[hit.entity];
+    const titleId = `pop-${hit.entity}-${hit.id}`;
+    const fieldsEl = h('dl.pop-fields', h('dt.sr-only', 'Status'), h('dd.muted', 'Loading…'));
+    const title = h('h2.pop-title', { id: titleId }, String(hit.props.title || hit.props.code || `#${hit.id}`));
+    const code = h('p.pop-code', [hit.layerTitle, hit.props.code].filter(Boolean).join(' · '));
+    const actions = h('div.pop-actions',
+      h('button.btn.primary.sm', { type: 'button', onClick: () => { closePopup(); openRecord(hit); } }, 'Open record'));
+    const pager = list.length > 1 ? h('div.pop-pager', { role: 'group', 'aria-label': 'Features here' },
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Previous feature here', dataset: { dir: 'prev' }, onClick: () => { i = (i - 1 + list.length) % list.length; show('[data-dir=prev]'); } }, icon('left', 16)),
+      h('span.pop-count', { 'aria-live': 'polite' }, `${i + 1} of ${list.length}`),
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Next feature here', dataset: { dir: 'next' }, onClick: () => { i = (i + 1) % list.length; show('[data-dir=next]'); } }, icon('right', 16))) : null;
+    box.setAttribute('aria-labelledby', titleId);
+    clear(box, title, code, fieldsEl, h('div.pop-foot', actions, pager));
+    (focusSel ? box.querySelector(focusSel) : actions.querySelector('button'))?.focus({ preventScroll: true });
     fit();
-  } catch (e) {
-    if (popup === p) clear(list, h('dt.sr-only', 'Status'), h('dd.muted', `Could not load: ${e.message}`));
-  }
-
-  if (entity !== 'thing' && entity !== 'place') return;
-  try {
-    const { data } = await select('models', { select: 'id,code,name,file_path,file_bytes', [`${entity}_id`]: `eq.${id}`, limit: 1 });
-    if (popup === p && data?.[0]) actions.append(
-      h('button.btn.ghost.sm', { type: 'button', onClick: () => openViewer(data[0]) }, 'View 3D model'));
-    fit();
-  } catch { /* no model button */ }
+    if (!meta) { clear(fieldsEl); return; }
+    try {
+      const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${hit.id}`, limit: 1 });
+      const row = data?.[0];
+      if (popup !== p || mine !== seq) return;
+      if (!row) { clear(fieldsEl, h('dt.sr-only', 'Status'), h('dd.muted', 'Not found.')); return; }
+      title.textContent = titleFor(hit.entity, row, hit.id);
+      const fields = recordFields(hit.entity, row);
+      clear(fieldsEl, fields.length
+        ? fields.slice(0, MAX_FIELDS).flatMap(([k, v]) => [h('dt', k), h('dd', v)])
+        : [h('dt.sr-only', 'Fields'), h('dd.muted', 'No fields filled in yet.')]);
+      fit();
+    } catch (e) {
+      if (popup === p && mine === seq) clear(fieldsEl, h('dt.sr-only', 'Status'), h('dd.muted', `Could not load: ${e.message}`));
+    }
+    if (hit.entity !== 'asset') return;
+    try {
+      const { data } = await select('models', { select: 'id,code,name,file_path,file_bytes', asset_id: `eq.${hit.id}`, limit: 1 });
+      if (popup === p && mine === seq && data?.[0]) actions.append(
+        h('button.btn.ghost.sm', { type: 'button', onClick: () => openViewer(data[0]) }, 'View 3D model'));
+      fit();
+    } catch { /* no model button */ }
+  };
+  show();
 }

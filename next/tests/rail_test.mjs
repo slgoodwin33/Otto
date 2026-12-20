@@ -1,5 +1,5 @@
 // Map layout (Dec 19): one slim rail on the left of the map with Layers and Work, each opening its own left panel,
-// one at a time; the layer list starts fresh (earlier layers hidden, not deleted).
+// one at a time; the layer list starts fresh (layers live in map_sets; the old map's layers are not drawn).
 //   node next/tests/rail_test.mjs     (WIDE=1 for desktop)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +28,7 @@ try {
   const txt = await page.textContent('#layersPanel');
   ok(/No layers yet/.test(txt) && (await page.$$('#layersPanel .layer-row')).length === 0, 'layer list starts fresh (no earlier layers listed)');
   ok(!calls.some(c => c.path.endsWith('/map_layers')) && !calls.some(c => c.path.endsWith('/rpc/layer_geojson')), 'earlier layers are not loaded or drawn');
-  ok(calls.some(c => c.path.endsWith('/custom_layers')), 'layers he imports (custom_layers) are still read');
+  ok(calls.some(c => c.path.endsWith('/map_sets')), 'layers come from map_sets');
   const v1 = await axe(page); ok(!v1 || v1.length === 0, `axe layers panel: ${JSON.stringify(v1)}`);
   await shot('1-layers');
 
@@ -44,9 +44,11 @@ try {
   s = await state(); ok(s.work && !s.layers, 'opening a module shows its page in Work');
   await page.click('#sideRail [data-side=layers]');
   s = await state(); ok(s.layers && !s.work, 'Layers from anywhere swaps the panel');
-  await page.click('#layersPanel button:has-text("Import a layer")');
-  await page.waitForTimeout(800);
-  s = await state(); ok((await page.evaluate(() => location.hash)) === '#/admin/import' && s.work, 'Import a layer goes to Admin › Import in Work');
+  await page.click('#layersPanel button:has-text("Add")');
+  await page.waitForTimeout(300);
+  ok(await page.$('#layersPanel select') !== null, 'Add opens the add-layer form in the Layers panel');
+  await page.click('#sideRail [data-side=work]');
+  await page.waitForTimeout(300);
   await page.reload(); await page.waitForTimeout(1200);
   s = await state(); ok(s.work && !s.layers, 'the open panel is remembered');
   const v2 = await axe(page); ok(!v2 || v2.length === 0, `axe work panel: ${JSON.stringify(v2)}`);

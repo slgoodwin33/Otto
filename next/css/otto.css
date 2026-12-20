@@ -493,3 +493,78 @@ button.hbar:focus-visible { outline: 2px solid var(--accent); }
 .layer-class label { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
 .layer-class-name { margin: 12px 0 2px; font-size: 14px; }
 .layer-row.child { padding-left: 18px; }
+
+/* ───────────── Dec 20: shared left-panel parts (Layers + Work), record tabs, attribute table, admin ───────────── */
+.small { font-size: 12px; }
+.lp-head { display: flex; align-items: center; gap: 8px; }
+.lp-head .page-title { margin: 0; }
+.lp input:not([type=checkbox]):not([type=radio]):not([type=color]), .lp select,
+.add-form input:not([type=checkbox]):not([type=radio]):not([type=color]), .add-form select,
+.form-field input, .form-field select, .form-row input, .form-row select, .matrix input[type=number], .page .import-file + * select {
+  min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; min-width: 0;
+}
+.add-form { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.form-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 0 4px; }
+.form-hint { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.form-row { display: flex; gap: 8px; align-items: center; }
+.form-row > input, .form-row > select { flex: 1; }
+.form-row.inline { margin-top: 8px; flex-wrap: wrap; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.form-field { display: grid; }
+.cond-list { display: grid; gap: 6px; }
+.cond { display: grid; grid-template-columns: 40px minmax(0, 1.2fr) minmax(0, 1fr) 36px; gap: 4px; align-items: center; padding-bottom: 4px; }
+.cond > .cond-val { grid-column: 2 / 4; grid-row: 2; }
+.cond > button { grid-column: 4; grid-row: 1; }
+.cond select, .cond input { min-height: 36px !important; font-size: 13px; }
+.cond-and { font-size: 12px; color: var(--muted); text-align: right; padding-right: 2px; }
+.layer-row { grid-template-columns: 28px 1fr auto auto auto; }
+.layer-row label { min-width: 0; }
+.layer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sym-swatch { flex: none; display: inline-block; }
+.swatch.table-only { width: 16px; height: 16px; background: none; color: var(--muted); display: inline-flex; }
+.filter-mark { color: var(--accent); display: inline-flex; }
+.layer-n { color: var(--muted); font-size: 12px; min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.layer-editor { padding: 8px 4px 12px 28px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.color-opt { width: 32px; height: 32px; border-radius: 50%; background: var(--c); border: 2px solid transparent; cursor: pointer; }
+.color-opt[aria-checked=true], .sym-opt[aria-checked=true], .size-opt[aria-checked=true] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
+.swatches input[type=color] { width: 36px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+.sym-opt, .size-opt { min-width: 40px; height: 36px; border-radius: 8px; border: 2px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+.btn.danger { color: #FF9C8A; }
+.saved-sets { margin-top: 10px; }
+.set-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.set-list li { display: flex; align-items: center; gap: 4px; }
+.set-btn { flex: 1; display: flex; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; text-align: left; }
+.set-btn:hover { border-color: var(--accent); }
+/* popup pager: arrows in the bottom corner */
+.pop-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.pop-pager { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.pop-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 42px; text-align: center; }
+/* record history */
+.history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hist { display: grid; gap: 4px; border-left: 2px solid var(--line); padding-left: 10px; }
+.hist-when { font-size: 12px; color: var(--muted); }
+.hist-changes { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 13px; }
+.hist-changes dt { color: var(--muted); }
+.hist-changes dd { margin: 0; }
+.hist .old { color: var(--muted); text-decoration: line-through; }
+/* attribute table */
+.attr-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+.attr-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* admin */
+.drop-zone { display: grid; place-items: center; gap: 6px; text-align: center; padding: 28px 16px; border: 2px dashed var(--line); border-radius: 14px; cursor: pointer; color: var(--ink); }
+.drop-zone.over, .drop-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
+.import-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.errors { color: #FF9C8A; font-size: 13px; }
+.matrix th.center, .matrix td.center, th.center, td.center { text-align: center; }
+.matrix td.center { white-space: nowrap; }
+.matrix input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); vertical-align: middle; }
+input.tiny { width: 52px; min-height: 32px !important; margin-left: 4px; padding: 0 6px !important; }
+input.short { width: 90px; }
+.kind-pick { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.radio { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.radio input { width: 18px; height: 18px; accent-color: var(--accent); }
+tr.sub td { background: var(--bg); }
+.auto-hist { padding: 4px 0; }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+table.data input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; }

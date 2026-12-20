@@ -1,14 +1,13 @@
-// Otto (new) — runtime config. The publishable key is safe in a public repo only because every
-// table has row-level security keyed on auth.uid() (see next/docs/DATABASE.md).
-export const SUPABASE_URL = 'https://wjopvobliryldmnavwho.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_IM-qGPozlIbjn3pYbLUkAQ_8BflQh7-';
+// Otto (new) — runtime config. Since Dec 20 the new app runs on Personal Database, the same project as the
+// old Otto (Samuel, Dec 19: the move to a new database is off). The publishable key is safe in a public repo
+// only because every table has an owner-only row-level security policy.
+export const SUPABASE_URL = 'https://qqsexwiqhaaimxuswsei.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 
-export const APP_BUILD = 'next-2026-12-19.2';
+export const APP_BUILD = 'next-2026-12-20.1';
 
-// Layers start fresh (Samuel, Dec 19): the earlier layers (map_layers rows and the asset-group layers) are left out of
-// the Layers panel and off the map. Nothing is deleted: set this to false to bring them back
-// (or, on one device, localStorage 'otto.next.earlierLayers' = '1'; the shell test uses that to keep testing the layer engine).
-export const LAYERS_FRESH_START = (() => { try { return localStorage.getItem('otto.next.earlierLayers') !== '1'; } catch { return true; } })();
+// Layers start fresh (Samuel, Dec 19): the Layers panel lists only layers he adds (public.map_sets);
+// nothing from the old Otto map is drawn until he adds it.
 
 export const MAPLIBRE_VERSION = '5.24.0';
 // Google <model-viewer> (Three.js inside): the 3D viewer, loaded the first time a model opens.

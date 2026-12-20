@@ -74,7 +74,7 @@ export async function openViewer(model) {
 }
 
 // ───────────── Record block (assets and places) ─────────────
-// owner = { kind: 'thing' | 'place', id, name }; slot = a spot by "Show on map" for a quick 3D button
+// owner = { kind: 'asset', id, name }; slot = a spot by "Show on map" for a quick 3D button
 export function modelBlock(owner, slot) {
   const box = h('section.block.model-block', h('h3', '3D model'), h('p.muted', 'Loading…'));
   const draw = model => {
@@ -102,7 +102,7 @@ export function modelBlock(owner, slot) {
       await uploadFile('models', path, file, type);
       const row = { name: existing?.name || owner.name || file.name.replace(/\.[^.]+$/, ''), file_path: path, file_bytes: file.size };
       const saved = existing ? await update('models', existing.id, row)
-        : await insert('models', { ...row, [`${owner.kind}_id`]: owner.id, source: 'upload' });
+        : await insert('models', { ...row, [`${owner.kind}_id`]: owner.id, file_type: /\.gltf$/i.test(file.name) ? 'gltf' : 'glb' });
       if (existing) removeFile('models', existing.file_path).catch(() => {});
       toast(existing ? 'Model replaced.' : '3D model added.');
       draw(saved);

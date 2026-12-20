@@ -1,10 +1,11 @@
 # Otto (new) — a GIS-centric rebuild
 
-A fresh Otto built around the map. It lives in `next/` beside the current app (`/index.html`), which keeps working
-on the old database while this one is built.
+A fresh Otto built around the map. It lives in `next/` beside the old app (`/old/`).
 
-- **Database:** new Supabase project "Otto" (`wjopvobliryldmnavwho`). Design: [`docs/DATABASE.md`](docs/DATABASE.md).
-  Schema: `supabase/migrations/` (16 migrations, all applied to the Otto project). Data migration: `supabase/data/migrate_old_otto.sql`.
+- **Database:** since next-2026-12-20.1 (Samuel, Dec 19: the move to a new database is off) it runs on **Personal Database**
+  (`qqsexwiqhaaimxuswsei`), the same data as the old app. New schema for it is additive only, in the repo's root
+  `supabase/migrations/` (Dec 20: inventory, 3D models, apartment import, `20261220000500_gis_work_admin.sql`).
+  The empty project "Otto" (`wjopvobliryldmnavwho`) and the design in `docs/DATABASE.md` / `next/supabase/` are kept but unused.
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 
@@ -21,7 +22,17 @@ on the old database while this one is built.
 ```
 Since next-2026-12-19.2 (Samuel, Dec 19): a slim rail on the left of the map with **Layers** and **Work**, each opening its own left
 panel, one at a time (press the open one again for map only). Work is the page panel above; the map tools stay on the right.
-The layer list starts fresh: the earlier layers (`map_layers`, asset-group layers) are hidden, not deleted (`LAYERS_FRESH_START` in `js/config.js`).
+Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
+- **Layers**: Add a layer (an asset class, or any record type with a location), auto-grouped by asset class; tick to show;
+  the arrow opens the style editor (colour, symbol, size, conditions); saved views (layers that are on + the camera). Stored in `map_sets`.
+- **Work**: work layers are condition filters on any field (tasks where Activity is Repair and Asset is Jetta); table-only ones
+  (bills, subscriptions) have no dots but open in the attribute table; workspaces save a set of them ("Acworth projects").
+- **Popup**: a quick look; stacked points page with the arrows in its bottom corner. **Open record** opens the right panel
+  (Details · Work · Attachments · History); it stays open and swaps record when another dot is clicked.
+- **Attribute table** for any layer, with a "Map extent" filter; a row opens the record.
+- **Admin**: Import (new asset types by import only: CSV/GeoJSON, guessed column types, the other columns become the type's
+  fields), Activities (matrix: activities down, asset classes across, default months), Automations (schedule → makes tasks;
+  field calculation → sets a field from a formula; on/off, last/next run, Run now, history linking what each run made), Import history (Undo).
 iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · half · full), records open full screen.
 
 ## Files
@@ -29,29 +40,34 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 |---|---|
 | `js/modules.js` | **The app's structure**: modules → pages → table, columns, sort, search, filter, map layers; `ENTITIES` = every record type. Add a page here and it appears. |
 | `js/main.js` | Shell + router. Routes: `#/<module>/<page>[/<entity>:<id>]`. Back = one level up the address. |
-| `js/map.js` | The map: basemaps, layers from `layer_geojson()`, feature click → record, highlight, locate, fit, 2D↔3D, day filter. |
+| `js/sources.js` | Record sources a layer can show (assets, tasks, transactions, visits, places, people, apartments, trips, flights, zones; table-only bills, subscriptions, projects…): table, select, fields, filters → PostgREST query. |
+| `js/map.js` | The map: layers from `map_sets` + `sources.js`, symbols, stacked-feature click, highlight, locate, fit, 2D↔3D, saved camera. |
+| `js/ui/layerpanel.js` | The shared left panel for Layers and Work: add form, condition editor, style editor, saved views / workspaces. |
+| `js/ui/popup.js` | Map popup with the pager for stacked points. |
+| `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
 | `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
 | `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: drag by its header, resize from the corner, dock back; remembered. |
-| `js/ui/record.js` | Record side panel (Details · Linked) — drag, resize, dock. |
+| `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map. |
-| `js/ui/search.js` | Header search: records (`search_all`) + addresses (Nominatim). `/` focuses it. |
+| `js/ui/search.js` | Header search: records across eight sources + addresses (Nominatim). `/` focuses it. |
 | `js/ui/signin.js` | Sign in / create the account. |
 
 ## First run
 1. Open `next/` (GitHub Pages: `/Otto/next/` once merged to `main`).
-2. "First time? Create the account" with your email. If Supabase asks, confirm the email, then sign in.
-3. In the Supabase dashboard for project "Otto": Authentication → turn **off** new sign-ups, turn **on** leaked-password protection.
+2. Sign in with the same account as the old Otto (Personal Database).
 
 ## Tests
 ```
 next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cache
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
-node next/tests/admin_test.mjs      # Admin: layout editor, CSV/GeoJSON import, history + undo (WIDE=1 too)
-node next/tests/model_test.mjs      # map popup, 3D viewer, add a model, file checks (WIDE=1 too)
+node next/tests/rail_test.mjs       # left rail: Layers / Work, one panel at a time (WIDE=1 too)
+node next/tests/gis_test.mjs        # layers, style, saved views, stacked popup, record swap, work layers, workspaces, attribute table (WIDE=1 too)
+node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
+node next/tests/model_test.mjs      # 3D viewer on an asset, add a model, file checks, popup, Admin › 3D models (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
 uses a blank offline basemap. Screenshots land in `tests/shots/`. Each run also does an axe-core WCAG 2.2 AA scan per screen.

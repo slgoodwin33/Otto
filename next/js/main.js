@@ -68,7 +68,6 @@ function route() {
   const pageChanged = current.mod !== mod.key || current.page !== page.key;
   // going to a page opens its panel: the Map module's page is Layers, every other page is Work
   if (pageChanged && current.mod !== null) setSide(page.kind === 'layers' ? 'layers' : 'work');
-  if (current.mod !== mod.key) M.ensureLayers(mod.layers || []);
   if (pageChanged) {
     setTabs(mod, page);
     pageRoot?.dispatchEvent(new Event('page:leave'));
@@ -131,7 +130,7 @@ function buildRail() {
     pitch,
     btn('table', 'Table', () => {
       if (!$('#attrTable').hidden) return closeAttributeTable();
-      const key = M.getCatalog().find(l => M.isEnabled(l.key) && !l.hidden)?.key || M.getCatalog()[0]?.key;
+      const key = M.getCatalog().find(l => M.isEnabled(l.key))?.key || M.getCatalog()[0]?.key;
       if (key) openAttributeTable(key, nav); else toast('No layers yet: add one from Layers');
     }, { 'aria-label': 'Attribute table' }));
 }
@@ -160,7 +159,7 @@ function openAsk() {
   if (!dlg) {
     dlg = h('dialog#askDialog', { 'aria-labelledby': 'askTitle' },
       h('h2#askTitle', 'Ask Otto'),
-      h('p', 'Otto chat will connect to this new database after the data migration. Until then, Ask Otto and bank sync are in the old Otto.'),
+      h('p', 'Ask Otto is in the old Otto for now (same database). It comes to the new app next.'),
       h('form.row-actions', { method: 'dialog' },
         h('a.btn.ghost', { href: '../old/' }, 'Open old Otto'),
         h('button.btn.primary', 'OK')));
@@ -183,15 +182,17 @@ async function boot() {
   document.addEventListener('pointerdown', e => {
     if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, .rail-btn[aria-controls=basemapPanel]')) toggleBasemaps(els.rail.querySelector('[aria-controls=basemapPanel]'), false);
   });
-  M.onFeatureClick((entity, id, layerKey, lngLat, props) => {
+  M.onFeatureClick((hits, lngLat) => {
     const { mod, page } = parse();
-    const open = () => nav(`#/${mod.key}/${page.key}/${entity}:${id}`);
-    if (!lngLat) return open();
+    const open = hit => nav(`#/${mod.key}/${page.key}/${hit.entity}:${hit.id}`);
+    // the record panel stays open and swaps to the dot he tapped (Samuel's spec)
+    if (current.rec) open(hits[0]);
     if (window.matchMedia('(max-width: 899px)').matches) {   // make room for the popup on iPhone
-      if (document.body.dataset.side === 'layers') setSide(null);
-      else if (els.panel.dataset.size !== 'peek') setSheet('peek');
+      if (document.body.dataset.side === 'layers' || document.body.dataset.side === 'work') {
+        if (els.panel.hidden) setSide(null); else if (els.panel.dataset.size !== 'peek') setSheet('peek');
+      }
     }
-    showPopup(M.getMap(), { entity, id, lngLat, props }, open);
+    showPopup(M.getMap(), hits, lngLat, open);
   });
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', e => {

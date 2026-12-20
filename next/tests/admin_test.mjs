@@ -1,5 +1,6 @@
-// Admin module: overview, asset-type and activity layout editor, import assets from CSV,
-// import a GeoJSON map layer, import history + undo. Usage: node next/tests/admin_test.mjs (WIDE=1 for desktop)
+// Admin module (Samuel's spec, Dec 19): overview, import a CSV / GeoJSON as a new asset type (Otto guesses column types,
+// he maps name / value / location and picks the class), the activity matrix, automations (schedule + field calculation,
+// Run now, history), import history with Undo. Usage: node next/tests/admin_test.mjs (WIDE=1 for desktop)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ const { browser, page, errors } = await launch({ signedIn: true, ...(WIDE ? { vi
 const shot = name => page.screenshot({ path: path.join(shots, `${tag}-admin-${name}.png`) });
 const scan = async name => { const v = await axe(page); if (v) ok(v.length === 0, `axe ${name}: ${v.length ? JSON.stringify(v) : 'no violations'}`); };
 const posts = table => calls.filter(c => c.method === 'POST' && c.path === `/rest/v1/${table}`);
+const toastHas = t => page.waitForFunction(t => document.getElementById('toast')?.textContent.includes(t), t, { timeout: 5000 });
 page.on('dialog', d => d.accept());
 
 try {
@@ -24,114 +26,126 @@ try {
   await page.goto('http://localhost:8765/index.html#/admin');
   await page.waitForSelector('.tiles a.tile');
   const pages = await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent));
-  ok(pages.join(',') === 'Overview,Import,Asset groups,Activities,Map layers,3D models,Import history,Settings', `Admin pages: ${pages.join(' · ')}`);
-  await page.waitForFunction(() => document.querySelectorAll('.tiles .tile-num').length === 5);
-  ok(true, 'overview shows data-health tiles');
+  ok(['Overview', 'Import', 'Activities', 'Automations', 'Import history'].every(p => pages.includes(p)), `Admin pages: ${pages.join(' · ')}`);
+  ok(!pages.includes('Recurring'), 'no Recurring page');
+  await page.waitForFunction(() => document.querySelectorAll('.tiles .tile').length === 6);
+  ok(true, 'overview shows six data-health tiles');
   await scan('overview');
   await shot('01-overview');
 
-  // Asset types: edit a layout
-  await page.click('#pagetabs .pagetab:has-text("Asset groups")');
-  await page.waitForSelector('.lib-list button:has-text("ZZ Electric guitar")');
-  ok((await page.textContent('.page')).includes('ZZ Instruments'), 'library lists groups with their types');
-  await scan('asset-types');
-  await page.click('.lib-list button:has-text("ZZ Electric guitar")');
-  await page.waitForSelector('#libName');
-  ok((await page.inputValue('#libName')) === 'ZZ Electric guitar', 'editor opens the type');
-  await page.click('button:has-text("Add field")');
-  const labels = page.locator('.lib-field input[aria-label$="label"]');
-  await labels.last().fill('Frets');
-  await page.locator('.lib-field select[aria-label$="type"]').last().selectOption('number');
-  await page.locator('.lib-field input[aria-label$="unit"]').last().fill('frets');
-  await scan('layout-editor');
-  await shot('02-layout-editor');
-  await page.click('button:has-text("Save")');
-  await page.waitForSelector('.lib-list');
-  const patch = calls.filter(c => c.method === 'PATCH' && c.path === '/rest/v1/asset_types').pop();
-  const f = patch?.body.layout.sections[0].fields;
-  ok(f?.[0].key === 'body_wood' && f?.[1].key === 'frets' && f?.[1].type === 'number' && f?.[1].unit === 'frets', `saved layout keeps old keys and adds the new field: ${JSON.stringify(f)}`);
-
-  // New activity with a choice field
-  await page.click('#pagetabs .pagetab:has-text("Activities")');
-  await page.waitForSelector('button:has-text("New activity")');
-  await page.click('button:has-text("New activity")');
-  await page.fill('#libName', 'ZZ Oil change');
-  await page.click('button:has-text("Add section")');
-  await page.locator('.lib-field input[aria-label$="label"]').last().fill('Oil type');
-  await page.locator('.lib-field select[aria-label$="type"]').last().selectOption('choice');
-  await page.locator('.lib-field input[aria-label$="options"]').last().fill('0W-20, 5W-30');
-  await page.locator('.lib-field input[type=checkbox]').last().check();
-  await page.click('button:has-text("Save")');
-  await page.waitForSelector('.lib-list button:has-text("ZZ Oil change")');
-  const act = posts('activities').pop()?.body;
-  ok(act?.area_id === 4 && act.layout.sections[0].fields[0].key === 'oil_type' && act.layout.sections[0].fields[0].required === true
-    && act.layout.sections[0].fields[0].options.join() === '0W-20,5W-30', `new activity saved with its field: ${JSON.stringify(act?.layout)}`);
-
-  // Import assets from CSV
+  // ── Import a CSV as a new asset type
   await page.click('#pagetabs .pagetab:has-text("Import")');
-  await page.waitForSelector('#impFile');
+  await page.waitForSelector('.drop-zone');
   await scan('import');
-  const csv = 'Item,Make,Body wood,Latitude,Longitude,Value,Condition\n' +
-    '"ZZ Strat, sunburst",Fender,Alder,42.55,-70.88,"$1,200.50",Good\n' +
-    'ZZ Tele,Fender,Ash,,,900,excellent\n' +
-    'ZZ Broken row,Gibson,Mahogany,142.5,-70.8,100,good\n';
-  await page.setInputFiles('#impFile', { name: 'zz-guitars.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await page.waitForSelector('#impType');
-  ok((await page.textContent('.page')).includes('3 rows, 7 columns'), 'CSV read: 3 rows, 7 columns (quoted comma kept)');
-  await page.selectOption('#impType', '2');
-  await page.waitForSelector('#impPreview button');
-  ok(await page.inputValue('#map-name') === 'Item' && await page.inputValue('#map-brand') === 'Make'
-    && await page.inputValue('#map-attributes-body_wood') === 'Body wood' && await page.inputValue('#map-lng') === 'Longitude', 'columns matched to fields automatically');
-  ok(await page.inputValue('#map-estimated_value_cents') === 'Value', 'synonyms match too (Value → Estimated value)');
-  const prev = await page.textContent('#impPreview');
-  ok(prev.includes('2 ready') && prev.includes('Row 3: Latitude 142.5 is out of range'), 'preview flags the bad row and keeps the good ones');
+  const csv = 'Hydrant ID,Value,Latitude,Longitude,Coefficient,Outlet in,Installed,Working\n' +
+    'ZZ H-101,"$1,200.50",42.55,-70.88,0.9,2.5,2001-05-04,yes\n' +
+    'ZZ H-102,900,42.56,-70.87,0.8,2.5,1998-10-01,no\n' +
+    'ZZ H-bad,100,142.5,-70.8,0.9,2.5,2000-01-01,yes\n';
+  await page.setInputFiles('.page input[type=file]', { name: 'zz_hydrants.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.waitForSelector('.import-file');
+  ok((await page.textContent('.import-file')).includes('3 rows · 8 columns'), 'CSV read: 3 rows, 8 columns (quoted comma kept)');
+  ok(await page.inputValue('select >> nth=0') === 'Hydrant ID', 'name guessed from "Hydrant ID"');
+  const typeOf = c => page.inputValue(`select[aria-label="Type of ${c}"]`);
+  ok(await typeOf('Coefficient') === 'number' && await typeOf('Installed') === 'date' && await typeOf('Working') === 'bool',
+    'column types guessed: number, date, yes/no');
+  const sec4 = await page.textContent('section.block:has(h3:has-text("4."))');
+  ok(sec4.includes('2 rows ready') && sec4.includes('Row 4: Latitude'), `preview flags the bad row: ${sec4.replace(/\s+/g, ' ')}`);
+  await page.getByLabel('Asset class', { exact: true }).selectOption({ label: 'Vehicle' });
+  await page.getByLabel('Asset group', { exact: true }).selectOption('');
+  await page.getByLabel('New group name').fill('ZZ Water');
+  await page.getByLabel('New asset type', { exact: true }).fill('ZZ Hydrant');
   await scan('import-mapping');
-  await shot('03-import-mapping');
-  await page.click('#impPreview button:has-text("Import 2 assets")');
-  await page.waitForSelector('.success');
-  const things = posts('things').pop()?.body;
-  ok(Array.isArray(things) && things.length === 2 && things[0].name === 'ZZ Strat, sunburst' && things[0].estimated_value_cents === 120050
-    && things[0].attributes.body_wood === 'Alder' && things[0].condition === 'good' && things[0].lat === 42.55 && things[0].import_id
-    && things[0].brand === 'Fender' && things[1].lat === undefined, `assets posted in one batch with import id: ${JSON.stringify(things?.[0])}`);
-  ok(posts('imports').pop()?.body.asset_type_id === 2, 'import logged with its asset type');
+  await shot('02-import-mapping');
+  await page.click('button:has-text("Import 2 assets")');
+  await toastHas('2 assets imported');
+  const type = posts('asset_types').pop()?.body;
+  ok(type?.name === 'ZZ Hydrant' && type.field_defs.map(f => f.key).join() === 'coefficient,outlet_in,installed,working'
+    && type.field_defs[0].type === 'number', `new asset type with its own fields: ${JSON.stringify(type?.field_defs)}`);
+  ok(posts('asset_groups').pop()?.body.name === 'ZZ Water', 'new group made in the class');
+  const assets = posts('assets').pop()?.body;
+  ok(Array.isArray(assets) && assets.length === 2 && assets[0].item === 'ZZ H-101' && assets[0].estimated_value === 1200.5
+    && assets[0].location_lat === 42.55 && assets[0].attributes.coefficient === 0.9 && assets[0].import_batch_id
+    && assets[0].asset_type_id === fixtures.asset_types.at(-1).id, `assets posted in one batch: ${JSON.stringify(assets?.[0])}`);
+  ok(posts('import_batches').pop()?.body.asset_type_id === fixtures.asset_types.at(-1).id, 'import batch logged with the type');
 
-  // Import a GeoJSON map layer
-  const gj = { type: 'FeatureCollection', features: [
-    { type: 'Feature', properties: { trail: 'ZZ Rail trail', miles: 3 }, geometry: { type: 'LineString', coordinates: [[-70.9, 42.55], [-70.86, 42.57]] } },
-    { type: 'Feature', properties: { trail: 'ZZ Shore path' }, geometry: { type: 'MultiLineString', coordinates: [[[-70.88, 42.54], [-70.87, 42.545]]] } }] };
-  await page.setInputFiles('#impFile', { name: 'zz_trails.geojson', mimeType: 'application/geo+json', buffer: Buffer.from(JSON.stringify(gj)) });
-  await page.waitForSelector('.seg button:has-text("Map layer")');
-  await page.click('.seg button:has-text("Map layer")');
-  await page.waitForSelector('#lyrName');
-  ok(await page.inputValue('#lyrName') === 'zz trails', 'layer name from the file name');
-  await page.selectOption('#lyrTitle', 'trail');
-  await scan('import-layer');
-  await shot('04-import-layer');
-  await page.click('button:has-text("Add layer with 2 line features")');
-  await page.waitForSelector('.success');
-  const layer = posts('custom_layers').pop()?.body;
-  ok(layer?.geometry_type === 'line' && layer.title_property === 'trail', 'custom layer created as a line layer');
-  ok(posts('custom_features').pop()?.body.length === 2, 'both features posted');
-  await page.goto('http://localhost:8765/index.html#/map/layers');
-  await page.waitForSelector('.layer-group h4:has-text("My layers")');
-  ok((await page.textContent('.layer-group:has(h4:has-text("My layers"))')).includes('zz trails'), 'new layer appears in the Layers panel under My layers');
-  ok(calls.some(c => c.path === '/rest/v1/rpc/custom_layer_geojson'), 'layer features load from custom_layer_geojson');
-  await shot('05-layer-on-map');
+  // ── Activities matrix
+  await page.goto('http://localhost:8765/index.html#/admin/activities');
+  await page.waitForSelector('table[aria-label="Activities by asset class"]');
+  await page.fill('input[aria-label="New activity name"]', 'ZZ Flushing');
+  await page.fill('input[aria-label^="Default schedule"]', '12');
+  await page.click('button:has-text("Add activity")');
+  await page.waitForSelector('th:has-text("ZZ Flushing")');
+  ok(posts('activities').pop()?.body.default_every_months === 12, 'new activity with a default schedule');
+  await page.check('input[aria-label="ZZ Flushing for Furniture"]');
+  await page.waitForSelector('input[aria-label="ZZ Flushing for Furniture: every N months"]');
+  const link = posts('activity_asset_classes').pop()?.body;
+  ok(link?.asset_class_id === 2 && link.every_months === 12, `ticking a class links it with the default months: ${JSON.stringify(link)}`);
+  await scan('activities');
+  await shot('03-activities');
+  await page.uncheck('input[aria-label="ZZ Flushing for Furniture"]');
+  await page.waitForSelector('input[aria-label="ZZ Flushing for Furniture: every N months"]', { state: 'detached' });
+  ok(calls.some(c => c.method === 'DELETE' && c.path === '/rest/v1/activity_asset_classes'), 'unticking removes the link');
 
-  // Import history + undo
+  // ── Automations: scheduled
+  await page.goto('http://localhost:8765/index.html#/admin/automations');
+  await page.waitForSelector('button:has-text("New automation")');
+  await page.click('button:has-text("New automation")');
+  await page.getByLabel('Name', { exact: true }).fill('ZZ Oil change');
+  await page.getByLabel('Asset class', { exact: true }).selectOption({ label: 'Vehicle' });
+  await page.getByLabel('Every (months)').fill('5');
+  await page.getByLabel('Task title').fill('Oil change');
+  await scan('automation-form');
+  await shot('04-automation-form');
+  await page.click('button:has-text("Add automation")');
+  await page.waitForSelector('table[aria-label="Automations"] tr:has-text("ZZ Oil change")');
+  const auto = posts('automations').pop()?.body;
+  ok(auto?.kind === 'schedule' && auto.trigger.every_months === 5 && auto.asset_class_id === 1 && auto.action.title === 'Oil change',
+    `scheduled automation saved: ${JSON.stringify(auto)}`);
+  const row = await page.textContent('table[aria-label="Automations"] tr:has-text("ZZ Oil change")');
+  ok(row.includes('Every 5 months') && row.includes('Vehicle assets') && row.includes('Task: Oil change'), 'list shows trigger, applies to, what it makes');
+  await page.click('tr:has-text("ZZ Oil change") button:has-text("Run now")');
+  await toastHas('Made 1 task');
+  ok(calls.some(c => c.path === '/rest/v1/rpc/run_automation_now'), 'Run now calls run_automation_now');
+  await page.click('tr:has-text("ZZ Oil change") button:has-text("History")');
+  await page.waitForSelector('.auto-hist a:has-text("Task made for ZZ Jetta")');
+  ok((await page.getAttribute('.auto-hist a', 'href')).startsWith('#/plan/tasks/task:'), 'history links to the task it made');
+  await scan('automations');
+  await shot('05-automations');
+  await page.uncheck('input[aria-label="ZZ Oil change on"]');
+  await page.waitForTimeout(300);
+  ok(calls.some(c => c.method === 'PATCH' && c.path === '/rest/v1/automations' && c.body?.enabled === false), 'on/off switch saves');
+
+  // ── Automations: field calculation + formula test
+  await page.click('button:has-text("New automation")');
+  await page.check('input[name=akind][value=field_calc]');
+  await page.getByLabel('Name', { exact: true }).fill('ZZ Hydrant flow');
+  await page.getByLabel('Field to set').fill('Flow GPM');
+  await page.getByLabel('Formula', { exact: true }).fill('29.83 * coefficient * outlet_in^2 * sqrt(p)');
+  await page.fill('#fxTest', '{"coefficient": 0.9, "outlet_in": 2.5, "p": 40}');
+  await page.click('button:has-text("Test formula")');
+  await toastHas('= 1,061.221');
+  ok(true, 'Test formula shows the result (1,061.221 GPM)');
+  await page.click('button:has-text("Add automation")');
+  await page.waitForSelector('tr:has-text("ZZ Hydrant flow")');
+  const calc = posts('automations').pop()?.body;
+  ok(calc?.kind === 'field_calc' && calc.action.set === 'flow_gpm' && calc.trigger.on === 'save', `field calculation saved: ${JSON.stringify(calc?.action)}`);
+  ok(!(await page.isVisible('tr:has-text("ZZ Hydrant flow") button:has-text("Run now")')), 'field calculations have no Run now');
+
+  // ── Import history + Undo
   await page.goto('http://localhost:8765/index.html#/admin/history');
-  await page.waitForSelector('.history-row');
-  ok(await page.$$eval('.history-row', r => r.length) === 2, 'history lists both imports');
+  await page.waitForSelector('table[aria-label="Imports"] tbody tr');
+  ok((await page.textContent('table[aria-label="Imports"]')).includes('zz_hydrants.csv'), 'history lists the import');
   await scan('history');
   await shot('06-history');
-  await page.locator('.history-row button').first().click();
-  await page.waitForSelector('.history-row .badge');
-  ok(calls.some(c => c.path === '/rest/v1/rpc/undo_import'), 'Undo calls undo_import and the row shows Undone');
+  await page.click('table[aria-label="Imports"] button:has-text("Undo")');
+  await page.waitForSelector('table[aria-label="Imports"] td:has-text("Undone")');
+  const del = calls.find(c => c.method === 'DELETE' && c.path === '/rest/v1/assets');
+  ok(del && /^eq\.\d+$/.test(del.query.import_batch_id), `Undo removes only that batch's assets: ${JSON.stringify(del?.query)}`);
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   failures++;
-  console.error('  ✗ crashed:', e.message);
+  console.error('  ✗ crashed:', e.message.split('\n')[0]);
   await shot('crash').catch(() => {});
   if (errors.length) console.error('  page errors:', errors.join(' | '));
 } finally {

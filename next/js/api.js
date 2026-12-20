@@ -109,6 +109,15 @@ export async function insertMany(table, rows) {
 export async function remove(table, id) {
   await request('DELETE', table, { query: { id: `eq.${id}` }, prefer: 'return=minimal' });
 }
+// Remove rows matching PostgREST filters (a link row with a two-column key). Filters are required.
+export async function removeWhere(table, filters) {
+  if (!filters || !Object.keys(filters).length) throw new Error('removeWhere needs filters');
+  await request('DELETE', table, { query: filters, prefer: 'return=minimal' });
+}
+export async function updateWhere(table, filters, patch) {
+  if (!filters || !Object.keys(filters).length) throw new Error('updateWhere needs filters');
+  return (await request('PATCH', table, { query: filters, body: patch, prefer: 'return=representation' })).data;
+}
 
 // Storage (private buckets, one folder per user id).
 export async function uploadFile(bucket, path, file, contentType) {

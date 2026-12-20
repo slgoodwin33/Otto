@@ -20,7 +20,7 @@ function shell(title, sub) {
 const card = (title, ...kids) => h('section.dash-card', title ? h('h3', title) : null, ...kids);
 function fail(body, e) { clear(body, h('p.error', 'Could not load this overview.'), h('p.muted', e.message)); }
 function emptyNote(body, what) {
-  body.append(h('p.empty-note', `No ${what} yet. This is the new database: the dashboard fills in once data is here.`));
+  body.append(h('p.empty-note', `No ${what} yet.`));
 }
 function recentList(rows, label, href, sub) {
   return rows.length ? h('ul.mini-list', rows.map(r => h('li', h('a', { href: href(r) }, h('span.mini-title', label(r)), h('span.mini-sub', sub(r))))))
@@ -34,7 +34,7 @@ export function renderDashboard(name, nav) {
 
 // ───────────── Money ─────────────
 // Three charts (Samuel, Dec 18): cash flow by month, spending by category, net worth over time.
-const DEBT_TYPES = ['credit', 'loan'];   // accounts.type; everything else is something he has
+const DEBT_TYPES = ['credit card', 'credit', 'loan'];   // accounts.account_type; everything else is something he has
 // Net worth counts what's in asset accounts minus what's owed; owed balances count as debt whatever their sign.
 const worth = (type, cents) => (DEBT_TYPES.includes(type) ? -Math.abs(cents || 0) : (cents || 0));
 const monthKey = d => d.toLocaleDateString('en-CA').slice(0, 7);
@@ -51,17 +51,25 @@ function moneyDash() {
   const months = lastMonths(12);
   const since = months[0] + '-01';
   Promise.all([
-    select('v_accounts', { select: 'id,name,type,balance_cents,status', status: 'neq.closed' }),
-    select('transactions', { select: 'id,posted_on,amount_cents,merchant,description,exclude_from_budget,category:categories(name,kind)',
-      removed_at: 'is.null', posted_on: `gte.${since}`, order: 'posted_on.desc,id.desc', limit: 10000 }),
-    select('balance_snapshots', { select: 'account_id,captured_on,balance_cents', captured_on: `gte.${daysAgo(400)}`, order: 'captured_on.asc', limit: 20000 })
-  ]).then(([{ data: accts }, { data: tx }, { data: snaps }]) => {
+    select('accounts', { select: 'id,name,type:account_type,balance_cents:current_balance_cents,status', status: 'neq.closed' }),
+    select('transactions', { select: 'id,posted_on:transaction_date,amount_cents,merchant,description,exclude_from_budget,category:transaction_categories(name,kind:category_type)',
+      removed_at: 'is.null', transaction_date: `gte.${since}`, order: 'transaction_date.desc,id.desc', limit: 10000 }),
+    select('balance_snapshots', { select: 'account_id,captured_on,balance_cents', captured_on: `gte.${daysAgo(400)}`, order: 'captured_on.asc', limit: 20000 }),
+    select('v_bill_status', { select: 'id,name,amount_cents,next_due_on,status,autopay', next_due_on: `lte.${daysAgo(-30)}`, order: 'next_due_on.asc' }).catch(() => ({ data: [] })),
+    select('subscriptions', { select: 'id,name,amount_cents,next_charge_on,status', status: 'eq.active', next_charge_on: `lte.${daysAgo(-30)}`, order: 'next_charge_on.asc' }).catch(() => ({ data: [] }))
+  ]).then(([{ data: accts }, { data: tx }, { data: snaps }, { data: bills }, { data: subs }]) => {
     const month = localToday().slice(0, 7);
     const cash = accts.filter(a => ['checking', 'savings', 'cash'].includes(a.type)).reduce((s, a) => s + (a.balance_cents || 0), 0);
     const owed = accts.filter(a => DEBT_TYPES.includes(a.type)).reduce((s, a) => s + Math.abs(a.balance_cents || 0), 0);
     const netNow = accts.reduce((s, a) => s + worth(a.type, a.balance_cents), 0);
     // Transfers between his own accounts are neither in nor out.
     const counted = tx.filter(t => !t.exclude_from_budget && t.category?.kind !== 'transfer');
+    // Upcoming bills & subscriptions, next 30 days (Recurring tab retired, Dec 19): bills not yet paid, then active subscriptions.
+    const upcoming = [
+      ...bills.filter(b => b.status !== 'paid').map(b => ({ kind: 'Bill', name: b.name, on: b.next_due_on, cents: b.amount_cents, href: `#/money/overview/bill:${b.id}`, auto: b.autopay })),
+      ...subs.map(x => ({ kind: 'Subscription', name: x.name, on: x.next_charge_on, cents: x.amount_cents, href: `#/money/overview/subscription:${x.id}` }))
+    ].filter(u => u.on).sort((a, b) => a.on.localeCompare(b.on));
+    const upTotal = upcoming.reduce((s, u) => s + Math.abs(u.cents || 0), 0);
     const thisMonth = counted.filter(t => t.posted_on?.startsWith(month));
 
     // 1. Cash flow: money in vs money out, month by month.
@@ -100,6 +108,10 @@ function moneyDash() {
         card(null, hbars('Spending by category this month', [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value), { fmt: cents0 })),
         card(null, line('Net worth, month end', months.map((m, i) => ({ label: monthTick(m, { month: 'long', year: 'numeric' }), value: net[i],
           tick: i % 2 === (months.length - 1) % 2 ? monthTick(m) : '' })), { fmt: cents0, color: 'var(--chart-1)' })),
+        card(`Upcoming bills & subscriptions · ${cents0(upTotal)}`, upcoming.length
+          ? h('ul.mini-list', upcoming.slice(0, 10).map(u => h('li', h('a', { href: u.href }, h('span.mini-title', u.name),
+              h('span.mini-sub', `${date(u.on, { month: 'short', day: 'numeric' })} · ${money(-Math.abs(u.cents || 0))} · ${u.kind}${u.auto ? ' · autopay' : ''}`)))))
+          : h('p.muted', 'Nothing due in the next 30 days.')),
         card('Latest transactions', recentList(tx.slice(0, 6), t => t.merchant || t.description || 'Transaction',
           t => `#/money/transactions/transaction:${t.id}`, t => `${date(t.posted_on, { month: 'short', day: 'numeric' })} · ${money(t.amount_cents)}`))));
     if (!accts.length && !tx.length) emptyNote(body, 'accounts or transactions');
@@ -111,9 +123,9 @@ function moneyDash() {
 function healthDash() {
   const { root, body } = shell('Health');
   Promise.all([
-    select('daily_metrics', { select: 'on_date,steps,resting_hr_bpm,hrv_ms', on_date: `gte.${daysAgo(29)}`, order: 'on_date.asc' }),
-    select('sleep_nights', { select: 'night_of,asleep_min', night_of: `gte.${daysAgo(13)}`, order: 'night_of.asc' }),
-    select('workouts', { select: 'id,activity_type,started_at,duration_s', started_at: `gte.${daysAgo(29)}`, order: 'started_at.desc' })
+    select('daily_activity', { select: 'on_date:activity_date,steps,resting_hr_bpm,hrv_ms', activity_date: `gte.${daysAgo(29)}`, order: 'activity_date.asc' }),
+    select('sleep_nights', { select: 'night_of:sleep_date,asleep_min', sleep_date: `gte.${daysAgo(13)}`, order: 'sleep_date.asc' }),
+    select('workouts', { select: 'id,activity_type,started_at:start_time,duration_s:duration_seconds', start_time: `gte.${daysAgo(29)}`, order: 'start_time.desc' })
   ]).then(([{ data: daily }, { data: sleep }, { data: wk }]) => {
     const d30 = lastDays(30), byDay = new Map(daily.map(d => [d.on_date, d]));
     const last7 = d30.slice(-7).map(d => byDay.get(d));
@@ -130,7 +142,7 @@ function healthDash() {
         card(null, line('Resting heart rate, last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.resting_hr_bpm ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}` })),
         card(null, line('HRV (ms), last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.hrv_ms ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}`, color: 'var(--chart-3)' })),
         card('Latest workouts', recentList(wk.slice(0, 6), w => (w.activity_type || 'Workout').replace(/_/g, ' '),
-          w => `#/health/history/workout:${w.id}`, w => `${date(w.started_at, { month: 'short', day: 'numeric' })} · ${hm((w.duration_s || 0) / 60)}`))));
+          w => `#/body/workouts/workout:${w.id}`, w => `${date(w.started_at, { month: 'short', day: 'numeric' })} · ${hm((w.duration_s || 0) / 60)}`))));
     if (!daily.length && !sleep.length && !wk.length) emptyNote(body, 'health data');
   }).catch(e => fail(body, e));
   return root;
@@ -143,16 +155,16 @@ const sleepBars = (nights, byNight) => bars('Sleep, last 14 nights (hours asleep
 function kitchenDash() {
   const { root, body } = shell('Kitchen');
   Promise.all([
-    select('pantry_items', { select: 'status,storage' }),
-    select('meals', { select: 'kind,eaten_on', eaten_on: `gte.${daysAgo(29)}` }),
-    countRows('recipes', { archived_at: 'is.null' }),
-    countRows('shopping_list_items', { checked: 'is.false' })
+    select('pantry_items', { select: 'status,storage:location' }),
+    select('meal_log', { select: 'kind,eaten_on', eaten_on: `gte.${daysAgo(29)}` }),
+    countRows('recipes'),
+    countRows('grocery_list_items', { checked: 'is.false' })
   ]).then(([{ data: pantry }, { data: meals }, recipes, shop]) => {
     const tally = (rows, key) => [...rows.reduce((m, r) => m.set(r[key] || 'other', (m.get(r[key] || 'other') || 0) + 1), new Map())]
       .map(([label, value]) => ({ label: label.replace(/_/g, ' '), value })).sort((a, b) => b.value - a.value);
     clear(body,
       kpis([{ label: 'Recipes', value: n0(recipes) }, { label: 'Pantry items', value: n0(pantry.length) },
-        { label: 'Low or out', value: n0(pantry.filter(p => p.status !== 'have').length), tone: 'warn' }, { label: 'To buy', value: n0(shop) }]),
+        { label: 'Low or out', value: n0(pantry.filter(p => !['have', 'in_stock'].includes(p.status)).length), tone: 'warn' }, { label: 'To buy', value: n0(shop) }]),
       h('div.dash-grid',
         card(null, hbars('Meals, last 30 days, by kind', tally(meals, 'kind'))),
         card(null, hbars('Pantry by where it is kept', tally(pantry, 'storage'))),
@@ -164,10 +176,11 @@ function kitchenDash() {
 
 // ───────────── Assets ─────────────
 function assetsDash(nav) {
-  const { root, body } = shell('Assets', 'Portfolio › Asset class › Asset group › Asset');
+  const { root, body } = shell('Assets', 'Portfolio › Asset class › Asset group › Asset type › Asset');
   Promise.all([
-    select('v_assets', { select: 'id,asset_group,asset_type,estimated_value_cents', archived_at: 'is.null', limit: 5000 }),
-    countRows('portfolios', { archived_at: 'is.null' })
+    select('v_asset_inventory', { select: 'id,asset_class,asset_type,estimated_value', status: 'eq.owned', limit: 5000 })
+      .then(r => ({ data: r.data.map(a => ({ ...a, asset_group: a.asset_class, estimated_value_cents: Math.round(Number(a.estimated_value || 0) * 100) })) })),
+    countRows('asset_portfolios')
   ]).then(([{ data: assets }, portfolios]) => {
     const by = (key, val) => [...assets.reduce((m, a) => m.set(a[key] || 'Unclassified', (m.get(a[key] || 'Unclassified') || 0) + val(a)), new Map())]
       .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
@@ -176,7 +189,7 @@ function assetsDash(nav) {
       kpis([{ label: 'Assets', value: n0(assets.length) }, { label: 'Estimated value', value: cents0(value) },
         { label: 'Asset classes', value: n0(new Set(assets.map(a => a.asset_group)).size) }, { label: 'Portfolios', value: n0(portfolios) }]),
       h('div.dash-grid',
-        card(null, hbars('Assets per class', by('asset_group', () => 1), { onPick: () => nav('#/things/all') })),
+        card(null, hbars('Assets per class', by('asset_group', () => 1), { onPick: () => nav('#/assets/all') })),
         card(null, hbars('Value per class', by('asset_group', a => a.estimated_value_cents || 0), { fmt: cents0 })),
         card(null, hbars('Largest asset groups', by('asset_type', () => 1), { max: 10 }))));
     if (!assets.length) emptyNote(body, 'assets');
@@ -189,12 +202,12 @@ export function renderToday() {
   const today = localToday();
   const weekStart = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); })();
   const { root, body } = shell('Today', date(today, { weekday: 'long', month: 'long', day: 'numeric' }));
-  const cols = 'id,code,title,priority,due_on,scheduled_start,project:projects(title)';
+  const cols = 'id,code,title,priority,due_on:due_date,scheduled_start,project:projects(title)';
   Promise.all([
-    select('tasks', { select: cols, status: 'eq.open', archived_at: 'is.null', due_on: `lte.${daysAgo(-7)}`, order: 'due_on.asc,priority.asc', limit: 300 }),
-    select('tasks', { select: cols, status: 'eq.open', archived_at: 'is.null', scheduled_start: `gte.${today}T00:00:00`, order: 'scheduled_start.asc', limit: 100 }),
-    countRows('tasks', { status: 'eq.open', archived_at: 'is.null' }),
-    countRows('tasks', { status: 'eq.done', closed_at: `gte.${weekStart}T00:00:00` })
+    select('todos', { select: cols, status: 'eq.open', due_date: `lte.${daysAgo(-7)}`, order: 'due_date.asc,id.asc', limit: 300 }),
+    select('todos', { select: cols, status: 'eq.open', scheduled_start: `gte.${today}T00:00:00`, order: 'scheduled_start.asc', limit: 100 }),
+    countRows('todos', { status: 'eq.open' }),
+    countRows('todos', { status: 'eq.done', completed_at: `gte.${weekStart}T00:00:00` })
   ]).then(([{ data: due }, { data: sched }, open, doneWeek]) => {
     const overdue = due.filter(t => t.due_on < today), dueToday = due.filter(t => t.due_on === today), soon = due.filter(t => t.due_on > today);
     const schedToday = sched.filter(t => t.scheduled_start?.slice(0, 10) === today && t.due_on !== today);
@@ -221,7 +234,7 @@ export function renderToday() {
 export function renderAbove(name) {
   const box = h('div.above', h('p.muted', 'Loading…'));
   if (name === 'sleep') {
-    select('sleep_nights', { select: 'night_of,asleep_min,deep_min,rem_min', night_of: `gte.${daysAgo(13)}`, order: 'night_of.asc' })
+    select('sleep_nights', { select: 'night_of:sleep_date,asleep_min,deep_min,rem_min', sleep_date: `gte.${daysAgo(13)}`, order: 'sleep_date.asc' })
       .then(({ data }) => {
         const nights = lastDays(14), by = new Map(data.map(s => [s.night_of, s.asleep_min]));
         clear(box, h('div.above-grid', sleepBars(nights, by),
