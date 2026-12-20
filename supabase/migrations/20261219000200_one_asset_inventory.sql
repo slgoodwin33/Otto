@@ -319,11 +319,11 @@ grant select on public.v_asset_inventory, public.v_assets_clothing, public.v_ass
 
 -- ───────────── 6. registry ─────────────
 insert into public.data_registry (table_name, area_key, holds, status, notes) values
-  ('asset_portfolios', 'assets', 'Top level of the asset classification (Personal…)', 'canonical', 'Added 2026-12-19'),
-  ('asset_classes', 'assets', 'Asset classes (Clothing, Electronics, Vehicle…) with their side table', 'canonical', 'Added 2026-12-19'),
-  ('asset_groups', 'assets', 'Asset groups within a class (Tops, Laptop, Cars…)', 'canonical', 'Added 2026-12-19'),
-  ('asset_types', 'assets', 'Asset types within a group (Long-sleeve tee, Passenger car…); clothing types carry their defaults', 'canonical', 'Added 2026-12-19'),
-  ('asset_clothing', 'assets', 'Clothing fields of an asset (size, fit, laundry, wears…)', 'canonical', 'Moved from wardrobe_items 2026-12-19')
+  ('asset_portfolios', 'home', 'Top level of the asset classification (Personal…)', 'canonical', 'Added 2026-12-19'),
+  ('asset_classes', 'home', 'Asset classes (Clothing, Electronics, Vehicle…) with their side table', 'canonical', 'Added 2026-12-19'),
+  ('asset_groups', 'home', 'Asset groups within a class (Tops, Laptop, Cars…)', 'canonical', 'Added 2026-12-19'),
+  ('asset_types', 'home', 'Asset types within a group (Long-sleeve tee, Passenger car…); clothing types carry their defaults', 'canonical', 'Added 2026-12-19'),
+  ('asset_clothing', 'home', 'Clothing fields of an asset (size, fit, laundry, wears…)', 'canonical', 'Moved from wardrobe_items 2026-12-19')
 on conflict (table_name) do nothing;
 update public.data_registry set status = 'deprecated', use_instead = 'assets + asset_clothing (v_assets_clothing)',
   notes = concat_ws(' ', notes, '2026-12-19: moved into assets; changes are copied over until Samuel approves dropping it.')
