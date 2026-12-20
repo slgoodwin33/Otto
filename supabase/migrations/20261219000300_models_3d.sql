@@ -55,6 +55,6 @@ begin
 end $$;
 
 insert into public.data_registry (table_name, area_key, holds, status, notes)
-values ('models', 'assets', '3D model files (glTF/GLB) attached to an asset (the car included); file in private bucket models', 'canonical',
+values ('models', 'home', '3D model files (glTF/GLB) attached to an asset (the car included); file in private bucket models', 'canonical',
         'Added 2026-12-19. Samuel imports models himself; the app opens them in a 3D viewer.')
 on conflict (table_name) do nothing;
