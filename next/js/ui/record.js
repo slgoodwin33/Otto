@@ -211,7 +211,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     row.code ? h('p.record-code', row.code) : null,
     entity === 'asset' ? h('p.record-class', [row.asset_class, row.asset_group, row.asset_type].filter(Boolean).join(' › ')) : null,
     h('div.record-actions',
-      geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => M.fitGeometry(geom) }, icon('map', 16), 'Show on map') : null,
+      geom ? h('button.btn.ghost.sm', { type: 'button', onClick: () => showOnMap(geom) }, icon('map', 16), 'Show on map') : null,
       quick3d,
       entity === 'model' && row.file_path ? h('button.btn.primary.sm', { type: 'button', onClick: () => openViewer(row) }, 'View 3D model') : null),
     tablist, tabs.map(t => t.panel));
@@ -220,6 +220,15 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   if (entity === 'asset') attachmentsTab(entity, id, row, quick3d, title).then(kids => {   // the 3D button by "Show on map"
     const t = tabs[2]; if (!t.loaded && mine === openSeq) { t.loaded = true; clear(t.panel, kids); }
   });
+}
+
+// On a full page (any module but Map) the map isn't showing: go to the Map with this record open, then fit to it.
+function showOnMap(geom) {
+  if (document.body.dataset.view === 'page') {
+    const rec = location.hash.split('/')[3];
+    location.hash = `#/map/layers${rec ? '/' + rec : ''}`;
+    setTimeout(() => { M.getMap()?.resize(); M.fitGeometry(geom); }, 120);
+  } else M.fitGeometry(geom);
 }
 
 export function closeRecord(panel) {

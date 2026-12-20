@@ -9,19 +9,21 @@ import { openViewer } from './viewer3d.js';
 let popup = null;
 const MAX_FIELDS = 12;
 
-// Slide the map so the whole popup is in the open part of it: not under the tool rail, the docked page
-// panel (desktop) or the bottom sheet (phone).
+// Slide the map so the whole popup is in the open part of it: right of the button panel (and the side panel it
+// rides on), left of the record panel, above a bottom sheet or the attribute table.
 function keepInView(map, el) {
   if (!el) return;
   const r = el.getBoundingClientRect(), stage = map.getContainer().getBoundingClientRect();
-  const rail = document.getElementById('toolRail')?.getBoundingClientRect();
-  const panel = document.getElementById('pagePanel');
-  const pr = panel && !panel.hidden ? panel.getBoundingClientRect() : null;
-  const wide = window.matchMedia('(min-width: 900px)').matches;
-  const left = (wide && pr?.width ? pr.right : stage.left) + 8;
-  const right = (rail?.width ? rail.left : stage.right) - 8;
+  const rail = document.getElementById('sideRail')?.getBoundingClientRect();
+  const wideNow = window.matchMedia('(min-width: 900px)').matches;
+  const sheet = [...document.querySelectorAll(wideNow ? '#attrTable' : '#pagePanel, #layersPanel, #attrTable')].filter(p => !p.hidden).map(p => p.getBoundingClientRect());
+  const rec = document.getElementById('recordPanel');
+  const rr = rec && !rec.hidden ? rec.getBoundingClientRect() : null;
+  const left = (rail?.width ? rail.right : stage.left) + 8;   // the button panel sits on the open side panel's right edge
+  const right = (rr?.width && rr.left > stage.left + 100 ? rr.left : stage.right) - 8;
   const top = stage.top + 8;
-  const bottom = (!wide && pr?.height ? Math.min(pr.top, stage.bottom) : stage.bottom) - 8;
+  const bottoms = sheet.filter(r => r.height).map(r => r.top);   // bottom sheets (phone) / the attribute table
+  const bottom = Math.min(stage.bottom, ...bottoms) - 8;
   const dx = r.right > right ? r.right - right : r.left < left ? r.left - left : 0;
   const dy = r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1) map.panBy([dx, dy], { duration: 250 });

@@ -1,5 +1,5 @@
 // End-to-end check of the new Otto shell on Personal Database shapes. Usage: node next/tests/shell_test.mjs   (WIDE=1 for desktop)
-// Covers: sign-in, header + module tabs + page tabs, dashboards (Money's upcoming bills card), data tables
+// Covers: sign-in, header (OTTO module menu) + page tabs, full-page modules, dashboards (Money's upcoming bills card), data tables
 // (search, sort, filter), record panel tabs, global search, iPhone sheet, axe WCAG scan.
 // Layers, work layers, the popup and the attribute table are in gis_test.mjs.
 import fs from 'node:fs';
@@ -39,11 +39,23 @@ try {
   ok(calls.some(c => c.path.startsWith('/auth/v1/token')), 'sign-in goes to Supabase auth');
 
   // Header + tabs
-  const mods = await page.$$eval('#modtabs .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Docs,More,Admin', `module tabs: ${mods.join(' · ')}`);
-  ok(await page.getAttribute('#modtabs .modtab[data-mod=map]', 'aria-current') === 'page', 'Map tab is current');
-  ok((await page.$$eval('#toolRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Basemaps,Locate,Fit all,3D,Table', 'map tools on the right');
-  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work', 'left rail: Layers, Work');
+  ok((await text('#ottoMenuBtn')).replace(/\s/g, '') === 'TTMap', 'header: OTTO wordmark + current module');
+  ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Map. Show all modules', 'the menu button names the module');
+  await page.click('#ottoMenuBtn');
+  const mods = await page.$$eval('#modMenu .modtab', a => a.map(x => x.textContent));
+  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Docs,More,Admin', `module menu: ${mods.join(' · ')}`);
+  ok(await page.getAttribute('#modMenu .modtab[data-mod=map]', 'aria-current') === 'page', 'Map is current');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'map', 'opening the menu focuses the current module');
+  await page.keyboard.press('ArrowDown');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'money', 'arrow keys move through the modules');
+  await page.keyboard.press('End');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'admin', 'End jumps to the last module');
+  if (WIDE) await scan('module-menu');   // on iPhone the open menu covers the button panel, which axe reads as too-small targets
+  await shot('02a-module-menu');
+  await page.keyboard.press('Escape');
+  ok(await page.isHidden('#modMenu') && await page.evaluate(() => document.activeElement?.id) === 'ottoMenuBtn', 'Escape closes the menu and returns focus');
+  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work,Basemaps,Locate,Fit all,3D,Table', 'one button panel on the left');
+  ok(await page.$('#toolRail') === null, 'no right-hand tool rail');
   await page.waitForFunction(() => window.maplibregl && document.querySelector('.maplibregl-canvas'));
   await page.waitForTimeout(500);
   ok(calls.some(c => c.path.endsWith('/map_sets')), 'layers come from map_sets');
@@ -65,7 +77,8 @@ try {
   await page.keyboard.press('Escape');
 
   // Money overview (Recurring retired; upcoming bills & subscriptions card)
-  await page.click('#modtabs .modtab[data-mod=money]');
+  await page.click('#ottoMenuBtn');
+  await page.click('#modMenu .modtab[data-mod=money]');
   await page.waitForSelector('.page-dash .kpi');
   const kp = await page.$$eval('.kpi', t => t.map(x => x.textContent));
   ok(kp.some(t => t.startsWith('Cash') && t.includes('$1,235')), `Money key numbers: ${kp.join(' | ')}`);
@@ -189,12 +202,7 @@ try {
   await page.click('.record-head .rp-close');
   await page.goto('http://localhost:8765/index.html#/assets/all');
   await page.waitForSelector('table.data tbody tr');
-  if (!WIDE) {
-    ok(await page.getAttribute('#pagePanel', 'data-size') === 'full', 'phone: table pages open the sheet full');
-    await page.click('#sheetHandle');
-    ok(await page.getAttribute('#pagePanel', 'data-size') === 'peek', 'phone: handle collapses the sheet to show the map');
-    await shot('08-phone-sheet-peek');
-  }
+  ok(await page.evaluate(() => document.body.dataset.view) === 'page' && await page.isHidden('#sheetHandle') && await page.isHidden('#sideRail'), 'Assets is a full page (no sheet handle, no button panel)');
 
   // Plan
   await page.goto('http://localhost:8765/index.html#/plan/today');

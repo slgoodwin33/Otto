@@ -276,6 +276,8 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
 export async function axe(page) {
   const src = path.join(cache, 'axe.min.js');
   if (!fs.existsSync(src)) return null;
+  // a toast part-way through fading in or out would be read at half opacity: wait until it is settled
+  await page.waitForFunction(() => { const t = document.getElementById('toast'); const o = t && getComputedStyle(t).opacity; return !t || o === '0' || o === '1'; }, null, { timeout: 5000 }).catch(() => {});
   await page.addScriptTag({ path: src });
   return page.evaluate(async () => (await window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },

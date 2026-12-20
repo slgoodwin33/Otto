@@ -1,5 +1,5 @@
-// Map layout (Dec 19): one slim rail on the left of the map with Layers and Work, each opening its own left panel,
-// one at a time; the layer list starts fresh (layers live in map_sets; the old map's layers are not drawn).
+// Map layout (Dec 20): one button panel on the left (Layers, Work, then the map tools); Layers and Work each open a left
+// panel, one at a time, and the button panel rides beside it; other modules are full pages; the layer list starts fresh (layers live in map_sets; the old map's layers are not drawn).
 //   node next/tests/rail_test.mjs     (WIDE=1 for desktop)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ try {
   await page.goto('http://localhost:8765/index.html#/map/layers');
   await page.waitForSelector('#sideRail .rail-btn');
   await page.waitForTimeout(1200);
-  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work', 'left rail has Layers and Work');
+  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work,Basemaps,Locate,Fit all,3D,Table', 'one button panel: Layers and Work on top, then the map tools');
   let s = await state();
   ok(s.layers && !s.work && s.exp === 'layers:true work:false', `Map opens with the Layers panel: ${JSON.stringify(s)}`);
   const txt = await page.textContent('#layersPanel');
@@ -39,11 +39,24 @@ try {
   s = await state(); ok(!s.layers && !s.work && s.side === 'none', 'pressing the open one closes it: map only');
   await shot('3-none');
 
-  await page.click('#modtabs .modtab[data-mod=money]');
-  await page.waitForTimeout(800);
-  s = await state(); ok(s.work && !s.layers, 'opening a module shows its page in Work');
+  // Other modules get the whole page (Samuel, Dec 20): no button panel, no map
+  await page.click('#ottoMenuBtn');
+  ok(await page.getAttribute('#ottoMenuBtn', 'aria-expanded') === 'true' && await page.isVisible('#modMenu'), 'the OTTO wordmark opens the module menu');
+  await page.click('#modMenu .modtab[data-mod=money]');
+  await page.waitForSelector('.page-dash .kpi');
+  ok(await page.isHidden('#modMenu'), 'picking a module closes the menu');
+  s = await state();
+  ok(await page.evaluate(() => document.body.dataset.view) === 'page' && s.work && !s.layers, 'Money opens as its own page');
+  ok(await page.isHidden('#sideRail') && await page.isHidden('#layersPanel'), 'module pages hide the button panel and the layers');
+  const box = await page.evaluate(() => { const r = document.getElementById('pagePanel').getBoundingClientRect(); return [r.left, r.right, r.bottom, innerWidth, innerHeight]; });
+  ok(box[0] === 0 && Math.abs(box[1] - box[3]) < 1 && Math.abs(box[2] - box[4]) < 1, `the page fills the screen below the header: ${box}`);
+  await shot('4-money-page');
+  await page.click('#ottoMenuBtn');
+  await page.click('#modMenu .modtab[data-mod=map]');
+  await page.waitForTimeout(500);
+  s = await state(); ok(await page.evaluate(() => document.body.dataset.view) === 'map' && s.side === 'none', 'back on the map: the button panel returns as he left it');
   await page.click('#sideRail [data-side=layers]');
-  s = await state(); ok(s.layers && !s.work, 'Layers from anywhere swaps the panel');
+  s = await state(); ok(s.layers && !s.work, 'Layers opens');
   await page.click('#layersPanel button:has-text("Add")');
   await page.waitForTimeout(300);
   ok(await page.$('#layersPanel select') !== null, 'Add opens the add-layer form in the Layers panel');

@@ -24,17 +24,19 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
 <a class="skip" href="#pageBody">Skip to page</a>
 
 <header class="gh">
-  <a class="brand" href="#/map/layers" aria-label="Otto home: map"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">Otto</span></a>
+  <div class="brand-wrap">
+    <button id="ottoMenuBtn" class="brand" type="button" aria-expanded="false" aria-controls="modMenu"></button>
+    <nav id="modMenu" class="mod-menu" aria-label="Modules" hidden></nav>
+  </div>
+  <nav id="pagetabs" class="pagetabs" aria-label="Pages"></nav>
   <div id="headSearch" class="gh-search"></div>
   <div id="headRight" class="gh-right"></div>
-  <nav id="modtabs" class="modtabs" aria-label="Modules"></nav>
 </header>
-<nav id="pagetabs" class="pagetabs" aria-label="Pages"></nav>
 
 <main class="stage">
   <div id="map" class="map" aria-label="Map" role="region"></div>
 
-  <nav id="sideRail" class="side-rail" aria-label="Panels"></nav>
+  <div id="sideRail" class="side-rail" role="group" aria-label="Panels and map tools"></div>
   <aside id="layersPanel" class="page-panel layers-panel" aria-label="Layers" hidden>
     <div id="layersBody" class="page-body" tabindex="0" aria-label="Layers"></div>
   </aside>
@@ -45,7 +47,6 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
 
   <aside id="recordPanel" class="record-panel" aria-label="Record" hidden></aside>
 
-  <div id="toolRail" class="tool-rail" role="toolbar" aria-label="Map tools" aria-orientation="vertical"></div>
   <div id="basemapPanel" class="basemap-panel" role="dialog" aria-labelledby="basemapTitle" hidden></div>
 
   <section id="attrTable" class="attr-table" aria-label="Attribute table" hidden></section>

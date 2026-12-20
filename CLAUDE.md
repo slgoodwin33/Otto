@@ -5,7 +5,7 @@ Frontend: **Otto is the app in `next/`** (Samuel, Dec 20: one version only; "Ott
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **next-2026-12-20.4** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
+Current build: **next-2026-12-20.5** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.
@@ -38,7 +38,7 @@ All 9 are in the repo (`supabase/functions/<name>/`), saved from the deployed ve
 Secrets live in Supabase (Edge Function secrets and table `app_secrets`). `verify_jwt` is true for user-facing functions, false for ingest webhooks (they check their own keys).
 
 ## App structure (next/)
-- **Shell:** one header (module tabs Map · Money · Plan · Body · Kitchen · Assets · People · Docs · More · Admin, search, Ask Otto), a page-tab row, and the map always underneath. Left rail **Layers** / **Work** opens one left panel at a time; the right tool rail has Basemaps, Locate, Fit all, 3D, Table. iPhone: the panel is a bottom sheet. Routes `#/<module>/<page>[/<entity>:<id>]` (`js/modules.js` declares every module, page and record type).
+- **Shell:** one header: the **OTTO wordmark is the module menu** (Map · Money · Plan · Body · Kitchen · Assets · People · Docs · More · Admin), then the current module's pages, search, Ask Otto. **Every module except Map is a full page.** On the map, **one button panel on the left** (Layers, Work, then Basemaps, Locate, Fit all, 3D, Table); Layers / Work each open a left panel, one at a time, and the button panel slides beside it. Panels, the attribute table and the map are flush to the screen edges (Samuel, Dec 20). iPhone: Layers / Work are bottom sheets beside the button panel. Routes `#/<module>/<page>[/<entity>:<id>]` (`js/modules.js` declares every module, page and record type).
 - **Layers** (`map_sets` kind layer / view) and **Work** layers (kind work_layer / workspace): condition filters over the sources in `js/sources.js`, auto-grouped by asset class, style editor, saved views / workspaces. Map popup pages through stacked points; **record panel** (Details · Work · Attachments · History from `change_log`) stays open and swaps on click. **Attribute table** for any layer, with a Map extent filter.
 - **Money › Accounts** has the **Banks** card (`js/ui/banks.js`): Plaid connect / reconnect / sync now and the OAuth return (`?oauth_state_id=`), using the live `plaid-*` Edge Functions.
 - **Admin:** Import (new asset types by CSV/GeoJSON only), Activities matrix, Automations (scheduled + field calculation, `run_automations` daily via pg_cron), Import history with Undo, 3D models, Settings (Appearance: theme + accent).

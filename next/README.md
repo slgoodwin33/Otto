@@ -15,17 +15,22 @@ Otto, built around the map. Since Dec 20 it is the only version (the old one-fil
 
 ## Layout
 ```
-┌ header ─ Otto · [search, centered] · Ask Otto · account / Map Money Plan Health Kitchen Assets People Docs More Admin ┐
-├ page tabs ─ Overview (dashboard) · <one dense table per record type> ──────────────────────────────────────────────────────────────┤
-│ ┌ page panel ┐                 THE MAP (always there)                   ┌ tool rail ┐ ┌ record panel ┐ │
-│ │ overview / │                                                          │ Layers     │ │ fields       │ │
-│ │ data table │                                                          │ Basemaps   │ │ show on map  │ │
-│ │ / layers   │                                                          │ locate fit │ │ linked       │ │
-│ └────────────┘  ┌ attribute table (features of one layer) ┐            │ 3D  table  │ └──────────────┘ │
-└─────────────────┴──────────────────────────────────────────┴────────────────────────────────────────────┘
+┌ header ─ [OTTO ▾ Map]  <page tabs of the current module>  ·  search  ·  Ask Otto  ·  account ─────────────────────┐
+├ side panel ┬ button panel ┬──────────────── THE MAP ────────────────────────────────────────────┬ record panel ┤
+│ Layers  or │ Layers        │                                                                   │ fields       │
+│ Work       │ Work          │                                                                   │ show on map  │
+│ (flush to  │ ─────         │                                                                   │ linked       │
+│  the left) │ Basemaps      ├ attribute table (flush to the bottom) ───────────────────────────────┤ (flush right)│
+│            │ Locate · Fit all · 3D · Table                                                     │              │
+└────────────┴───────────────┴───────────────────────────────────────────────────────────────────┴──────────────┘
 ```
-Since next-2026-12-19.2 (Samuel, Dec 19): a slim rail on the left of the map with **Layers** and **Work**, each opening its own left
-panel, one at a time (press the open one again for map only). Work is the page panel above; the map tools stay on the right.
+Since next-2026-12-20.5 (Samuel, Dec 20): the **OTTO wordmark** is the module menu (Map · Money · Plan · Body · Kitchen ·
+Assets · People · Docs · More · Admin; arrow keys, Home/End, Escape); the header holds the current module's pages.
+**Every module but Map is its own full page** (no map, no button panel behind it). On the map, **one button panel** on the
+left holds everything: Layers and Work on top (each opens its own left panel, one at a time; press the open one again for
+map only), then Basemaps, Locate, Fit all, 3D, Table; it slides right as a panel opens. Panels, the table and the map touch
+the screen edges with no gap, each attached to the side it came from. iPhone: the button panel stays at the left edge and
+Layers / Work rise from the bottom beside it.
 Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
 - **Layers**: Add a layer (an asset class, or any record type with a location), auto-grouped by asset class; tick to show;
   the arrow opens the style editor (colour, symbol, size, conditions); saved views (layers that are on + the camera). Stored in `map_sets`.
@@ -71,7 +76,7 @@ next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cach
 node next/tests/run.mjs             # everything, phone and desktop (or: run.mjs bank gis)
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
-node next/tests/rail_test.mjs       # left rail: Layers / Work, one panel at a time (WIDE=1 too)
+node next/tests/rail_test.mjs       # button panel, Layers / Work one at a time, module menu, full-page modules (WIDE=1 too)
 node next/tests/gis_test.mjs        # layers, style, saved views, stacked popup, record swap, work layers, workspaces, attribute table (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
