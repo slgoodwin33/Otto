@@ -37,53 +37,53 @@ try {
   await page.click('#pagetabs .pagetab:has-text("Import")');
   await page.waitForSelector('.drop-zone');
   await scan('import');
-  const csv = 'Hydrant ID,Value,Latitude,Longitude,Coefficient,Outlet in,Installed,Working\n' +
-    'ZZ H-101,"$1,200.50",42.55,-70.88,0.9,2.5,2001-05-04,yes\n' +
-    'ZZ H-102,900,42.56,-70.87,0.8,2.5,1998-10-01,no\n' +
-    'ZZ H-bad,100,142.5,-70.8,0.9,2.5,2000-01-01,yes\n';
-  await page.setInputFiles('.page input[type=file]', { name: 'zz_hydrants.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const csv = 'Tool ID,Value,Latitude,Longitude,Weight lb,Length in,Bought,Working\n' +
+    'ZZ T-101,"$1,200.50",42.55,-70.88,0.9,2.5,2001-05-04,yes\n' +
+    'ZZ T-102,900,42.56,-70.87,0.8,2.5,1998-10-01,no\n' +
+    'ZZ T-bad,100,142.5,-70.8,0.9,2.5,2000-01-01,yes\n';
+  await page.setInputFiles('.page input[type=file]', { name: 'zz_tools.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.waitForSelector('.import-file');
   ok((await page.textContent('.import-file')).includes('3 rows · 8 columns'), 'CSV read: 3 rows, 8 columns (quoted comma kept)');
-  ok(await page.inputValue('select >> nth=0') === 'Hydrant ID', 'name guessed from "Hydrant ID"');
+  ok(await page.inputValue('select >> nth=0') === 'Tool ID', 'name guessed from "Tool ID"');
   const typeOf = c => page.inputValue(`select[aria-label="Type of ${c}"]`);
-  ok(await typeOf('Coefficient') === 'number' && await typeOf('Installed') === 'date' && await typeOf('Working') === 'bool',
+  ok(await typeOf('Weight lb') === 'number' && await typeOf('Bought') === 'date' && await typeOf('Working') === 'bool',
     'column types guessed: number, date, yes/no');
   const sec4 = await page.textContent('section.block:has(h3:has-text("4."))');
   ok(sec4.includes('2 rows ready') && sec4.includes('Row 4: Latitude'), `preview flags the bad row: ${sec4.replace(/\s+/g, ' ')}`);
   await page.getByLabel('Asset class', { exact: true }).selectOption({ label: 'Vehicle' });
   await page.getByLabel('Asset group', { exact: true }).selectOption('');
-  await page.getByLabel('New group name').fill('ZZ Water');
-  await page.getByLabel('New asset type', { exact: true }).fill('ZZ Hydrant');
+  await page.getByLabel('New group name').fill('ZZ Workshop');
+  await page.getByLabel('New asset type', { exact: true }).fill('ZZ Tool');
   await scan('import-mapping');
   await shot('02-import-mapping');
   await page.click('button:has-text("Import 2 assets")');
   await toastHas('2 assets imported');
   const type = posts('asset_types').pop()?.body;
-  ok(type?.name === 'ZZ Hydrant' && type.field_defs.map(f => f.key).join() === 'coefficient,outlet_in,installed,working'
+  ok(type?.name === 'ZZ Tool' && type.field_defs.map(f => f.key).join() === 'weight_lb,length_in,bought,working'
     && type.field_defs[0].type === 'number', `new asset type with its own fields: ${JSON.stringify(type?.field_defs)}`);
-  ok(posts('asset_groups').pop()?.body.name === 'ZZ Water', 'new group made in the class');
+  ok(posts('asset_groups').pop()?.body.name === 'ZZ Workshop', 'new group made in the class');
   const assets = posts('assets').pop()?.body;
-  ok(Array.isArray(assets) && assets.length === 2 && assets[0].item === 'ZZ H-101' && assets[0].estimated_value === 1200.5
-    && assets[0].location_lat === 42.55 && assets[0].attributes.coefficient === 0.9 && assets[0].import_batch_id
+  ok(Array.isArray(assets) && assets.length === 2 && assets[0].item === 'ZZ T-101' && assets[0].estimated_value === 1200.5
+    && assets[0].location_lat === 42.55 && assets[0].attributes.weight_lb === 0.9 && assets[0].import_batch_id
     && assets[0].asset_type_id === fixtures.asset_types.at(-1).id, `assets posted in one batch: ${JSON.stringify(assets?.[0])}`);
   ok(posts('import_batches').pop()?.body.asset_type_id === fixtures.asset_types.at(-1).id, 'import batch logged with the type');
 
   // ── Activities matrix
   await page.goto('http://localhost:8765/index.html#/admin/activities');
   await page.waitForSelector('table[aria-label="Activities by asset class"]');
-  await page.fill('input[aria-label="New activity name"]', 'ZZ Flushing');
+  await page.fill('input[aria-label="New activity name"]', 'ZZ Sharpening');
   await page.fill('input[aria-label^="Default schedule"]', '12');
   await page.click('button:has-text("Add activity")');
-  await page.waitForSelector('th:has-text("ZZ Flushing")');
+  await page.waitForSelector('th:has-text("ZZ Sharpening")');
   ok(posts('activities').pop()?.body.default_every_months === 12, 'new activity with a default schedule');
-  await page.check('input[aria-label="ZZ Flushing for Furniture"]');
-  await page.waitForSelector('input[aria-label="ZZ Flushing for Furniture: every N months"]');
+  await page.check('input[aria-label="ZZ Sharpening for Furniture"]');
+  await page.waitForSelector('input[aria-label="ZZ Sharpening for Furniture: every N months"]');
   const link = posts('activity_asset_classes').pop()?.body;
   ok(link?.asset_class_id === 2 && link.every_months === 12, `ticking a class links it with the default months: ${JSON.stringify(link)}`);
   await scan('activities');
   await shot('03-activities');
-  await page.uncheck('input[aria-label="ZZ Flushing for Furniture"]');
-  await page.waitForSelector('input[aria-label="ZZ Flushing for Furniture: every N months"]', { state: 'detached' });
+  await page.uncheck('input[aria-label="ZZ Sharpening for Furniture"]');
+  await page.waitForSelector('input[aria-label="ZZ Sharpening for Furniture: every N months"]', { state: 'detached' });
   ok(calls.some(c => c.method === 'DELETE' && c.path === '/rest/v1/activity_asset_classes'), 'unticking removes the link');
 
   // ── Automations: scheduled
@@ -118,23 +118,23 @@ try {
   // ── Automations: field calculation + formula test
   await page.click('button:has-text("New automation")');
   await page.check('input[name=akind][value=field_calc]');
-  await page.getByLabel('Name', { exact: true }).fill('ZZ Hydrant flow');
-  await page.getByLabel('Field to set').fill('Flow GPM');
-  await page.getByLabel('Formula', { exact: true }).fill('29.83 * coefficient * outlet_in^2 * sqrt(p)');
-  await page.fill('#fxTest', '{"coefficient": 0.9, "outlet_in": 2.5, "p": 40}');
+  await page.getByLabel('Name', { exact: true }).fill('ZZ Replacement cost');
+  await page.getByLabel('Field to set').fill('Replacement cost');
+  await page.getByLabel('Formula', { exact: true }).fill('price * quantity * 1.1');
+  await page.fill('#fxTest', '{"price": 20, "quantity": 3}');
   await page.click('button:has-text("Test formula")');
-  await toastHas('= 1,061.221');
-  ok(true, 'Test formula shows the result (1,061.221 GPM)');
+  await toastHas('= 66');
+  ok(true, 'Test formula shows the result (= 66)');
   await page.click('button:has-text("Add automation")');
-  await page.waitForSelector('tr:has-text("ZZ Hydrant flow")');
+  await page.waitForSelector('tr:has-text("ZZ Replacement cost")');
   const calc = posts('automations').pop()?.body;
-  ok(calc?.kind === 'field_calc' && calc.action.set === 'flow_gpm' && calc.trigger.on === 'save', `field calculation saved: ${JSON.stringify(calc?.action)}`);
-  ok(!(await page.isVisible('tr:has-text("ZZ Hydrant flow") button:has-text("Run now")')), 'field calculations have no Run now');
+  ok(calc?.kind === 'field_calc' && calc.action.set === 'replacement_cost' && calc.trigger.on === 'save', `field calculation saved: ${JSON.stringify(calc?.action)}`);
+  ok(!(await page.isVisible('tr:has-text("ZZ Replacement cost") button:has-text("Run now")')), 'field calculations have no Run now');
 
   // ── Import history + Undo
   await page.goto('http://localhost:8765/index.html#/admin/history');
   await page.waitForSelector('table[aria-label="Imports"] tbody tr');
-  ok((await page.textContent('table[aria-label="Imports"]')).includes('zz_hydrants.csv'), 'history lists the import');
+  ok((await page.textContent('table[aria-label="Imports"]')).includes('zz_tools.csv'), 'history lists the import');
   await scan('history');
   await shot('06-history');
   await page.click('table[aria-label="Imports"] button:has-text("Undo")');

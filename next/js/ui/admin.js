@@ -333,7 +333,7 @@ function activitiesPage() {
             l ? h('input.tiny', { type: 'number', min: 1, value: l.every_months ?? '', placeholder: a.default_every_months ?? '–', title: 'Every N months for this class',
               'aria-label': `${a.name} for ${c.name}: every N months`,
               onChange: async e => { try { await updateWhereLink(a, c, e.target.value); load(); } catch (err) { toast(err.message, { error: true }); } } }) : null);
-        })))))) : h('p.empty-note', 'No activities yet. Add the kinds of work you do (Oil change, Repair, Flushing), then tick the asset classes each applies to.'));
+        })))))) : h('p.empty-note', 'No activities yet. Add the kinds of work you do (Oil change, Repair, Inspection), then tick the asset classes each applies to.'));
   load();
   return h('div.page', h('h2.page-title', 'Activities'),
     h('p.muted', 'Tick an activity for an asset class to say it applies there. The months are its default schedule; Automations use them.'), body);
@@ -397,7 +397,7 @@ function automationsPage(nav) {
             h('button.btn.ghost.sm', { type: 'button', 'aria-expanded': String(openHist === a.id), onClick: () => { openHist = openHist === a.id ? null : a.id; draw(); } }, 'History')));
         if (openHist === a.id) runs(a, hist);
         return [tr, openHist === a.id ? h('tr.sub', h('td', { colspan: 8 }, hist)) : null];
-      })))) : h('p.empty-note', 'No automations yet. Two kinds: a schedule (an oil change every 5 months makes a task on each car) and a field calculation (flow in GPM from the hydrant\'s coefficient, outlet size and pressure).'));
+      })))) : h('p.empty-note', 'No automations yet. Two kinds: a schedule (an oil change every 5 months makes a task on each car) and a field calculation (sets one of the asset\'s fields from a formula over its other fields).'));
 
   function newForm() {
     const st = { kind: 'schedule', name: '', classId: '', conditions: [], months: '', title: '', activity: '', set: '', formula: '', test: '' };
@@ -430,14 +430,14 @@ function automationsPage(nav) {
         field('Activity', h('select', { onChange: e => { st.activity = e.target.value; const a = acts.find(x => String(x.id) === e.target.value); if (a?.default_every_months && !st.months) { st.months = String(a.default_every_months); fill(); } } },
           h('option', { value: '' }, 'None'), acts.map(a => h('option', { value: a.id, selected: String(a.id) === st.activity }, a.name)))))
       : [h('div.form-grid',
-          field('Field to set', h('input', { value: st.set, placeholder: 'flow_gpm', onInput: e => { st.set = e.target.value; } })),
-          field('Formula', h('input', { value: st.formula, placeholder: '29.83 * c * d^2 * sqrt(p)', onInput: e => { st.formula = e.target.value; } }),
-            'Use the asset\'s field keys, numbers, + − × ÷ ^ ( ) and sqrt, abs, round, power. Example (NFPA 291 hydrant flow): 29.83 * c * d^2 * sqrt(p).')),
+          field('Field to set', h('input', { value: st.set, placeholder: 'replacement_cost', onInput: e => { st.set = e.target.value; } })),
+          field('Formula', h('input', { value: st.formula, placeholder: 'price * quantity', onInput: e => { st.formula = e.target.value; } }),
+            'Use the asset\'s field keys, numbers, + − × ÷ ^ ( ) and sqrt, abs, round, power. Example: price * quantity.')),
         h('div.form-row.inline',
           h('label.sr-only', { for: 'fxTest' }, 'Test values as JSON'),
-          h('input#fxTest', { value: st.test, placeholder: '{"c": 0.9, "d": 2.5, "p": 40}', onInput: e => { st.test = e.target.value; } }),
+          h('input#fxTest', { value: st.test, placeholder: '{"price": 20, "quantity": 3}', onInput: e => { st.test = e.target.value; } }),
           h('button.btn.ghost.sm', { type: 'button', onClick: async e => {
-            let vals; try { vals = JSON.parse(st.test || '{}'); } catch { return toast('Test values must be JSON, e.g. {"c": 0.9}', { error: true }); }
+            let vals; try { vals = JSON.parse(st.test || '{}'); } catch { return toast('Test values must be JSON, e.g. {"price": 20}', { error: true }); }
             try { const v = await rpc('eval_formula', { formula: st.formula, vals }); toast(v == null ? 'The formula did not give a number (check the keys and symbols)' : `= ${Number(v).toLocaleString()}`); }
             catch (err) { toast(err.message, { error: true }); }
           } }, 'Test formula'))],
