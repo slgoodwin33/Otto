@@ -77,7 +77,6 @@ begin
     if mx is not null then
       execute format('select setval(%L::regclass, greatest(%s, (select last_value from public.%I)), true)', 'public.' || r.s, mx, r.s);
     end if;
-    execute format('drop trigger if exists aa_assign_code on public.%I', r.t);
     execute format('create trigger aa_assign_code before insert or update of code on public.%I for each row execute function public.assign_code(%L, %L)',
       r.t, r.p, 'public.' || r.s);
   end loop;
