@@ -185,13 +185,22 @@ export async function uploadFile(bucket, path, file, contentType) {
   }
   return path;
 }
+// A path starting "app:" is a file shipped with the app (next/<rest>), not one in Storage: the stand-in Jetta model
+// (Samuel, Dec 22) lives in next/models/ until a better one is uploaded. Replacing it never deletes the app's copy.
+const APP_FILE = 'app:';
 export async function downloadBlob(bucket, path, { signal } = {}) {
+  if (path.startsWith(APP_FILE)) {
+    const res = await fetch(new URL(path.slice(APP_FILE.length), document.baseURI), { signal });
+    if (!res.ok) throw new Error(`Could not load the file (${res.status})`);
+    return res.blob();
+  }
   await ensureFresh();
   const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: headers(), signal });
   if (!res.ok) throw new Error(`Could not load the file (${res.status})`);
   return res.blob();
 }
 export async function removeFile(bucket, path) {
+  if (path.startsWith(APP_FILE)) return;
   await ensureFresh();
   await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE', headers: headers() });
 }

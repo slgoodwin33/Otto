@@ -21,7 +21,7 @@ const PICK = 'otto.next.vehicle';   // LS_PICK in js/ui/vehicle.js
 try {
   console.log(`Otto car + part 2 test (${tag})`);
   // the Jetta gets a model for this test (the harness serves a small .glb for any download)
-  fixtures.models.push({ id: 10, code: 'MD-00010', asset_id: 1, name: 'ZZ Jetta model', file_path: 'u1/asset-1/zz-jetta.glb', file_bytes: 4096, file_type: 'glb', created_at: '2026-12-21T12:00:00Z' });
+  fixtures.models.push({ id: 10, code: 'MD-00010', asset_id: 1, name: 'ZZ Jetta model', file_path: 'app:models/jetta-2014.glb', file_bytes: 593820, file_type: 'glb', created_at: '2026-12-21T12:00:00Z' });
   await page.goto('http://localhost:8765/index.html#/map/layers');
   await page.waitForFunction(() => window.__ottoMap?.getSource('otto-cars'));
   await page.waitForFunction(() => window.__ottoMap.getSource('otto-cars').serialize().data.features?.length === 1);
