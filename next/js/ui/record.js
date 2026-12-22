@@ -23,9 +23,13 @@ const KIND_LABEL = { asset: 'Asset', task: 'Task' };
 
 // Phone fields (Samuel, Dec 22: office and cell split): their own labels, and a tap calls.
 const PHONES = { phone: 'Cell', phone_office: 'Office', phone_secondary: 'Other phone' };
-const label = k => PHONES[k] || humanize(k);
+const LABELS = { icao24: 'ICAO address', altitude_ft: 'Altitude (ft)', speed_kt: 'Speed (kt)', climb_fpm: 'Climb (ft/min)', track_deg: 'Heading',
+  contact_at: 'Last heard', pulled_at: 'Pulled', origin_country: 'Country' };
+const label = k => PHONES[k] || LABELS[k] || humanize(k);
 function value(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
+  if (/^(altitude_ft|speed_kt|climb_fpm)$/.test(k)) return Number(v).toLocaleString();
+  if (k === 'track_deg') return `${Math.round(v)}°`;
   if (k in PHONES) return h('a', { href: `tel:${String(v).replace(/[^\d+]/g, '')}` }, String(v));
   if (k.endsWith('_cents')) return money(v);
   if (/^(estimated_value|purchase_price)$/.test(k)) return money(Math.round(Number(v) * 100));

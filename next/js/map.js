@@ -16,7 +16,7 @@ const LS_VIEW = 'otto.next.view';
 // The 8 map layer colours and the selection yellow from css/tokens.css (--layer-1…8, --map-select): readable on light and dark basemaps.
 export const PALETTE = tokens(...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `--layer-${i}`));
 export const PALETTE_NAMES = ['Blue', 'Red', 'Teal', 'Orange', 'Purple', 'Magenta', 'Ochre', 'Olive'];
-export const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
+export const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross', 'plane'];
 export const SELECT_COLOR = token('--map-select');   // selection is yellow, never a layer colour
 
 let map = null;
@@ -286,6 +286,11 @@ function drawSymbol(name, s = 48) {
   else if (name === 'triangle') { g.moveTo(m, m - r); g.lineTo(m + r * 0.95, m + r * 0.7); g.lineTo(m - r * 0.95, m + r * 0.7); g.closePath(); }
   else if (name === 'diamond') { g.moveTo(m, m - r); g.lineTo(m + r, m); g.lineTo(m, m + r); g.lineTo(m - r, m); g.closePath(); }
   else if (name === 'star') { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r * 1.05; g.lineTo(m + rr * Math.cos(a), m + rr * Math.sin(a)); } g.closePath(); }
+  else if (name === 'plane') {   // nose up (north): a layer with a heading turns it
+    const P = [[0, -1], [0.1, -0.8], [0.1, -0.3], [0.95, 0.15], [0.95, 0.3], [0.1, 0.05], [0.08, 0.6], [0.38, 0.82], [0.38, 0.95], [0, 0.85]];
+    const pts = [...P, ...P.slice().reverse().map(([x, y]) => [-x, y])];
+    pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](m + x * r * 1.15, m + y * r * 1.15)); g.closePath();
+  }
   else if (name === 'cross') { const w = r * 0.42; g.rect(m - w, m - r, w * 2, r * 2); g.rect(m - r, m - w, r * 2, w * 2); }
   else g.arc(m, m, r, 0, Math.PI * 2);
   g.fill();
@@ -368,10 +373,11 @@ function addMapLayer(l) {
     map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': colorExpr(l.style), 'fill-opacity': 0.35 } }, before);
     map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': colorExpr(l.style), 'line-width': 1.5 } }, before);
   } else {
-    const k = Number(l.style.size) || 1, sz = sizeExpr(l.style), by = l.style.by;
+    const k = (Number(l.style.size) || 1) * (SOURCES[l.source]?.heading ? 1.7 : 1), sz = sizeExpr(l.style), by = l.style.by;   // planes: big enough to see the heading
     map.addLayer({ id: `${id}-pt`, type: 'symbol', source: id, layout: { visibility: vis, 'icon-image': `sym-${l.style.symbol}`,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 8, sz === 1 ? 0.55 * k : ['*', 0.55 * k, sz], 16, sz === 1 ? 0.95 * k : ['*', 0.95 * k, sz]],
       'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      ...(SOURCES[l.source]?.heading ? { 'icon-rotate': ['coalesce', ['get', SOURCES[l.source].heading], 0], 'icon-rotation-alignment': 'map' } : {}),
       ...(by?.mode === 'graduated' ? { 'symbol-sort-key': byValue(by) } : {}) },   // bigger values drawn on top
       paint: { 'icon-color': colorExpr(l.style), 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
     map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 15, layout: { visibility: vis,
@@ -418,6 +424,18 @@ function onClick(e) {
   if (out.length) featureHandler(out, e.lngLat);
 }
 
+// The view as [south, west, north, east], or null when it is too wide to box (the world, or across the date line).
+export function viewBox() {
+  if (!map) return null;
+  const b = map.getBounds(), s = Math.max(-90, b.getSouth()), n = Math.min(90, b.getNorth()), w = b.getWest(), e = b.getEast();
+  if (w < -180 || e > 180 || e - w > 300) return null;
+  return [s, w, n, e].map(v => Math.round(v * 1000) / 1000);
+}
+function viewFilter() {
+  const v = viewBox();
+  return v ? { and: `(lat.gte.${v[0]},lat.lte.${v[2]},lon.gte.${v[1]},lon.lte.${v[3]})` } : {};
+}
+
 const inflight = new Map();
 export async function loadLayer(key) {
   const l = getLayer(key);
@@ -427,7 +445,8 @@ export async function loadLayer(key) {
   const ctl = new AbortController(); inflight.set(key, ctl);
   try {
     // work layers list every matching record (the table), and draw the ones with a location; layers are map-only
-    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer' }), { signal: ctl.signal });
+    const extra = src.live ? viewFilter() : {};   // live layers (planes): only what's in view
+    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra }), { signal: ctl.signal });
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
     fc.rows = rows || [];
     data.set(key, fc);

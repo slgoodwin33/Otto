@@ -63,6 +63,7 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Colour by a field (map + legend) | `--ramp-1…5` (green → red, low → high), `--ramp-other` |
 | Map relief, sky, labels (follow the basemap, not the theme) | `--map-relief-shadow/highlight/accent-dark/-light`, `--map-sky-dark/-light`, `--map-horizon-dark/-light`, `--map-label-dark/-light`, `--map-halo-dark/-light`, `--map-select-glow` |
 | Car on the map | `--car-icon-bg`, `--car-icon-fg` |
+| Live flights status line (`.flights-status`) | shared tokens only: `--surface`, `--line`, `--shadow-2`, `--radius-full`, `--text-xs`, `--text-muted`; error `--danger` on `--danger-soft`. Planes use the `plane` map symbol (an SDF like the others), turned by the source's `heading` field |
 | Body › Overview (3D body) | `--muscle-0…4` (muscle colour by recent work, none → most; 0 is also every untracked muscle), `--muscle-tendon`, `--muscle-bone`; the picked muscle is `--map-select` |
 | Vehicle › Tires | `--tire-body-radius` (the car outline between the tyres, rounder at the front) |
 | Ask Otto | `--pulse-duration` (the "thinking" dots) |

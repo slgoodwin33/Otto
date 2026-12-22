@@ -38,6 +38,8 @@ export const ENTITIES = {
   trip:        { table: 'trips',          title: 'name',  module: 'more',    page: 'trips', source: 'trips' },
   course:      { table: 'courses',        title: 'title', module: 'more',    page: 'school' },
   listing:     { table: 'apartment_listings', title: 'title', fallbackTitle: 'address', module: 'more', page: 'apartments', source: 'apartments', label: 'Listing' },
+  aircraft:    { table: 'aircraft_states', title: 'callsign', fallbackTitle: 'icao24', module: 'map', page: 'layers', source: 'aircraft', label: 'Plane',
+                 select: 'id,icao24,callsign,origin_country,altitude_ft,speed_kt,climb_fpm,track_deg,on_ground,squawk,category,contact_at,pulled_at,lat,lon' },
   flight:      { table: 'drone_flights',  title: 'location_name', module: 'more', page: 'drone', source: 'flights', label: 'Drone flight' },
   invoice:     { table: 'drone_invoices', title: 'number', module: 'more',   page: 'invoices' },
   activity:    { table: 'activities',     title: 'name',  module: 'admin',   page: 'activities' },

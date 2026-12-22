@@ -16,6 +16,7 @@ import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
 import { initCars, loadCars } from './car.js';
+import { initFlights } from './flights.js';
 import { resumeBankLink, autoSync } from './ui/banks.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
 import { toggleChat } from './ui/chat.js';
@@ -242,7 +243,7 @@ async function boot() {
   try {
     if (typeof maplibregl === 'undefined') throw new Error('Map library did not load');
     await M.initMap('map');
-    initCars(M.getMap(), nav, M.onStyle); loadCars();
+    initCars(M.getMap(), nav, M.onStyle); loadCars(); initFlights();
   } catch (e) {
     clear($('#map'), h('p.map-error', `The map could not start: ${e.message}`));
   }

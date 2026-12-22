@@ -7,6 +7,12 @@
 // A field key with a dot reads an embedded row (asset.item); filtering on it makes the embed !inner.
 
 const F = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
+// "12,000 ft · 430 kt · climbing" (a plane's one-line summary)
+export function flightLine(r) {
+  if (r.on_ground) return 'On the ground';
+  const climb = r.climb_fpm > 300 ? 'climbing' : r.climb_fpm < -300 ? 'descending' : null;
+  return [r.altitude_ft != null ? `${Number(r.altitude_ft).toLocaleString()} ft` : null, r.speed_kt != null ? `${r.speed_kt} kt` : null, climb].filter(Boolean).join(' · ');
+}
 
 export const SOURCES = {
   assets: {
@@ -107,6 +113,16 @@ export const SOURCES = {
     fields: [F('kind', 'Kind', 'choice'), F('service_on', 'Date', 'date'), F('odometer_miles', 'Odometer', 'num'), F('cost_cents', 'Cost', 'money'),
       F('shop', 'Shop'), F('asset.item', 'Asset', 'choice', { from: { table: 'assets', col: 'item' } })]
   },
+  // Live flights (Samuel, Dec 22): every plane in the sky, from OpenSky via the flights-live Edge Function (js/flights.js keeps it fresh).
+  // live: the map asks only for planes inside the view; heading turns each plane's icon.
+  aircraft: {
+    label: 'Live flights', group: 'Live', entity: 'aircraft', table: 'aircraft_states', title: 'callsign', fallbackTitle: 'icao24',
+    select: 'id,icao24,callsign,origin_country,altitude_ft,speed_kt,climb_fpm,track_deg,on_ground,squawk,contact_at,lat,lon',
+    order: 'altitude_ft.desc.nullslast', lat: 'lat', lng: 'lon', live: true, heading: 'track_deg', limit: 12000,
+    sub: r => flightLine(r),
+    fields: [F('callsign', 'Callsign'), F('origin_country', 'Country', 'choice'), F('altitude_ft', 'Altitude (ft)', 'num'), F('speed_kt', 'Speed (kt)', 'num'),
+      F('climb_fpm', 'Climb (ft/min)', 'num'), F('on_ground', 'On the ground', 'bool'), F('squawk', 'Squawk')]
+  },
   workouts: {
     label: 'Workouts', group: 'Body', entity: 'workout', table: 'workouts', title: 'activity_type',
     select: 'id,code,activity_type,start_time,duration_seconds,active_energy_kcal,distance_qty,distance_unit,avg_heart_rate', order: 'start_time.desc',
@@ -174,7 +190,7 @@ function condParam(source, c) {
 // PostgREST query for a source with conditions (all must hold). Spatial sources fetch only rows with a location.
 export function buildQuery(source, where = [], { limit = 2000, spatialOnly = true, extra = {} } = {}) {
   let sel = source.select;
-  const q = { order: source.order, limit, ...(source.fixed || {}) };
+  const q = { order: source.order, limit: source.limit || limit, ...(source.fixed || {}) };
   for (const c of where || []) {
     if (!c?.field || !c.op) continue;
     const p = condParam(source, c);
@@ -192,6 +208,7 @@ export function buildQuery(source, where = [], { limit = 2000, spatialOnly = tru
     sel = sel.replace(new RegExp(`\\b${embed}:([a-z_]+)\\(`), `${embed}:$1!inner(`);
     q[source.lat] = 'not.is.null';
   }
+  if (extra.and && q.and) extra = { ...extra, and: `(${q.and.slice(1, -1)},${extra.and.slice(1, -1)})` };
   return { ...q, ...extra, select: sel };
 }
 

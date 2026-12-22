@@ -683,6 +683,15 @@ body[data-view="map"] .gh-search { visibility: hidden; }
   z-index: 7; transition: left var(--duration-normal) var(--ease);
 }
 body[data-view="page"] .map-search, body.signed-out .map-search { display: none; }
+/* Live flights: the small status line while the layer is on (js/flights.js) */
+.flights-status {
+  position: absolute; left: 50%; bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6;
+  max-width: calc(100% - 2 * var(--space-5)); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-2);
+  font-size: var(--text-xs); color: var(--text-muted); text-align: center; pointer-events: none;
+}
+.flights-status.error { color: var(--danger); background: var(--danger-soft); }
+body[data-view="page"] .flights-status { display: none; }
 .map-search .search { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); padding-left: var(--space-4); }
 .map-search .search > svg { color: var(--text-muted); flex: none; }
 .map-search .search input { border: 0; background: transparent; min-height: 44px; }

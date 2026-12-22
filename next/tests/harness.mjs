@@ -102,6 +102,12 @@ export const fixtures = {
     in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
   daily_activity: [0, 1, 2].map(n => ({ id: 40 + n, activity_date: ago(n), on_date: ago(n), steps: 8000 + n * 900, active_energy_kcal: 420, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
   workouts: [], workout_sets: [], body_measurements: [], pantry_items: [], meal_log: [], recipes: [], grocery_list_items: [], food_items: [], apartment_listings: [], trips: [], drone_flights: [],
+  // live flights: two planes over Beverly, one over London (outside the view, so the map must not ask for it)
+  aircraft_states: [
+    { id: 1, icao24: 'zz0001', callsign: 'ZZ123', origin_country: 'United States', altitude_ft: 12000, speed_kt: 310, climb_fpm: 1500, track_deg: 45, on_ground: false, squawk: '1200', contact_at: new Date().toISOString(), lat: 42.60, lon: -70.80 },
+    { id: 2, icao24: 'zz0002', callsign: 'ZZ456', origin_country: 'Canada', altitude_ft: 36000, speed_kt: 460, climb_fpm: 0, track_deg: 250, on_ground: false, squawk: null, contact_at: new Date().toISOString(), lat: 42.45, lon: -71.05 },
+    { id: 3, icao24: 'zz0003', callsign: 'ZZ789', origin_country: 'United Kingdom', altitude_ft: 8000, speed_kt: 250, climb_fpm: -800, track_deg: 90, on_ground: false, squawk: null, contact_at: new Date().toISOString(), lat: 51.47, lon: -0.45 }],
+  flight_pulls: [],
   zones: [], calendar_events: [], courses: [], drone_invoices: [], interactions: [], gifts: []
 };
 let nextId = 100;
@@ -202,6 +208,10 @@ async function fakeSupabase(route) {
     if (body?.undo) return json({ ok: true });
     const lines = [{ t: 'status', s: 'Reading your data' }, { t: 'status', s: 'Thinking' }, { t: 'done', text: 'ZZ answer: nothing is overdue.', sources: [], actions: [] }];
     return route.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: { 'access-control-allow-origin': '*' }, body: lines.map(l => JSON.stringify(l)).join('\n') + '\n' });
+  }
+  if (p === '/functions/v1/flights-live') {   // fixtures.flightsLive = 'off': not deployed yet (404, as Supabase answers)
+    if (fixtures.flightsLive === 'off') return json({ code: 'NOT_FOUND', message: 'Requested function was not found' }, 404);
+    return json({ shared: false, pulled_at: new Date().toISOString(), aircraft: 2, area: body?.bbox ? 'box' : 'world', credits: 1 });
   }
   if (p === '/functions/v1/plaid-sync') {
     fixtures.v_bank_connections.forEach(c => { c.status = 'good'; c.last_synced_at = new Date().toISOString(); });
