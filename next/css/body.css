@@ -1,0 +1,41 @@
+/* Body module (js/ui/body.js). Tokens only: docs/DESIGN.md */
+.body-top { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
+.body-hero { position: relative; height: 500px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; background: radial-gradient(circle at 50% 40%, var(--bg-raised), var(--bg-sunken) 75%); }
+.body-hero model-viewer { width: 100%; height: 100%; --poster-color: transparent; --progress-bar-color: transparent; }
+.body-hero .hero-open { position: absolute; right: var(--space-3); bottom: var(--space-3); min-width: var(--control-height-touch); min-height: var(--control-height-touch); }
+.body-turn { position: absolute; left: var(--space-3); bottom: var(--space-3); display: flex; gap: var(--space-2); }
+.body-turn .btn { min-height: var(--control-height-touch); background: var(--bg-surface); }
+.vital { position: absolute; display: grid; gap: var(--space-1); min-height: var(--control-height-touch); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text-primary); text-decoration: none; }
+a.vital:hover { background: var(--bg-hover); }
+.vital-label, .vital-sub { font-size: var(--text-xs); color: var(--text-secondary); }
+.vital-value { font-size: var(--text-lg); font-weight: var(--weight-semibold); line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.vital.head { left: var(--space-3); top: 3%; }
+.vital.heart { right: var(--space-3); top: 3%; text-align: right; }
+.vital.waist { left: var(--space-3); top: 62%; }
+.vital.feet { right: var(--space-3); top: 62%; text-align: right; }
+.body-credit { margin: var(--space-3) 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
+.body-credit a { color: inherit; }
+.muscle-legend { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0 var(--space-3); font-size: var(--text-xs); color: var(--text-secondary); }
+.muscle-ramp { flex: 1; max-width: 180px; height: 8px; border-radius: var(--radius-full); background: linear-gradient(90deg, var(--muscle-0), var(--muscle-1), var(--muscle-2), var(--muscle-3), var(--muscle-4)); }
+.muscle-detail { margin: 0 0 var(--space-4); padding: var(--space-4); border-radius: var(--radius-md); background: var(--bg-sunken); }
+.muscle-detail p { margin: 0; }
+.muscle-detail .muted { color: var(--text-secondary); }
+.muscle-detail h4 { margin: 0 0 var(--space-2); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.muscle-ex { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.muscle-ex li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; font-size: var(--text-sm); }
+.muscle-sub { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.muscle-list { list-style: none; margin: 0; padding: 0; }
+.muscle-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-height-touch); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
+.muscle-row:hover { background: var(--bg-hover); }
+.muscle-row[aria-pressed="true"] { background: var(--accent-soft); font-weight: var(--weight-semibold); }
+.muscle-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-strong); }
+.muscle-row[aria-pressed="true"] .muscle-dot { background: var(--map-select); }
+.muscle-when { margin-left: auto; font-size: var(--text-sm); color: var(--text-secondary); }
+@media (min-width: 900px) {
+  .body-top { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
+  .body-hero { height: 680px; }
+  .vital.head, .vital.waist { left: 8%; }
+  .vital.heart, .vital.feet { right: 8%; }
+  .vital-value { font-size: var(--text-2xl); }
+  .muscle-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-4); }
+}

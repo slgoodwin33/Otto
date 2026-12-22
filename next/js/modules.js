@@ -93,7 +93,7 @@ export const MODULES = [
   {
     key: 'body', label: 'Body',
     pages: [
-      dash('health'),
+      { key: 'overview', label: 'Overview', kind: 'body' },   // the 3D body, latest numbers, trends (js/ui/body.js)
       { key: 'workouts', label: 'Workouts', kind: 'table', entity: 'workout', table: 'workouts',
         select: 'id,code,activity_type,start_time,duration_seconds,active_energy_kcal,distance_qty,distance_unit,avg_heart_rate', order: 'start_time.desc', search: ['activity_type'],
         columns: [T('start_time', 'When', 'datetime'), T('activity_type', 'Workout', 'badge'), T('duration_seconds', 'Time', 'seconds'),

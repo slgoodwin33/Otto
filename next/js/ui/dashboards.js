@@ -1,13 +1,11 @@
-// Overview dashboards (charts and key numbers) for the data-heavy modules (Money's is in money.js), Plan's Today page,
-// and the visuals that sit above a table (Sleep: last 14 nights).
+// Overview dashboards (charts and key numbers) for the data-heavy modules (Money's is in money.js, Body's in body.js) and Plan's Today page.
 // Everything is read with the user's own session (RLS), aggregated here in the browser.
 import { h, clear, money, date, localToday } from '../util.js';
 import { select, countRows } from '../api.js';
-import { bars, line, hbars, kpis, lastDays, dayTick } from './charts.js';
+import { hbars, kpis } from './charts.js';
 
 export const hm = min => (min == null || min === '' ? '' : `${Math.floor(Number(min) / 60)}h ${String(Math.round(Number(min) % 60)).padStart(2, '0')}m`);
 export const miles = m => (m == null || m === '' ? '' : (Number(m) / 1609.344).toFixed(Number(m) < 16093 ? 2 : 1));
-const avg = a => { const v = a.filter(x => x != null && !isNaN(x)).map(Number); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
 export const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
 const n0 = v => (v == null ? '–' : Math.round(v).toLocaleString());
 const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -22,47 +20,11 @@ export function fail(body, e) { clear(body, h('p.error', 'Could not load this ov
 export function emptyNote(body, what) {
   body.append(h('p.empty-note', `No ${what} yet.`));
 }
-function recentList(rows, label, href, sub) {
-  return rows.length ? h('ul.mini-list', rows.map(r => h('li', h('a', { href: href(r) }, h('span.mini-title', label(r)), h('span.mini-sub', sub(r))))))
-    : h('p.muted', 'Nothing yet.');
-}
 
 export function renderDashboard(name, nav) {
-  const fn = { health: healthDash, kitchen: kitchenDash, assets: assetsDash }[name];
+  const fn = { kitchen: kitchenDash, assets: assetsDash }[name];
   return fn ? fn(nav) : h('p.muted', 'No dashboard.');
 }
-
-// ───────────── Health ─────────────
-function healthDash() {
-  const { root, body } = shell('Health');
-  Promise.all([
-    select('daily_activity', { select: 'on_date:activity_date,steps,resting_hr_bpm,hrv_ms', activity_date: `gte.${daysAgo(29)}`, order: 'activity_date.asc' }),
-    select('sleep_nights', { select: 'night_of:sleep_date,asleep_min', sleep_date: `gte.${daysAgo(13)}`, order: 'sleep_date.asc' }),
-    select('workouts', { select: 'id,activity_type,started_at:start_time,duration_s:duration_seconds', start_time: `gte.${daysAgo(29)}`, order: 'start_time.desc' })
-  ]).then(([{ data: daily }, { data: sleep }, { data: wk }]) => {
-    const d30 = lastDays(30), byDay = new Map(daily.map(d => [d.on_date, d]));
-    const last7 = d30.slice(-7).map(d => byDay.get(d));
-    const n14 = lastDays(14), byNight = new Map(sleep.map(s => [s.night_of, s.asleep_min]));
-    const lastHr = [...daily].reverse().find(d => d.resting_hr_bpm != null)?.resting_hr_bpm;
-    clear(body,
-      kpis([{ label: 'Steps, 7-day average', value: n0(avg(last7.map(d => d?.steps))) },
-        { label: 'Sleep, 7-night average', value: hm(avg(n14.slice(-7).map(n => byNight.get(n)))) || '–' },
-        { label: 'Resting heart rate', value: lastHr ? `${Math.round(lastHr)} bpm` : '–' },
-        { label: 'Workouts, 30 days', value: String(wk.length), sub: wk.length ? hm(wk.reduce((s, w) => s + (w.duration_s || 0), 0) / 60) : null }]),
-      h('div.dash-grid',
-        card(null, bars('Steps, last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.steps ?? 0, tick: dayTick(d, 7, i, 30) })), { fmt: n0 })),
-        card(null, sleepBars(n14, byNight)),
-        card(null, line('Resting heart rate, last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.resting_hr_bpm ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}` })),
-        card(null, line('HRV (ms), last 30 days', d30.map((d, i) => ({ label: date(d), value: byDay.get(d)?.hrv_ms ?? null, tick: dayTick(d, 7, i, 30) })), { fmt: v => `${Math.round(v)}`, color: 'var(--chart-3)' })),
-        card('Latest workouts', recentList(wk.slice(0, 6), w => (w.activity_type || 'Workout').replace(/_/g, ' '),
-          w => `#/body/workouts/workout:${w.id}`, w => `${date(w.started_at, { month: 'short', day: 'numeric' })} · ${hm((w.duration_s || 0) / 60)}`))));
-    if (!daily.length && !sleep.length && !wk.length) emptyNote(body, 'health data');
-  }).catch(e => fail(body, e));
-  return root;
-}
-const sleepBars = (nights, byNight) => bars('Sleep, last 14 nights (hours asleep)', nights.map((d, i) => ({
-  label: `Night of ${date(d)}`, value: (byNight.get(d) || 0) / 60, tick: dayTick(d, 2, i, nights.length) })),
-  { fmt: v => hm(v * 60), goal: 8, color: 'var(--chart-3)' });
 
 // ───────────── Kitchen ─────────────
 function kitchenDash() {
@@ -143,18 +105,3 @@ export function renderToday() {
   return root;
 }
 
-// ───────────── Visuals above a table ─────────────
-export function renderAbove(name) {
-  const box = h('div.above', h('p.muted', 'Loading…'));
-  if (name === 'sleep') {
-    select('sleep_nights', { select: 'night_of:sleep_date,asleep_min,deep_min,rem_min', sleep_date: `gte.${daysAgo(13)}`, order: 'sleep_date.asc' })
-      .then(({ data }) => {
-        const nights = lastDays(14), by = new Map(data.map(s => [s.night_of, s.asleep_min]));
-        clear(box, h('div.above-grid', sleepBars(nights, by),
-          kpis([{ label: 'Average asleep', value: hm(avg(data.map(s => s.asleep_min))) || '–' },
-            { label: 'Average deep', value: hm(avg(data.map(s => s.deep_min))) || '–' },
-            { label: 'Average REM', value: hm(avg(data.map(s => s.rem_min))) || '–' }])));
-      }).catch(() => box.remove());
-  }
-  return box;
-}
