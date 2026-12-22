@@ -90,7 +90,9 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
-| `js/ui/dashboards.js` | Overview dashboards (Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
+| `js/ui/dashboards.js` | Overview dashboards (Kitchen, Assets) and Plan › Today. |
+| `js/ui/body.js`, `js/body-data.js`, `css/body.css` | Body › Overview: the 3D body (muscles coloured by logged sets, fading over 7 / 30 / 90 days; tap one for its details), the latest Apple Watch / Health numbers with their dates, trends; the chart above the Sleep table. |
+| `models/body-male.glb` | The 3D body: 13 muscle groups + other, tendon, bone, one material each. Built by `tools/build-body-model.mjs`; CC BY-SA 4.0, credits in `models/body-male.LICENSE.md` (keep the credit line on the page). |
 | `js/ui/money.js` | Money: Overview (accounts, this week's budget spent vs planned, bills, a month's spending by category, trends, goals), Accounts page, an account's details in the record panel. |
 | `js/ui/amount.js` | Transaction amounts: charges red, darker as they grow ($10 / $20 / $40 / $80 steps, `--amount-charge-1…5`), money in green. |
 | `js/ui/charts.js` | Small SVG charts (bars, line, month-against-month pace, horizontal bars, KPI tiles), each with a screen-reader table. |
@@ -120,6 +122,7 @@ node next/tests/admin_test.mjs      # Admin: import as a new asset type, activit
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)
 node next/tests/money_test.mjs      # Money: sync on login, Overview, red amounts, filters, Map button, account details (WIDE=1 too)
+node next/tests/body_test.mjs       # Body: the 3D body, picking muscles, period, full screen, dark theme, empty sleep (WIDE=1 too); body_data_test.mjs = its calculations
 node next/tests/model_test.mjs      # 3D viewer on an asset, add a model, file checks, popup, Admin › 3D models (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and

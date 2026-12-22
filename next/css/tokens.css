@@ -160,6 +160,8 @@
   --shadow-3: 0 12px 24px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.08);
   /* component: a transaction's amount (js/ui/amount.js). Charges by size: under $10, $20, $40, $80, and over; bigger = darker */
   --amount-charge-1: #CB2A2A; --amount-charge-2: #A81F1F; --amount-charge-3: #8A1717; --amount-charge-4: #6B1010; --amount-charge-5: #4A0A0A;
+  /* component: Body › Overview, the 3D body. Muscle by recent work, none to most (0 = also untracked muscles), then tendon and bone */
+  --muscle-0: #A89D8F; --muscle-1: #D48F7E; --muscle-2: #CF5B4A; --muscle-3: #A92A22; --muscle-4: #6E0F10; --muscle-tendon: #D6CDBC; --muscle-bone: #DDD5C4;
   --map-halo: #FFFFFF;
   --map-hover: var(--grey-l-900);
   --map-select-halo: var(--grey-l-900);
@@ -195,6 +197,7 @@
   --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
   --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
   --amount-charge-1: #FFB3AC; --amount-charge-2: #FFA097; --amount-charge-3: #FF8E85; --amount-charge-4: #FF7F76; --amount-charge-5: #FF7168;
+  --muscle-0: #8E887D; --muscle-1: #B98A7E; --muscle-2: #D46D5D; --muscle-3: #E54A38; --muscle-4: #FF2A17; --muscle-tendon: #B5AE9F; --muscle-bone: #C4BCAA;
   --map-halo: #0E1013;
   --map-hover: var(--grey-d-900);
   --map-select-halo: #0E1013;
@@ -231,6 +234,7 @@
     --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
     --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
     --amount-charge-1: #FFB3AC; --amount-charge-2: #FFA097; --amount-charge-3: #FF8E85; --amount-charge-4: #FF7F76; --amount-charge-5: #FF7168;
+    --muscle-0: #8E887D; --muscle-1: #B98A7E; --muscle-2: #D46D5D; --muscle-3: #E54A38; --muscle-4: #FF2A17; --muscle-tendon: #B5AE9F; --muscle-bone: #C4BCAA;
     --map-halo: #0E1013;
     --map-hover: var(--grey-d-900);
     --map-select-halo: #0E1013;

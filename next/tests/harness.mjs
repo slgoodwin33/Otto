@@ -101,7 +101,7 @@ export const fixtures = {
   sleep_nights: [0, 1, 2].map(n => ({ id: 30 + n, sleep_date: ago(n + 1), night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_time: `${ago(n)}T11:00:00Z`,
     in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
   daily_activity: [0, 1, 2].map(n => ({ id: 40 + n, activity_date: ago(n), on_date: ago(n), steps: 8000 + n * 900, active_energy_kcal: 420, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
-  workouts: [], pantry_items: [], meal_log: [], recipes: [], grocery_list_items: [], food_items: [], apartment_listings: [], trips: [], drone_flights: [],
+  workouts: [], workout_sets: [], body_measurements: [], pantry_items: [], meal_log: [], recipes: [], grocery_list_items: [], food_items: [], apartment_listings: [], trips: [], drone_flights: [],
   zones: [], calendar_events: [], courses: [], drone_invoices: [], interactions: [], gifts: []
 };
 let nextId = 100;

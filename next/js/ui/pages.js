@@ -6,13 +6,14 @@ import * as M from '../map.js';
 import { APP_BUILD, SUPABASE_URL } from '../config.js';
 import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
-import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
+import { renderDashboard, renderToday, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
 import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
 import { onSynced } from './banks.js';
 import { moneyDash, accountsPage, takePreset } from './money.js';
 import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
+import { renderBody, sleepAbove } from './body.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
@@ -23,6 +24,7 @@ export function renderPage(mod, page, nav) {
     case 'accounts': return accountsPage(mod, page, nav, tablePage);
     case 'table': return tablePage(mod, page, nav, { preset: page.entity === 'transaction' ? takePreset() : null });
     case 'vehicle': return renderVehicle(mod, page, nav, tablePage);
+    case 'body': return renderBody();
     case 'layers': return h('div');   // the map: everything is in the Layers panel
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
@@ -203,7 +205,7 @@ function tablePage(mod, page, nav, opts = {}) {
   drawHead();
   load(false);
   const root = h('div.page.page-table', { dataset: { entity: page.entity || '' } },
-    opts.noTitle || !page.above ? null : renderAbove(page.above),
+    opts.noTitle || page.above !== 'sleep' ? null : sleepAbove(),
     h('div.toolbar', search, pickers, h('span.spacer'), countEl, columnsButton(colId, keyed, redrawAll),
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
         onClick: e => showOnMap(e.currentTarget) }, icon('map', 16), 'Map') : null),

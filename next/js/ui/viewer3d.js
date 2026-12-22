@@ -41,7 +41,8 @@ export function modelUrl(model) {
 }
 
 // ───────────── Viewer ─────────────
-export async function openViewer(model) {
+// onLoad(modelViewer): the caller's own finishing touches once the model shows (Body colours its muscles)
+export async function openViewer(model, { onLoad } = {}) {
   const dlg = h('dialog.viewer3d', { 'aria-labelledby': 'v3dTitle' });
   const status = h('p.v3d-status', { role: 'status' }, 'Loading 3D viewer…');
   const close = () => dlg.close();
@@ -69,6 +70,7 @@ export async function openViewer(model) {
     mv.append(h('button.btn.primary.sm.v3d-ar', { slot: 'ar-button', type: 'button' }, 'View in your space'));
     mv.addEventListener('load', () => {
       status.remove();
+      onLoad?.(mv);
       const reset = dlg.querySelector('#v3dReset');
       reset.disabled = false;
       reset.onclick = () => { mv.cameraOrbit = 'auto auto auto'; mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto'; mv.jumpCameraToGoal(); };

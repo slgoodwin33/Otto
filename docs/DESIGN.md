@@ -63,6 +63,7 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Colour by a field (map + legend) | `--ramp-1…5` (green → red, low → high), `--ramp-other` |
 | Map relief, sky, labels (follow the basemap, not the theme) | `--map-relief-shadow/highlight/accent-dark/-light`, `--map-sky-dark/-light`, `--map-horizon-dark/-light`, `--map-label-dark/-light`, `--map-halo-dark/-light`, `--map-select-glow` |
 | Car on the map | `--car-icon-bg`, `--car-icon-fg` |
+| Body › Overview (3D body) | `--muscle-0…4` (muscle colour by recent work, none → most; 0 is also every untracked muscle), `--muscle-tendon`, `--muscle-bone`; the picked muscle is `--map-select` |
 | Vehicle › Tires | `--tire-body-radius` (the car outline between the tyres, rounder at the front) |
 | Ask Otto | `--pulse-duration` (the "thinking" dots) |
 | Browser bar | `--chrome-light`, `--chrome-dark` (meta theme-color) |
@@ -99,7 +100,7 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Search | `mountSearch()` in `js/ui/search.js` | Header search; on the map, the floating map search. |
 | Ask Otto | `js/ui/chat.js`; `.chat-panel`, `.msg` | |
 | Account card | `js/ui/account.js`; `.account-card`, `.ac-dot` (accent swatches use `data-accent`) | |
-| 3D viewer | `js/ui/viewer3d.js` | `<model-viewer>`; models in the `models` bucket. |
+| 3D viewer | `js/ui/viewer3d.js` | `<model-viewer>`; models in the `models` bucket, or shipped with the app (`app:models/…`). `openViewer(model, { onLoad })` lets a module finish the model (Body colours it). |
 | Map helpers | `js/map.js` (`showLayer`, `fitGeometry`, `highlight`, `onStyle`), `js/car.js` | Map colours come from tokens (§1, §1.6). |
 
 ## 3. Layout and behaviour rules

@@ -47,10 +47,11 @@ export function line(title, points, { fmt = v => String(v), height = 110, color 
   const x = i => (points.length < 2 ? W / 2 : (i / (points.length - 1)) * (W - 8) + 4);
   const y = v => H - padB - ((v - min) / span) * (H - padB - padT);
   let d = '';
-  points.forEach((p, i) => { if (p.value == null) return; d += `${d && points[i - 1]?.value != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`; });
+  points.forEach((p, i) => { if (p.value == null) return; d += `${d && points[i - 1]?.value != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`;
+    if (points[i - 1]?.value == null && points[i + 1]?.value == null) d += 'h0'; });   // a reading with none beside it: a dot
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'chart-svg', 'aria-hidden': 'true' },
     s('line', { x1: 0, x2: W, y1: H - padB, y2: H - padB, class: 'chart-axis' }),
-    vals.length ? s('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }) : null);
+    vals.length ? s('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }) : null);
   const ticks = h('div.chart-ticks', points.map(p => h('span', p.tick ?? '')));
   return h('figure.chart', { role: 'img', 'aria-label': summary || title },
     h('figcaption.chart-title', title, vals.length ? h('span.chart-range', ` ${fmt(min)} – ${fmt(max)}`) : null),
