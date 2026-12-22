@@ -11,6 +11,7 @@ import { select, insert, update, remove } from '../api.js';
 import * as M from '../map.js';
 import { SOURCES, OPS, opsFor, valueOf, ageDays, isRelDate, relDateWords } from '../sources.js';
 import { openAttributeTable } from './attribute-table.js';
+import { openAddPage } from './addlayer.js';
 
 let seq = 0;
 const uid = p => `${p}${++seq}`;
@@ -75,63 +76,6 @@ export function conditionEditor(source, where, onChange) {
   return root;
 }
 
-// ───────────── add form ─────────────
-// Layers: pick an asset class (or any record type). Work: pick a record type and build conditions.
-async function assetClasses() {
-  try { const { data } = await select('asset_classes', { select: 'id,name,color,sort', order: 'sort.asc,name.asc' }); return data; } catch { return []; }
-}
-function addForm(kind, onDone) {
-  const isWork = kind === 'work_layer';
-  const st = { what: isWork ? 'tasks' : '', where: [], name: '' };
-  const nameIn = h('input', { id: uid('ln'), placeholder: 'Layer name', 'aria-label': 'Layer name', onInput: e => { st.name = e.target.value; } });
-  const condBox = h('div');
-  const whatSel = h('select', { 'aria-label': 'What to show', onChange: e => pick(e.target.value) });
-  function pick(v) {
-    st.what = v;
-    const [srcKey, cls] = v.split('|');
-    const src = SOURCES[srcKey];
-    if (!src) { clear(condBox); return; }
-    st.where = cls ? [{ field: 'asset_class', op: 'eq', value: cls }] : [];
-    nameIn.placeholder = cls || src.label;
-    clear(condBox, h('p.form-label', 'Only rows where'), conditionEditor(src, st.where, w => { st.where = w; }));
-  }
-  const fill = async () => {
-    const classes = isWork ? [] : await assetClasses();
-    const spatial = Object.values(SOURCES).filter(s => s.spatial && s.key !== 'assets');
-    const tableOnly = Object.values(SOURCES).filter(s => !s.spatial);
-    clear(whatSel,
-      isWork ? null : h('option', { value: '' }, 'Choose…'),
-      classes.length ? h('optgroup', { label: 'Assets by class' },
-        h('option', { value: 'assets' }, 'All assets'),
-        classes.map(c => h('option', { value: `assets|${c.name}` }, c.name))) : h('option', { value: 'assets' }, 'Assets'),
-      h('optgroup', { label: 'On the map' }, spatial.map(s => h('option', { value: s.key }, s.label))),
-      h('optgroup', { label: 'Table only (no location)' }, tableOnly.map(s => h('option', { value: s.key }, s.label))));
-    whatSel.value = st.what;
-    pick(st.what);
-  };
-  fill();
-  const box = h('form.add-form', { onSubmit: async e => {
-    e.preventDefault();
-    const [srcKey, cls] = st.what.split('|');
-    if (!SOURCES[srcKey]) { toast('Choose what to show first', { error: true }); return; }
-    const btn = box.querySelector('button[type=submit]'); btn.disabled = true;
-    try {
-      const key = await M.addLayer(kind, { name: st.name.trim() || cls || SOURCES[srcKey].label, source: srcKey,
-        where: st.where.filter(c => c.field && (['empty', 'filled'].includes(c.op) || String(c.value ?? '') !== '')) });
-      toast(`Added ${st.name.trim() || cls || SOURCES[srcKey].label}`);
-      onDone(key);
-      if (key) M.fitKeys([key]);
-    } catch (err) { toast(`Could not add the layer: ${err.message}`, { error: true }); btn.disabled = false; }
-  } },
-    h('label.form-label', { for: nameIn.id }, isWork ? 'New work layer' : 'New layer'),
-    h('div.form-row', whatSel),
-    condBox,
-    h('div.form-row', nameIn),
-    h('div.row-actions', h('button.btn.primary.sm', { type: 'submit' }, 'Add'),
-      h('button.btn.ghost.sm', { type: 'button', onClick: () => onDone(null) }, 'Cancel')));
-  return box;
-}
-
 // ───────────── colour by a field: classes worked out from the layer's rows ─────────────
 const BY_SIZES = [0.7, 0.85, 1, 1.2, 1.45];
 const nice = v => { if (!v) return 0; const m = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v))) - 1); return Math.round(v / m) * m; };
@@ -171,7 +115,7 @@ function legend(l) {
     h('p.legend-head', `Colour by ${f?.label || l.style.by.field}${l.style.by.age ? ' (age)' : ''}`),
     h('ul', items.map(it => h('li', h('span.lg-dot', { 'aria-hidden': 'true', style: { background: it.color, width: `${Math.round(10 * (it.size || 1))}px`, height: `${Math.round(10 * (it.size || 1))}px` } }), it.label))));
 }
-const rampSwatch = by => {
+export const rampSwatch = by => {
   const cols = by.mode === 'unique' ? Object.values(by.values || {}).slice(0, 6) : by.colors || [];
   return h('span.swatch.ramp', { 'aria-hidden': 'true', style: { background: cols.length > 1
     ? (by.mode === 'unique' ? `conic-gradient(${cols.join(', ')})` : `linear-gradient(135deg, ${cols.join(', ')})`) : cols[0] || M.OTHER_COLOR } });
@@ -254,52 +198,62 @@ function menuButton(label, items) {
   return wrap;
 }
 
-// ───────────── saved sets: the picker (views / workspaces) ─────────────
-function setPicker(setKind, layerKind, noun) {
-  const LS = `otto.next.set.${setKind}`;
+// ───────────── saved sets: the picker (map views + workspaces) ─────────────
+// One list (Samuel, Dec 21): ready-made map views and workspaces, and "save a workspace from how the map is arranged":
+// a saved workspace keeps every layer that is on (map and work layers), the camera, the basemap and 3D.
+function setPicker() {
+  const LS = 'otto.next.set';
   const root = h('div.lp-pick');
   let rows = [], saving = false, cur = '';
-  try { cur = localStorage.getItem(LS) || ''; } catch { /* ignore */ }
+  try { cur = localStorage.getItem(LS) || localStorage.getItem('otto.next.set.view') || ''; } catch { /* ignore */ }
   const remember = v => { cur = v ? String(v) : ''; try { localStorage.setItem(LS, cur); } catch { /* ignore */ } };
   const current = () => rows.find(r => String(r.id) === cur);
-  const onNow = () => M.getCatalog(layerKind).filter(l => M.isEnabled(l.key)).map(l => l.key);
+  const onNow = () => M.getCatalog().filter(l => M.isEnabled(l.key)).map(l => l.key);
   const changed = r => { const now = new Set(onNow()), saved = (r.definition?.layers || []).filter(k => M.getLayer(k)); return now.size !== saved.length || saved.some(k => !now.has(k)); };
+  const arrangement = () => ({ layers: onNow(), camera: M.getCamera(), basemap: M.getBasemap(), pitch: M.isPitched() });
   const apply = async r => {
-    const keys = (r.definition?.layers || []).filter(k => M.getLayer(k));
-    M.onlyLayers(keys, layerKind);
+    const d = r.definition || {};
+    const keys = (d.layers || []).filter(k => M.getLayer(k));
+    M.onlyLayers(keys);
+    if (d.basemap && d.basemap !== M.getBasemap()) M.setBasemap(d.basemap);
     toast(`${r.name}: ${keys.length} ${keys.length === 1 ? 'layer' : 'layers'} on`);
-    if (r.definition?.camera) M.setCamera(r.definition.camera);
-    else if (r.definition?.fit !== false) {   // preset views have no saved camera: zoom to what they show
+    if (d.camera) M.setCamera(d.camera);
+    else if (d.fit !== false) {   // ready-made ones have no saved camera: zoom to what they show
       await Promise.all(keys.map(k => (M.layerData(k) ? null : M.loadLayer(k))));
       M.fitKeys(keys);
     }
+    if (d.pitch != null && d.pitch !== M.isPitched()) document.dispatchEvent(new CustomEvent('otto:pitch', { detail: d.pitch }));
   };
   const load = async () => {
-    try { ({ data: rows } = await select('map_sets', { select: 'id,code,name,definition', kind: `eq.${setKind}`, order: 'sort.asc,id.asc' })); } catch { rows = []; }
+    try { ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition', kind: 'in.(view,workspace)', order: 'sort.asc,id.asc' })); } catch { rows = []; }
     if (cur && !current()) remember('');
     draw();
   };
   const selId = uid('set'), nameId = uid('sv');
-  const Noun = noun[0].toUpperCase() + noun.slice(1);
   const draw = () => {
     const r = current();
+    const mine = rows.filter(x => x.kind === 'workspace' && !x.definition?.preset && x.definition?.camera);
+    const ready = k => rows.filter(x => x.kind === k && !mine.includes(x));
+    const opts = list => list.map(x => h('option', { value: x.id, selected: String(x.id) === cur }, x.name));
     clear(root,
       h('div.pick-line',
-        h('label.sr-only', { for: selId }, Noun),
-        h('div.pick-box', { class: r ? 'pick-box on' : 'pick-box' }, icon(setKind === 'view' ? 'map' : 'work', 18),
+        h('label.sr-only', { for: selId }, 'Workspace'),
+        h('div.pick-box', { class: r ? 'pick-box on' : 'pick-box' }, icon('map', 18),
           h('select.pick-sel', { id: selId, onChange: e => { remember(e.target.value); const x = current(); if (x) apply(x); draw(); } },
-            h('option', { value: '' }, rows.length ? `No ${noun} chosen` : `No saved ${noun}s yet`),
-            rows.map(x => h('option', { value: x.id, selected: String(x.id) === cur }, x.name))),
-          r && changed(r) ? h('span.pick-dot', { title: `Changed since the ${noun} was saved` }, h('span.sr-only', `${r.name} changed since it was saved`)) : null,
+            h('option', { value: '' }, rows.length ? 'Choose a workspace or view' : 'No saved workspaces yet'),
+            mine.length ? h('optgroup', { label: 'My workspaces' }, opts(mine)) : null,
+            ready('workspace').length ? h('optgroup', { label: 'Workspaces' }, opts(ready('workspace'))) : null,
+            ready('view').length ? h('optgroup', { label: 'Map views' }, opts(ready('view'))) : null),
+          r && changed(r) ? h('span.pick-dot', { title: 'Changed since it was saved' }, h('span.sr-only', `${r.name} changed since it was saved`)) : null,
           h('span.pick-caret', icon('down', 16))),
-        menuButton(`${Noun} options`, () => [
-          { label: `Save what's on as a new ${noun}`, icon: 'save', onClick: () => { saving = true; draw(); root.querySelector('.pick-save input')?.focus(); } },
-          r ? { label: `Update "${r.name}" with what's on`, icon: 'layers', onClick: async () => {
-            try { await update('map_sets', r.id, { definition: { ...r.definition, layers: onNow(), camera: M.getCamera() } }); toast(`Updated ${r.name}`); load(); }
+        menuButton('Workspace options', () => [
+          { label: 'Save the map as a new workspace', icon: 'save', onClick: () => { saving = true; draw(); root.querySelector('.pick-save input')?.focus(); } },
+          r ? { label: `Update "${r.name}" with the map as it is`, icon: 'layers', onClick: async () => {
+            try { await update('map_sets', r.id, { definition: { ...r.definition, ...arrangement() } }); toast(`Updated ${r.name}`); load(); }
             catch (e) { toast(`Could not update: ${e.message}`, { error: true }); }
           } } : null,
           r ? { label: `Delete "${r.name}"`, icon: 'trash', danger: true, onClick: async () => {
-            if (!confirm(`Delete the ${noun} "${r.name}"? Its layers stay.`)) return;
+            if (!confirm(`Delete "${r.name}"? Its layers stay.`)) return;
             try { await remove('map_sets', r.id); remember(''); toast(`Deleted ${r.name}`); load(); } catch (e) { toast(e.message, { error: true }); }
           } } : null])),
       saving ? h('form.pick-save', { onSubmit: async e => {
@@ -307,13 +261,13 @@ function setPicker(setKind, layerKind, noun) {
         const input = e.target.querySelector('input'); const name = input.value.trim();
         if (!name) return input.focus();
         try {
-          const made = await insert('map_sets', { kind: setKind, name, sort: rows.length, definition: { layers: onNow(), camera: M.getCamera() } });
+          const made = await insert('map_sets', { kind: 'workspace', name, sort: -1, definition: arrangement() });
           const row = Array.isArray(made) ? made[0] : made;
           if (row?.id != null) remember(row.id);
           saving = false; toast(`Saved ${name}`); load();
         } catch (err) { toast(`Could not save: ${err.message}`, { error: true }); }
-      } }, h('label.sr-only', { for: nameId }, `Name for the new ${noun}`),
-        h('input', { id: nameId, placeholder: `${Noun} name`, onKeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); saving = false; draw(); } } }),
+      } }, h('label.sr-only', { for: nameId }, 'Name for the new workspace'),
+        h('input', { id: nameId, placeholder: 'Workspace name', onKeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); saving = false; draw(); } } }),
         h('button.btn.primary.sm', { type: 'submit' }, 'Save'),
         h('button.btn.ghost.sm', { type: 'button', onClick: () => { saving = false; draw(); } }, 'Cancel')) : null);
   };
@@ -335,35 +289,25 @@ function describe(l) {
 }
 
 // ───────────── the panel ─────────────
-// kind: 'layer' (Layers panel) or 'work_layer' (Work panel)
+// One panel for map layers and work layers (Samuel, Dec 21: "merge Layers and Work into one Layers button").
 const LS_COLLAPSED = 'otto.next.collapsed';
 let collapsed;
 try { collapsed = new Set(JSON.parse(localStorage.getItem(LS_COLLAPSED) || '[]')); } catch { collapsed = new Set(); }
 const saveCollapsed = () => { try { localStorage.setItem(LS_COLLAPSED, JSON.stringify([...collapsed])); } catch { /* ignore */ } };
 
-export function layerPanel({ kind, title, nav, savedKind, noun }) {
-  const isWork = kind === 'work_layer';
-  const root = h('div.lp', { dataset: { kind } });
-  const picker = setPicker(savedKind, kind, noun);
-  let adding = false, editing = null;
+export function layerPanel({ nav, title = 'Layers' }) {
+  const root = h('div.lp');
+  const picker = setPicker();
+  let editing = null;
+  const SECTIONS = [['assets', 'Assets'], ['map', 'Map layers'], ['work', 'Work layers']];
+  const sectionOf = l => (l.kind === 'work_layer' ? 'work' : l.assetLayer ? 'assets' : 'map');
   const draw = () => {
-    const layers = M.getCatalog(kind);
+    const layers = M.getCatalog();
     const on = layers.filter(l => M.isEnabled(l.key)).length;
-    const groups = new Map();
-    for (const l of layers) (groups.get(l.group) || groups.set(l.group, []).get(l.group)).push(l);
-    const assetGroups = [...groups].filter(([, ls]) => ls.every(l => l.assetLayer));
-    const otherGroups = [...groups].filter(([, ls]) => !ls.every(l => l.assetLayer));
-    const addBtn = h('button.btn.sm.add-btn', { type: 'button', 'aria-expanded': String(adding),
-      onClick: () => { adding = !adding; draw(); if (adding) root.querySelector('.add-form select')?.focus(); } },
-      icon('plus', 16), isWork ? 'Add work layer' : 'Add layer');
-    let showAll = null;
-    if (isWork) {
-      const sid = uid('show');
-      const box = h('input', { type: 'checkbox', id: sid, checked: layers.length > 0 && on === layers.length, disabled: !layers.length,
-        onChange: e => M.setLayers(layers.map(l => l.key), e.target.checked) });
-      box.indeterminate = on > 0 && on < layers.length;
-      showAll = h('label.show-all', { for: sid }, box, 'Show on the map');
-    }
+    const groups = new Map();   // "section|group" → layers
+    for (const l of layers) { const k = `${sectionOf(l)}|${l.group}`; (groups.get(k) || groups.set(k, []).get(k)).push(l); }
+    const groupKeys = [...groups.keys()].map(k => `g:${k}`);
+    const allClosed = groupKeys.length > 0 && groupKeys.every(k => collapsed.has(k));
     picker.refresh();
     clear(root,
       h('div.lp-bar', h('h2.lp-title', title),
@@ -371,19 +315,24 @@ export function layerPanel({ kind, title, nav, savedKind, noun }) {
           onClick: () => root.dispatchEvent(new CustomEvent('side:close', { bubbles: true })) }, icon('left', 18))),
       h('div.lp-scroll',
         picker,
-        h('div.lp-count', isWork ? showAll : h('span.lp-n', layers.length ? `${on} of ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'} on` : 'No layers'),
-          h('span.spacer'), addBtn),
-        adding ? addForm(kind, key => { adding = false; if (key) editing = null; draw(); }) : null,
-        layers.length ? null : h('div.empty-note', h('p', isWork
-          ? 'No work layers yet. A work layer is a filter on your records, e.g. tasks where Activity is Repair and Asset is Jetta.'
-          : 'No layers yet. Add one: pick an asset class (Furniture, Vehicle…) or another record type.')),
-        assetGroups.length ? h('h3.layer-head', 'Assets by class', h('span.head-n', String(assetGroups.reduce((n, [, ls]) => n + ls.length, 0)))) : null,
-        assetGroups.map(([g, ls]) => groupSection(g, ls)),
-        otherGroups.length ? h('h3.layer-head', assetGroups.length ? 'Other layers' : 'Layers', h('span.head-n', String(otherGroups.reduce((n, [, ls]) => n + ls.length, 0)))) : null,
-        otherGroups.map(([g, ls]) => groupSection(g, ls))));
+        h('div.lp-count', h('span.lp-n', layers.length ? `${on} of ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'} on` : 'No layers'),
+          h('span.spacer'),
+          layers.length ? h('button.btn.ghost.sm.collapse-all', { type: 'button', onClick: () => {
+            if (allClosed) groupKeys.forEach(k => collapsed.delete(k)); else groupKeys.forEach(k => collapsed.add(k));
+            saveCollapsed(); draw();
+          } }, icon(allClosed ? 'down' : 'up', 14), allClosed ? 'Expand all' : 'Collapse all') : null,
+          h('button.btn.sm.add-btn', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => openAddPage(nav) }, icon('plus', 16), 'Add layer')),
+        layers.length ? null : h('div.empty-note', h('p', 'No layers yet. Add one: pick an asset class (Furniture, Vehicle…), places, purchases or a work layer such as tasks.')),
+        SECTIONS.map(([sk, label]) => {
+          const gs = [...groups].filter(([k]) => k.startsWith(`${sk}|`));
+          if (!gs.length) return null;
+          return [h('h3.layer-head', label, h('span.head-n', String(gs.reduce((n, [, ls]) => n + ls.length, 0)))),
+            gs.map(([k, ls]) => groupSection(k, ls))];
+        })));
   };
-  const groupSection = (g, ls) => {
-    const key = `${kind}:${g}`, open = !collapsed.has(key);
+  const groupSection = (gk, ls) => {
+    const g = gk.split('|').slice(1).join('|');
+    const key = `g:${gk}`, open = !collapsed.has(key);
     const n = ls.filter(l => M.isEnabled(l.key)).length;
     const gid = uid('grp');
     const box = h('input', { type: 'checkbox', checked: n === ls.length, 'aria-label': `Show all ${g}`, onChange: e => M.setLayers(ls.map(l => l.key), e.target.checked) });

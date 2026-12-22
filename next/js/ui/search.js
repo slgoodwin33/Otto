@@ -1,6 +1,8 @@
-// Global search in the header: records (a few record types searched by their title column) and addresses (Nominatim geocoder).
-// Keyboard: "/" focuses, arrows move, Enter opens, Escape closes.
-import { h, clear, debounce, humanize } from '../util.js';
+// Search: records (a few record types searched by their title column) and addresses (Nominatim geocoder).
+// Two copies (Samuel, Dec 21): the header search in every module except the map, and a search box floating on the map,
+// which first lists what is on the map (features of the layers that are on), then records and addresses.
+// Keyboard: "/" focuses the one on screen, arrows move, Enter opens, Escape closes.
+import { h, clear, debounce, humanize, icon } from '../util.js';
 import { select, signedIn } from '../api.js';
 import { SOURCES, titleOf, valueOf } from '../sources.js';
 import { routeFor } from '../modules.js';
@@ -28,10 +30,28 @@ async function searchRecords(q) {
   return per.flat().slice(0, 14);
 }
 
-export function mountSearch(host, nav) {
-  const input = h('input#globalSearch', { type: 'search', placeholder: 'Search records and addresses', autocomplete: 'off',
-    role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'searchResults', 'aria-label': 'Search Otto' });
-  const list = h('ul#searchResults', { role: 'listbox', hidden: true });
+// Features of the layers that are on whose title matches (the map search)
+function searchMap(q) {
+  const t = q.toLowerCase(), out = [], seen = new Set();
+  for (const l of M.getCatalog()) {
+    if (!M.isEnabled(l.key) || !l.spatial) continue;
+    for (const f of M.featuresOf(l.key) || []) {
+      const title = String(f.properties?.title || '');
+      if (!title.toLowerCase().includes(t)) continue;
+      const tag = `${l.entity}:${f.id ?? f.properties?.id}`;
+      if (seen.has(tag)) continue;
+      seen.add(tag);
+      out.push({ entity: l.entity, id: f.id ?? f.properties?.id, title, subtitle: l.title, geometry: f.geometry });
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
+
+export function mountSearch(host, nav, { id = 'globalSearch', onMap = false } = {}) {
+  const input = h(`input#${id}`, { type: 'search', placeholder: onMap ? 'Search the map, records, addresses' : 'Search records and addresses', autocomplete: 'off',
+    role: 'combobox', 'aria-expanded': 'false', 'aria-controls': `${id}Results`, 'aria-label': onMap ? 'Search the map' : 'Search Otto' });
+  const list = h(`ul#${id}Results`, { role: 'listbox', hidden: true });
   let items = [], active = -1, seq = 0;
 
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
@@ -41,15 +61,23 @@ export function mountSearch(host, nav) {
     const el = list.querySelector('[aria-selected=true]');
     if (el) { input.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
   };
-  const show = (records, places, q) => {
+  const show = (records, places, q, mapHits = []) => {
     items = [];
     const opt = (label, sub, go, kind) => {
       const it = { go }; items.push(it);
-      const li = h('li', { role: 'option', id: `sr-${items.length}`, onMousedown: e => { e.preventDefault(); choose(it); } },
+      const li = h('li', { role: 'option', id: `${id}-sr-${items.length}`, onMousedown: e => { e.preventDefault(); choose(it); } },
         h('span.sr-kind', kind), h('span.sr-title', label), sub ? h('span.sr-sub', sub) : null);
       return li;
     };
+    const onMapTags = new Set(mapHits.map(m => `${m.entity}:${m.id}`));
+    records = records.filter(r => !onMapTags.has(`${r.entity}:${r.id}`));
     clear(list,
+      mapHits.length ? h('li.sr-group', { role: 'presentation' }, 'On the map') : null,
+      mapHits.map(r => opt(r.title, r.subtitle, () => {
+        M.fitGeometry(r.geometry); M.highlight(r.geometry);
+        const route = routeFor(r.entity, r.id);
+        if (route) nav(route);
+      }, humanize(r.entity))),
       records.length ? h('li.sr-group', { role: 'presentation' }, 'Records') : null,
       records.map(r => opt(r.title || r.code, [r.code, r.subtitle].filter(Boolean).join(' · '), () => {
         const route = routeFor(r.entity, r.id);
@@ -67,7 +95,7 @@ export function mountSearch(host, nav) {
         addressMarker.setLngLat([lng, lat]).addTo(M.getMap());
         M.flyTo(lng, lat, 17);
       }, 'Address')),
-      !records.length && !places.length ? h('li.sr-empty', `No results for “${q}”`) : null);
+      !records.length && !places.length && !mapHits.length ? h('li.sr-empty', `No results for “${q}”`) : null);
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); active = -1;
   };
 
@@ -82,7 +110,7 @@ export function mountSearch(host, nav) {
           { headers: { Accept: 'application/json' } }).then(r => (r.ok ? r.json() : [])).catch(() => [])
       : Promise.resolve([]);
     const [records, places] = await Promise.all([recP, addrP]);
-    if (my === seq) show(records || [], places || [], q);
+    if (my === seq) show(records || [], places || [], q, onMap ? searchMap(q) : []);
   }, 250);
 
   input.addEventListener('input', run);
@@ -94,8 +122,8 @@ export function mountSearch(host, nav) {
     else if (e.key === 'Enter' && items.length) { choose(items[Math.max(active, 0)]); e.preventDefault(); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) { e.preventDefault(); input.focus(); }
+    if (e.key === '/' && input.offsetParent && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) { e.preventDefault(); input.focus(); }
   });
-  host.append(h('div.search', input, list));
+  host.append(h('div.search', onMap ? icon('search', 18) : null, input, list));
   return input;
 }

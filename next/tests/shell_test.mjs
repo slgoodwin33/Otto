@@ -62,7 +62,7 @@ try {
   ok(await page.waitForFunction(() => document.body.dataset.mod === 'plan' && document.body.dataset.view === 'page', null, { timeout: 3000 }).then(() => true, () => false), 'tapping a module opens it');
   await page.goto('http://localhost:8765/index.html#/map/layers');
   await page.waitForSelector('#sideRail .rail-btn');
-  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Work,Basemaps,Locate,Fit all,3D,Table', 'one button panel on the left');
+  ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Ask Otto,3D,Table,AR', 'one button panel on the left');
   ok(await page.$('#toolRail') === null, 'no right-hand tool rail');
   await page.waitForFunction(() => window.maplibregl && document.querySelector('.maplibregl-canvas'));
   await page.waitForTimeout(500);
@@ -72,7 +72,7 @@ try {
   await shot('02-map');
 
   // Basemaps chooser
-  await page.click('.rail-btn[aria-controls=basemapPanel]');
+  await page.click('#sideRail [aria-controls=basemapPanel]');
   await page.waitForSelector('#basemapPanel:not([hidden]) .bm-opt');
   ok((await page.$$eval('.bm-opt .bm-name', n => n.map(x => x.textContent))).join(',') === 'Dark gray,Light gray,Streets,Imagery', 'four basemaps');
   await scan('basemaps');
@@ -80,7 +80,7 @@ try {
   ok((await page.getAttribute('.bm-opt:has-text("Light gray")', 'aria-checked')) === 'true', 'picking a basemap marks it');
   await page.keyboard.press('Escape');
   ok(await page.isHidden('#basemapPanel'), 'Escape closes Basemaps');
-  await page.click('.rail-btn[aria-controls=basemapPanel]');
+  await page.click('#sideRail [aria-controls=basemapPanel]');
   await page.click('.bm-opt:has-text("Dark gray")');
   await page.keyboard.press('Escape');
 
@@ -165,8 +165,8 @@ try {
 
   // Global search (records + addresses)
   await page.fill('#globalSearch', 'market');
-  await page.waitForSelector('#searchResults:not([hidden]) li[role=option]');
-  const results = await page.$$eval('#searchResults li[role=option]', l => l.map(x => x.textContent));
+  await page.waitForSelector('#globalSearchResults:not([hidden]) li[role=option]');
+  const results = await page.$$eval('#globalSearchResults li[role=option]', l => l.map(x => x.textContent));
   ok(results.some(r => r.includes('ZZ Market Basket')), `search finds records: ${results.join(' | ').slice(0, 120)}`);
   await scan('search');
   await shot('07-search');
@@ -176,7 +176,7 @@ try {
   ok((await page.evaluate(() => location.hash)).includes('transaction:11'), 'Enter opens the first result');
   await page.click('.record-head .rp-close');
   await page.fill('#globalSearch', '191 Cabot');
-  await page.waitForSelector('#searchResults li:has-text("191 Cabot Street")');
+  await page.waitForSelector('#globalSearchResults li:has-text("191 Cabot Street")');
   ok(true, 'address results from the geocoder');
   await page.keyboard.press('Escape');
 
@@ -193,7 +193,7 @@ try {
   ok((await text('.record-class')) === 'Musical Instrument › Strings › Electric guitar', 'asset shows class › group › type');
   ok((await text('.record-body')).includes('Body wood') && (await text('.record-body')).includes('Alder'), 'Details shows the type\'s own fields');
   await page.click('.record-tab:has-text("Work")');
-  await page.waitForSelector('.linked a:has-text("TD-00006")');
+  await page.waitForSelector('.work-list .work-item:has-text("TD-00006") a.wi-title');
   ok(true, 'asset Work tab lists its tasks');
   await page.click('.record-tab:has-text("Attachments")');
   await page.waitForSelector('[role=tabpanel]:not([hidden]) h3:has-text("Documents")');

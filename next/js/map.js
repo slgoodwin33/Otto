@@ -52,12 +52,12 @@ export async function initMap(container) {
   map = new maplibregl.Map({
     container, style: BASEMAPS[basemap] || BASEMAPS.dark,
     center: saved?.center || DEFAULT_VIEW.center, zoom: saved?.zoom ?? DEFAULT_VIEW.zoom,
-    attributionControl: { compact: true }, maxPitch: 70, dragRotate: false
+    attributionControl: { compact: true }, maxPitch: 80, dragRotate: false
   });
   map.touchZoomRotate.disableRotation();
   if (location.hostname === 'localhost') window.__ottoMap = map;   // tests click features through it
   map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
-  map.on('style.load', () => { styleReady = true; addSymbols(); addAll(); });
+  map.on('style.load', () => { styleReady = true; addSymbols(); addRelief(); addAll(); });
   map.on('moveend', debounce(() => {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
@@ -173,12 +173,38 @@ export function setBasemap(name, remember = true) {
   document.documentElement.dataset.basemap = ['light', 'streets'].includes(name) ? 'light' : 'dark';   // tokens.css: halo follows the basemap
   emit();
 }
-export function togglePitch() {
+// ───────────── terrain (Samuel, Dec 21: keep the 3D terrain feel; imagery draped on terrain like Google Earth) ─────────────
+// Elevation: the public Terrarium tiles (AWS Open Data, Mapzen). Light and dark gray always get a soft hillshade;
+// 3D tilts the map and raises the ground under every basemap (imagery included).
+const TERRAIN = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14,
+  attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' };
+let threeD = false;
+export const isPitched = () => threeD;
+function firstSymbolId() { return map.getStyle()?.layers?.find(l => l.type === 'symbol')?.id; }
+function addRelief() {
+  if (!map) return;
+  try {
+    if (!map.getSource('terrain')) map.addSource('terrain', TERRAIN);
+    if (!map.getSource('terrain-shade')) map.addSource('terrain-shade', { ...TERRAIN, attribution: undefined });
+    const shade = basemap === 'light' || basemap === 'dark';
+    if (shade && !map.getLayer('relief')) {
+      const dark = basemap === 'dark';
+      map.addLayer({ id: 'relief', type: 'hillshade', source: 'terrain-shade', paint: {
+        'hillshade-exaggeration': dark ? 0.6 : 0.4, 'hillshade-shadow-color': dark ? '#000000' : '#7C838C',
+        'hillshade-highlight-color': dark ? '#3A4049' : '#FFFFFF', 'hillshade-accent-color': dark ? '#111418' : '#5E656E' } }, firstSymbolId());
+    }
+    map.setTerrain(threeD ? { source: 'terrain', exaggeration: 1.4 } : null);
+    if (threeD && map.setSky) map.setSky({ 'sky-color': basemap === 'light' ? '#BFD7EE' : '#0E1A2B', 'horizon-color': basemap === 'light' ? '#E8EEF4' : '#1C2633', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-color': basemap === 'light' ? '#E8EEF4' : '#1C2633', 'fog-ground-blend': 0.2 });
+  } catch (e) { console.warn('terrain', e); }
+}
+export function togglePitch(force) {
   if (!map) return false;
-  const tilted = map.getPitch() < 5;
-  map.easeTo({ pitch: tilted ? 55 : 0, bearing: tilted ? -15 : 0, duration: 700 });
-  map.dragRotate[tilted ? 'enable' : 'disable']();
-  return tilted;
+  threeD = force ?? !threeD;
+  addRelief();
+  map.easeTo({ pitch: threeD ? 62 : 0, bearing: threeD ? -15 : 0, duration: 900 });
+  map.dragRotate[threeD ? 'enable' : 'disable']();
+  if (threeD) map.touchZoomRotate.enableRotation(); else map.touchZoomRotate.disableRotation();
+  return threeD;
 }
 export function flyTo(lng, lat, zoom = 16) {
   if (!map || lng == null || lat == null) return;

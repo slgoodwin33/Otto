@@ -66,6 +66,29 @@ export async function callFunction(name, body = {}) {
   return data;
 }
 
+// Streaming Edge Function (otto-chat with stream: true): one JSON object per line → onEvent(obj). Returns the last ("done") event.
+export async function streamFunction(name, body, onEvent, { signal } = {}) {
+  await ensureFresh();
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, { method: 'POST', signal, headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+  if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `${name} failed (${res.status})`); }
+  if (!res.body || !/ndjson/.test(res.headers.get('content-type') || '')) { const d = await res.json(); onEvent({ t: 'done', ...d }); return { t: 'done', ...d }; }
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', last = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line) continue;
+      try { last = JSON.parse(line); onEvent(last); } catch { /* partial line */ }
+    }
+  }
+  if (buf.trim()) { try { last = JSON.parse(buf); onEvent(last); } catch { /* ignore */ } }
+  return last;
+}
+
 export function signOut() {
   const token = session?.access_token;
   save(null);

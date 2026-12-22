@@ -8,6 +8,7 @@ import { openAttributeTable } from './attribute-table.js';
 import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
+import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
 import { bankCard } from './banks.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
@@ -18,7 +19,7 @@ export function renderPage(mod, page, nav) {
     case 'today': return renderToday();
     case 'accounts': return accountsPage(mod, page, nav);
     case 'table': return tablePage(mod, page, nav);
-    case 'layers': return launcherPage(nav);
+    case 'layers': return h('div');   // the map: everything is in the Layers panel
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
     default: return h('p.muted', 'Nothing here yet.');
@@ -78,18 +79,33 @@ function tablePage(mod, page, nav, opts = {}) {
   const countEl = h('span.count', { 'aria-live': 'polite' });
   const more = h('button.btn.ghost', { type: 'button', hidden: true, onClick: () => load(true) }, 'Load more');
   const emptyEl = h('div.empty', { hidden: true });
-  const thead = h('thead', h('tr', page.columns.map(col => {
-    const th = h('th', { scope: 'col', class: ['money', 'num'].includes(col.type) ? 'num' : '' },
-      h('button.sort', { type: 'button', onClick: () => sortBy(col) }, col.label));
-    return th;
-  })));
+  // Columns: his order and the ones he hid (Columns menu, drag a header sideways; Samuel, Dec 21)
+  const colId = `page.${mod.key}.${page.key}`;
+  const allCols = page.columns.map((c, i) => ({ ...c, key: c.key, ckey: `${c.key}#${i}`, lock: i === 0 }));
+  const keyed = allCols.map(c => ({ ...c, key: c.ckey }));
+  let cols = [];
+  const thead = h('thead');
+  const drawHead = () => {
+    cols = visibleCols(colId, keyed).map(c => ({ ...allCols.find(x => x.ckey === c.key) }));
+    const cur = state.order.split(',')[0];
+    clear(thead, h('tr', cols.map((col, i) => {
+      const on = cur === `${col.key}.asc` || cur.startsWith(`${col.key}.desc`);
+      const th = h('th', { scope: 'col', dataset: { col: col.ckey }, class: ['money', 'num'].includes(col.type) ? 'num' : '',
+        'aria-sort': on ? (cur.includes('.asc') ? 'ascending' : 'descending') : 'none' },
+        h('button.sort', { type: 'button', title: 'Sort. Drag sideways (or Alt + arrow keys) to move the column.', onClick: () => sortBy(col),
+          onKeydown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const j = i + (e.key === 'ArrowLeft' ? -1 : 1); if (cols[j] && moveKey(colId, keyed, col.ckey, cols[j].ckey)) { redrawAll(); thead.querySelector(`th[data-col="${CSS.escape(col.ckey)}"] .sort`)?.focus(); } } } },
+          col.label));
+      dragHeader(th, col.ckey, () => [...thead.querySelectorAll('th[data-col]')], (from, to) => { if (moveKey(colId, keyed, from, to)) redrawAll(); });
+      return th;
+    })));
+  };
+  const redrawAll = () => { drawHead(); render(state.rows, false); };
 
   function sortBy(col) {
     if (col.type === 'ref') return;   // embedded columns can't be sorted server-side
     const cur = state.order.split(',')[0];
     state.order = cur === `${col.key}.asc` ? `${col.key}.desc.nullslast` : `${col.key}.asc.nullslast`;
-    thead.querySelectorAll('th').forEach((th, i) => th.setAttribute('aria-sort',
-      page.columns[i] === col ? (state.order.includes('.asc') ? 'ascending' : 'descending') : 'none'));
+    drawHead();
     load(false);
   }
 
@@ -122,7 +138,7 @@ function tablePage(mod, page, nav, opts = {}) {
     for (const row of rows) {
       const id = row[page.idKey || 'id'];
       const tr = h('tr', { tabindex: page.entity ? '0' : null, class: page.entity ? 'clickable' : '' },
-        page.columns.map((col, i) => {
+        cols.map((col, i) => {
           const td = cell(row, col);
           if (i === 0 && page.avatar && row[page.avatar]) td.prepend(h('span.avatar', { 'aria-hidden': 'true' }, initials(row[page.avatar])));
           return td;
@@ -162,10 +178,11 @@ function tablePage(mod, page, nav, opts = {}) {
   }
 
   const layer = M.getCatalog().find(l => l.entity === page.entity && l.spatial);
+  drawHead();
   load(false);
   const root = h('div.page.page-table',
     opts.noTitle || !page.above ? null : renderAbove(page.above),
-    h('div.toolbar', search, filterSel, h('span.spacer'), countEl,
+    h('div.toolbar', search, filterSel, h('span.spacer'), countEl, columnsButton(colId, keyed, redrawAll),
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
         onClick: () => { M.ensureLayers([layer.key]); M.fitKeys([layer.key]); } }, icon('map', 16), 'Map') : null),
     h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
@@ -208,17 +225,10 @@ function accountsPage(mod, page, nav) {
     cards, bankCard(() => { loadCards(); tx.reload?.(); }), heading, tx);
 }
 
-// ───────────── Work panel (the Map module's page in the Work panel) ─────────────
-// Work layers are condition filters on any record type (tasks where Activity is Repair and Asset is Jetta);
-// workspaces are saved sets of them. Same parts as the Layers panel (the module list is the OTTO menu now).
-function launcherPage(nav) {
-  return layerPanel({ kind: 'work_layer', title: 'Work', nav, savedKind: 'workspace', noun: 'workspace' });
-}
-
 // ───────────── Layers panel (button panel › Layers) ─────────────
-// Starting fresh (Dec 19): only layers he adds are listed (public.map_sets, kind 'layer').
+// Map layers and work layers in one panel (Samuel, Dec 21), from public.map_sets.
 export function renderLayersPanel(nav) {
-  return layerPanel({ kind: 'layer', title: 'Layers', nav, savedKind: 'view', noun: 'view' });
+  return layerPanel({ nav, title: 'Layers' });
 }
 
 // ───────────── Settings ─────────────

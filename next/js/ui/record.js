@@ -3,10 +3,11 @@
 // another dot is clicked. Four tabs:
 //   Details      every filled field (an asset's own type fields too)
 //   Work         linked tasks (asset, project, activity, automation) and service records
+// Assets show a photo at the top (Add / Change photo). Drag the left edge (iPad/desktop) or the top bar (iPhone) to resize.
 //   Attachments  documents and 3D models on the record
 //   History      field-by-field changes from public.change_log
 import { h, clear, icon, humanize, money, date, dateTime, toast } from '../util.js';
-import { select, downloadBlob } from '../api.js';
+import { select, downloadBlob, uploadFile, update } from '../api.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
@@ -61,13 +62,66 @@ const list = (rows, item, empty) => rows.length ? h('ul.linked', rows.map(item))
 const link = (entity, id, text, sub) => h('li', routeFor(entity, id) ? h('a', { href: routeFor(entity, id) }, text) : text, sub ? h('span.muted', ` · ${sub}`) : null);
 const safe = p => p.then(r => r.data || []).catch(() => null);
 
+// One task in the Work tab: status dot · title (link) · due (red when overdue) · code · activity / project · priority
+function workItem(t) {
+  const today = new Date().toISOString().slice(0, 10), done = t.status !== 'open';
+  const due = t.due_date ? (t.due_date < today && !done ? 'overdue' : t.due_date <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) && !done ? 'soon' : '') : '';
+  const href = routeFor('task', t.id);
+  return h('li.work-item', { class: done ? 'work-item is-done' : 'work-item' },
+    h('span.wi-dot', { class: `wi-dot ${done ? 'done' : t.priority === 'high' ? 'high' : ''}`, 'aria-hidden': 'true' }),
+    h('div.wi-main',
+      href ? h('a.wi-title', { href }, t.title) : h('span.wi-title', t.title),
+      h('span.wi-meta', [t.code, t.activity?.name, t.project?.title, done ? humanize(t.status) : null].filter(Boolean).join(' · '))),
+    t.due_date ? h('span.wi-due', { class: `wi-due ${due}` }, due === 'overdue' ? `Overdue · ${date(t.due_date, { month: 'short', day: 'numeric' })}` : date(t.due_date, { month: 'short', day: 'numeric' })) : null,
+    t.priority === 'high' && !done ? h('span.badge.wi-pri', 'High') : null);
+}
+
+// ───────────── asset photo (header). Stored in the private "closet" bucket at assets/<id>/…; the path is in assets.attributes.photo_path
+async function shrink(file, max = 1600) {
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return file;
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.85));
+}
+function photoHero(id, row, title) {
+  const hero = h('div.record-hero');
+  let path = row.attributes?.photo_path || null;
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-hidden': 'true', tabindex: '-1', onChange: async () => {
+    const f = input.files?.[0]; if (!f) return;
+    btn.disabled = true; btn.lastChild.textContent = 'Saving…';
+    try {
+      const blob = await shrink(f);
+      const p = `assets/${id}/photo-${Date.now()}.jpg`;
+      await uploadFile('closet', p, blob, 'image/jpeg');
+      const attributes = { ...(row.attributes || {}), photo_path: p };
+      await update('assets', id, { attributes });
+      row.attributes = attributes; path = p; toast('Photo saved'); show();
+    } catch (e) { toast(`Could not save the photo: ${e.message}`, { error: true }); }
+    finally { btn.disabled = false; btn.lastChild.textContent = path ? 'Change photo' : 'Add photo'; input.value = ''; }
+  } });
+  const btn = h('button.btn.sm.hero-btn', { type: 'button', onClick: () => input.click() }, icon('camera', 16), h('span', path ? 'Change photo' : 'Add photo'));
+  const show = async () => {
+    clear(hero, input, btn);
+    hero.classList.toggle('has-photo', !!path);
+    if (!path) { hero.prepend(h('div.hero-empty', { 'aria-hidden': 'true' }, icon('image', 28))); return; }
+    try {
+      const b = await downloadBlob('closet', path);
+      hero.prepend(h('img', { src: URL.createObjectURL(b), alt: `Photo of ${title}` }));
+    } catch { hero.prepend(h('div.hero-empty', h('span.muted.small', 'Photo unavailable'))); }
+  };
+  show();
+  return hero;
+}
+
 // ───────────── tabs ─────────────
 async function workTab(entity, id, row) {
-  const q = 'id,code,title,status,due_date,activity:activities(name)';
+  const q = 'id,code,title,status,priority,due_date,activity:activities(name),project:projects!todos_project_id_fkey(title)';
   const parts = [];
   const tasks = (label, filter, empty) => safe(select('todos', { select: q, ...filter, order: 'status.desc,due_date.asc.nullslast', limit: 100 }))
-    .then(rows => parts.push(h('section.block', h('h3', label), rows == null ? h('p.muted', 'Tasks unavailable.')
-      : list(rows, t => link('task', t.id, `${t.code || ''} ${t.title}`.trim(), [t.status, t.activity?.name, t.due_date ? date(t.due_date) : null].filter(Boolean).join(' · ')), empty))));
+    .then(rows => parts.push(h('section.block', h('h3', label, rows?.length ? h('span.head-n', String(rows.length)) : null),
+      rows == null ? h('p.muted', 'Tasks unavailable.') : rows.length ? h('ul.work-list', rows.map(workItem)) : h('p.muted', empty))));
   const jobs = [];
   if (entity === 'asset') {
     jobs.push(tasks('Tasks on this asset', { asset_id: `eq.${id}` }, 'No tasks on this asset.'));
@@ -131,6 +185,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   document.body.classList.add('record-open');
   const close = () => nav(closeHref);
   clear(panel,
+    h('div.rp-sheet-bar', { 'aria-hidden': 'true', title: 'Drag to change the height' }, h('span')),
     h('div.record-head',
       h('button.rp-grip', { type: 'button', title: 'Drag to move. Arrow keys move, Shift + arrows resize.',
         'aria-label': 'Move or resize panel: arrow keys move, Shift and arrow keys resize' }, icon('grip', 16)),
@@ -141,7 +196,8 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
       h('button.icon-btn.rp-close', { type: 'button', 'aria-label': 'Close record', onClick: close }, icon('close', 18))),
     h('div.record-body', h('p.muted', 'Loading…')),
     h('span.rp-resize', { 'aria-hidden': 'true', title: 'Drag to resize' }),
-    h('span.rp-edge', { 'aria-hidden': 'true', title: 'Drag to change the width' }));
+    h('span.rp-edge', { role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Panel width: drag, or use the arrow keys',
+      'aria-valuemin': '320', 'aria-valuemax': '1200', 'aria-valuenow': String(Math.round(panel.getBoundingClientRect().width || 400)), title: 'Drag to change the width' }, h('span')));
   panel.querySelector('.record-head .rp-close').focus({ preventScroll: true });
   const body = panel.querySelector('.record-body');
   if (!meta) { clear(body, h('p', `Unknown record type ${entity}.`)); return; }
@@ -167,7 +223,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
 
   const fields = recordFields(entity, row).filter(([k]) => entity !== 'asset' || !['Type def', 'Asset class', 'Asset group', 'Asset type'].includes(k));
   const own = (row.type_def?.field_defs || []).map(f => [f.label || humanize(f.key), row.attributes?.[f.key]]);
-  const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => !(row.type_def?.field_defs || []).some(f => f.key === k));
+  const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => k !== 'photo_path' && !(row.type_def?.field_defs || []).some(f => f.key === k));
   const quick3d = h('span.quick3d');
   const n = ++tabSeq;
   const tabs = [
@@ -208,6 +264,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   });
 
   clear(body,
+    entity === 'asset' ? photoHero(id, row, title) : null,
     h('h2.record-title', title),
     row.code ? h('p.record-code', row.code) : null,
     entity === 'asset' ? h('p.record-class', [row.asset_class, row.asset_group, row.asset_type].filter(Boolean).join(' › ')) : null,

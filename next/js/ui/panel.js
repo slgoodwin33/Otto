@@ -2,7 +2,7 @@
 // "attached to the right like the layer panel is to the left"); drag its left edge to change its width. It can also be
 // moved off the edge (drag its header, or the grip with arrow keys) and resized (the corner grip, or Shift + arrow keys
 // on the grip) on iPad and desktop; "Dock" (or a double-click on the header) puts it back. Size and place are remembered.
-// On iPhone it stays a full-screen sheet.
+// On iPhone it is a sheet from the bottom: drag its top bar to change the height (Samuel, Dec 21: "resizable like the table").
 const LS = 'otto.next.recordPanel';
 const MIN_W = 320, MIN_H = 260;
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
@@ -14,7 +14,11 @@ export function makeMovable(panel) {
 
   function bounds() { return { W: stage.clientWidth, H: stage.clientHeight, gap: 12 }; }
   function apply() {
-    if (!wide() || panel.hidden) { panel.style.cssText = ''; document.body.classList.remove('record-floating'); return; }
+    if (!wide() || panel.hidden) {
+      panel.style.cssText = ''; document.body.classList.remove('record-floating');
+      if (!wide() && !panel.hidden && st.sheetH) panel.style.height = `${Math.round(st.sheetH * 100)}%`;
+      return;
+    }
     const { W, H, gap } = bounds();
     const w = Math.min(Math.max(st.w || 400, MIN_W), W - gap * 2);
     const hgt = st.floating ? Math.min(Math.max(st.h || H - gap * 2, MIN_H), H - gap * 2) : H;
@@ -22,6 +26,7 @@ export function makeMovable(panel) {
     const top = st.floating ? Math.min(Math.max(st.top ?? gap, 0), H - hgt) : 0;
     Object.assign(panel.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${hgt}px`, right: 'auto', bottom: 'auto' });
     document.documentElement.style.setProperty('--record-w', `${w}px`);
+    panel.querySelector('.rp-edge')?.setAttribute('aria-valuenow', String(Math.round(w)));
     document.body.classList.toggle('record-floating', !!st.floating);
   }
   function dock() { st = { w: st.w }; save(); apply(); }
@@ -54,6 +59,23 @@ export function makeMovable(panel) {
     const move = ev => { st = { ...st, w: Math.max(MIN_W, s.right - ev.clientX) }; apply(); };
     const up = () => { edge.removeEventListener('pointermove', move); edge.removeEventListener('pointerup', up); panel.classList.remove('dragging'); save(); };
     edge.addEventListener('pointermove', move); edge.addEventListener('pointerup', up);
+    e.preventDefault();
+  });
+
+  // the edge with the keyboard: ← wider, → narrower
+  panel.addEventListener('keydown', e => {
+    if (!e.target.closest('.rp-edge') || !wide() || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); st = { ...st, w: Math.max(MIN_W, (st.w || panel.getBoundingClientRect().width) + (e.key === 'ArrowLeft' ? 32 : -32)) }; apply(); save();
+  });
+  // iPhone: the panel is a sheet from the bottom; drag its top bar to make it taller or shorter
+  panel.addEventListener('pointerdown', e => {
+    const bar = e.target.closest('.rp-sheet-bar');
+    if (!bar || wide()) return;
+    const s = stage.getBoundingClientRect();
+    bar.setPointerCapture(e.pointerId);
+    const move = ev => { const hh = Math.max(160, Math.min(s.height, s.bottom - ev.clientY)); panel.style.height = `${hh}px`; st.sheetH = hh / s.height; };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); save(); };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up);
     e.preventDefault();
   });
 

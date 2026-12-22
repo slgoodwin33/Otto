@@ -1,8 +1,9 @@
 // Otto — app shell + router (layout per Samuel, Dec 20).
 // Header: the OTTO wordmark opens the list of modules; next to it, the current module's pages; search, Ask Otto, account.
-// Stage: the map fills it. One button panel (Layers, Work, then the map tools) floats on the map, just right of the open
-// side panel (iPad/desktop) or at the top left (iPhone, where Layers and Work rise from the bottom).
-// Every panel is flush with the edge it opens from: side panels left, record right, attribute table bottom.
+// Stage: the map fills it. One button panel (Layers, Ask Otto, 3D, Table, AR, then small Basemaps / Locate) floats on the map,
+// just right of the Layers panel (iPad/desktop) or at the top left (iPhone, where Layers rises from the bottom). A search box
+// floats on the map too; the header search shows in the other modules (Samuel, Dec 21).
+// Every panel is flush with the edge it opens from: Layers left, record and Ask Otto right, attribute table bottom.
 // Routes: #/<module>/<page>[/<entity>:<id>]
 import { h, clear, icon, toast } from './util.js';
 import { signedIn, onAuth, currentUser, takeRecoveryFromHash } from './api.js';
@@ -16,6 +17,9 @@ import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
 import { resumeBankLink } from './ui/banks.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
+import { toggleChat } from './ui/chat.js';
+import { openAR } from './ui/ar.js';
+import { toggleAccountCard } from './ui/account.js';
 
 applyTheme();
 import { makeMovable } from './ui/panel.js';
@@ -26,7 +30,7 @@ const els = {
   menuBtn: $('#ottoMenuBtn'), menu: $('#modMenu'), pagetabs: $('#pagetabs'), panel: $('#pagePanel'), panelBody: $('#pageBody'),
   record: $('#recordPanel'), signin: $('#signin'), headRight: $('#headRight'), headSearch: $('#headSearch'),
   handle: $('#sheetHandle'), basemaps: $('#basemapPanel'),
-  side: $('#sideRail'), layers: $('#layersPanel'), layersBody: $('#layersBody')
+  side: $('#sideRail'), layers: $('#layersPanel'), layersBody: $('#layersBody'), mapSearch: $('#mapSearch')
 };
 
 let current = { mod: null, page: null, rec: null };
@@ -69,9 +73,11 @@ function buildHeader() {
   // No close-on-focusout: iPad Safari does not focus a link when it is tapped, so focus leaves the menu before the tap's
   // click arrives, and closing then swallowed every module choice (Dec 20). Tab out closes it instead.
   mountSearch(els.headSearch, nav);
+  mountSearch(els.mapSearch, nav, { id: 'mapSearchInput', onMap: true });
+  const acct = h('button.icon-btn.account', { type: 'button', 'aria-label': 'Account and settings', title: 'Account', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+    onClick: () => toggleAccountCard(acct, nav) }, icon('user', 20));
   els.headRight.append(
-    h('button.ask', { type: 'button', 'aria-label': 'Ask Otto', onClick: openAsk }, icon('sparkle', 18), h('span', 'Ask Otto')),
-    h('a.icon-btn.account', { href: '#/admin/settings', 'aria-label': 'Account and settings', title: 'Account' }, icon('user', 20)));
+    h('button.ask', { type: 'button', 'aria-label': 'Ask Otto', onClick: () => toggleChat() }, icon('sparkle', 18), h('span', 'Ask Otto')), acct);
 }
 
 function setTabs(mod, page) {
@@ -104,7 +110,7 @@ function route() {
     document.title = `${page.label === 'Overview' ? mod.label : page.label} · Otto`;
     if (isMap) {
       if (current.mod !== 'map') setSide(savedSide());   // back on the map: the panel he had open
-      if (window.matchMedia('(max-width: 899px)').matches) setSheet('half');
+      els.panel.hidden = true;   // the map has no page: everything is in the Layers panel
       M.getMap()?.resize();
     } else { closePopup(); els.panel.hidden = false; els.layers.hidden = true; els.panel.dataset.size = 'full'; }
   }
@@ -127,34 +133,35 @@ function cycleSheet() {
   setSheet(i >= 2 ? 'peek' : SIZES[i + 1]);
 }
 
-// ───────────── the button panel (left): Layers and Work, each its own left panel, one open at a time; then the map tools ─────────────
+// ───────────── the button panel (left): Layers (map and work layers in one panel, Dec 21), Ask Otto, 3D, Table, AR; small Basemaps + Locate ─────────────
 const LS_SIDE = 'otto.next.side';
-const savedSide = () => { let v = null; try { v = localStorage.getItem(LS_SIDE); } catch { /* ignore */ } return v === 'none' ? null : ['layers', 'work'].includes(v) ? v : 'layers'; };
-function setSide(which) {   // 'layers' | 'work' | null
+const savedSide = () => { let v = null; try { v = localStorage.getItem(LS_SIDE); } catch { /* ignore */ } return v === 'none' ? null : 'layers'; };
+function setSide(which) {   // 'layers' | null
   els.layers.hidden = which !== 'layers';
-  els.panel.hidden = which !== 'work';
+  if (document.body.dataset.view === 'map') els.panel.hidden = true;
   document.body.dataset.side = which || 'none';
   els.side.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.side === which)));
   try { localStorage.setItem(LS_SIDE, which || 'none'); } catch { /* ignore */ }
 }
 function buildSideRail() {
   const btn = (name, label, fn, extra = {}) => h('button.rail-btn', { type: 'button', onClick: fn, ...extra }, icon(name, 20), h('span.rail-label', label));
-  const side = (key, name, label, panelId) => btn(name, label, () => setSide(document.body.dataset.side === key ? null : key),
-    { dataset: { side: key }, 'aria-expanded': 'false', 'aria-controls': panelId });
-  const pitch = btn('pitch', '3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())), { 'aria-pressed': 'false', 'aria-label': '3D view' });
-  const bm = btn('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
+  const mini = (name, label, fn, extra = {}) => h('button.rail-mini', { type: 'button', onClick: fn, title: label, 'aria-label': label, ...extra }, icon(name, 18));
+  const pitch = btn('pitch', '3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())), { 'aria-pressed': 'false', 'aria-label': '3D terrain' });
+  document.addEventListener('otto:pitch', e => pitch.setAttribute('aria-pressed', String(M.togglePitch(!!e.detail))));
+  const bm = mini('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
   clear(els.side,
-    side('layers', 'layers', 'Layers', 'layersPanel'), side('work', 'work', 'Work', 'pagePanel'),
+    btn('layers', 'Layers', () => setSide(document.body.dataset.side === 'layers' ? null : 'layers'),
+      { dataset: { side: 'layers' }, 'aria-expanded': 'false', 'aria-controls': 'layersPanel' }),
+    btn('sparkle', 'Ask Otto', () => toggleChat(), { 'aria-label': 'Ask Otto', dataset: { chat: '' }, 'aria-expanded': 'false', 'aria-controls': 'chatPanel' }),
     h('span.rail-sep', { 'aria-hidden': 'true' }),
-    bm,
-    btn('locate', 'Locate', () => M.locate().catch(e => toast(e.message, { error: true })), { 'aria-label': 'Show my location' }),
-    btn('fit', 'Fit all', () => M.fitAll(), { 'aria-label': 'Fit map to visible layers' }),
     pitch,
     btn('table', 'Table', () => {
       if (!$('#attrTable').hidden) return closeAttributeTable();
-      const key = M.getCatalog().find(l => M.isEnabled(l.key))?.key || M.getCatalog()[0]?.key;
-      if (key) openAttributeTable(key, nav); else toast('No layers yet: add one from Layers');
-    }, { 'aria-label': 'Attribute table' }));
+      openAttributeTable(null, nav);
+    }, { 'aria-label': 'Attribute table' }),
+    btn('ar', 'AR', () => openAR(nav), { 'aria-label': 'Augmented reality: see nearby records through the camera' }),
+    h('span.rail-sep', { 'aria-hidden': 'true' }),
+    h('div.rail-minis', bm, mini('locate', 'Show my location', () => M.locate().catch(e => toast(e.message, { error: true })))));
   clear(els.layersBody, renderLayersPanel(nav));
 }
 
@@ -176,53 +183,35 @@ function toggleBasemaps(btn, force) {
   els.basemaps.querySelector('[aria-checked=true]')?.focus();
 }
 
-// ───────────── Ask Otto (placeholder until the assistant is wired to the new database) ─────────────
-function openAsk() {
-  let dlg = $('#askDialog');
-  if (!dlg) {
-    dlg = h('dialog#askDialog', { 'aria-labelledby': 'askTitle' },
-      h('h2#askTitle', 'Ask Otto'),
-      h('p', 'Ask Otto, the assistant, is being wired into this version next.'),
-      h('form.row-actions', { method: 'dialog' }, h('button.btn.primary', 'OK')));
-    document.body.append(dlg);
-  }
-  dlg.showModal();
-}
-
 // ───────────── boot ─────────────
 async function boot() {
   buildHeader();
   buildSideRail();
   setSide(savedSide());
   els.handle.addEventListener('click', cycleSheet);
-  for (const p of [els.layers, els.panel]) p.addEventListener('side:close', () => {   // the panel's collapse arrow
-    const was = document.body.dataset.side;
+  els.layers.addEventListener('side:close', () => {   // the panel's collapse arrow
     setSide(null);
-    els.side.querySelector(`[data-side=${was}]`)?.focus();
+    els.side.querySelector('[data-side=layers]')?.focus();
   });
   setSheet('half');
   const movable = makeMovable(els.record);
   els.record.addEventListener('panel:dock', () => movable.dock());
   document.addEventListener('pointerdown', e => {
-    if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, .rail-btn[aria-controls=basemapPanel]')) toggleBasemaps(els.side.querySelector('[aria-controls=basemapPanel]'), false);
+    if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, [aria-controls=basemapPanel]')) toggleBasemaps(els.side.querySelector('[aria-controls=basemapPanel]'), false);
   });
   M.onFeatureClick((hits, lngLat) => {
     const { mod, page } = parse();
     const open = hit => nav(`#/${mod.key}/${page.key}/${hit.entity}:${hit.id}`);
     // the record panel stays open and swaps to the dot he tapped (Samuel's spec)
     if (current.rec) open(hits[0]);
-    if (window.matchMedia('(max-width: 899px)').matches) {   // make room for the popup on iPhone
-      if (document.body.dataset.side === 'layers' || document.body.dataset.side === 'work') {
-        if (els.panel.hidden) setSide(null); else if (els.panel.dataset.size !== 'peek') setSheet('peek');
-      }
-    }
+    if (window.matchMedia('(max-width: 899px)').matches && document.body.dataset.side === 'layers') setSide(null);   // make room for the popup on iPhone
     showPopup(M.getMap(), hits, lngLat, open);
   });
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !els.basemaps.hidden) { const b = els.side.querySelector('[aria-controls=basemapPanel]'); toggleBasemaps(b, false); b.focus(); return; }
     if (e.key === 'Escape' && document.querySelector('.feat-pop') && !document.querySelector('dialog[open]')) { closePopup(); return; }
-    if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && document.activeElement?.id !== 'globalSearch') {
+    if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && !['globalSearch', 'mapSearchInput'].includes(document.activeElement?.id)) {
       const { mod, page } = parse(); nav(`#/${mod.key}/${page.key}`);
     }
   });

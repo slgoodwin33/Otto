@@ -194,6 +194,11 @@ async function fakeSupabase(route) {
     fixtures.v_bank_connections.push({ id: nextId++, item_id: 'zz-item-new', institution_name: body.institution_name, status: 'good', last_error: null, last_synced_at: new Date().toISOString(), created_at: new Date().toISOString() });
     return json({ ok: true, sync: { added: 3 } });
   }
+  if (p === '/functions/v1/otto-chat') {   // streams like the real one: one JSON object per line
+    if (body?.undo) return json({ ok: true });
+    const lines = [{ t: 'status', s: 'Reading your data' }, { t: 'status', s: 'Thinking' }, { t: 'done', text: 'ZZ answer: nothing is overdue.', sources: [], actions: [] }];
+    return route.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: { 'access-control-allow-origin': '*' }, body: lines.map(l => JSON.stringify(l)).join('\n') + '\n' });
+  }
   if (p === '/functions/v1/plaid-sync') {
     fixtures.v_bank_connections.forEach(c => { c.status = 'good'; c.last_synced_at = new Date().toISOString(); });
     return json({ results: [{ ok: true, added: 2 }] });
@@ -263,6 +268,7 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
     ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(blankStyle) }) : r.fulfill({ status: 404 }));
   await context.route('https://unpkg.com/@google/model-viewer@*/dist/model-viewer.min.js', r => r.fulfill({ path: path.join(cache, 'model-viewer.min.js'), contentType: 'text/javascript' }));
   await context.route('https://server.arcgisonline.com/**', r => r.fulfill({ status: 404 }));
+  await context.route('https://s3.amazonaws.com/elevation-tiles-prod/**', r => r.fulfill({ status: 404 }));   // terrain: offline in tests
   await context.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify([{ lat: '42.5601', lon: '-70.8755', display_name: '191 Cabot Street, Beverly, Essex County, Massachusetts, 01915, United States' }]) }));
   await context.route(/https:\/\/[a-z0-9]+\.supabase\.co\/.*/, fakeSupabase);

@@ -61,7 +61,7 @@ export const MODULES = [
   {
     // The map is the home screen: Otto opens here.
     key: 'map', label: 'Map',
-    pages: [{ key: 'layers', label: 'Layers', kind: 'layers' }]   // opens the Layers panel; the Work panel shows the module launcher
+    pages: [{ key: 'layers', label: 'Layers', kind: 'layers' }]   // the map: Layers panel (map + work layers)
   },
   {
     // Recurring is gone (Samuel, Dec 19): bills and subscriptions are a card on the Overview.

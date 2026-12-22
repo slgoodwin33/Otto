@@ -1,15 +1,19 @@
 // Attribute table (ArcGIS-style), opened from the bottom for any layer, including record types with no
 // location (tasks, bills). Samuel, Dec 20: "the behaviours GIS tables have":
 //   • sort: press a column header (ascending → descending → off)
-//   • reorder columns: drag a header's grip (or Alt + ← / → on a header); remembered per record type
+//   • reorder columns: drag a header sideways (or Alt + ← / → on a header); "Columns" shows / hides and orders them
+//   • tabs (Dec 21): Tasks and Projects always, then one per layer that is on, to flip between work records and asset tables
+//   • drag the top edge to make the table taller or shorter (remembered)
 //   • select records: the tick column (header ticks all shown rows), a row tap selects just that row,
 //     Shift-tap selects a range; selected records light up yellow on the map
 //   • toolbar: N selected · Zoom to selected · Show selected only · Clear · Map extent
 //   • open a record: the row's Open button, or double-tap the row (opens in the right panel)
 import { h, clear, icon, money, date, dateTime, toast } from '../util.js';
 import * as M from '../map.js';
-import { SOURCES, titleOf, valueOf } from '../sources.js';
+import { SOURCES, titleOf, valueOf, buildQuery, toFeatures } from '../sources.js';
 import { routeFor } from '../modules.js';
+import { select } from '../api.js';
+import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
 
 let current = null;
 let unsub = [];
@@ -17,25 +21,67 @@ let extentOnly = false, selectedOnly = false;
 let sort = null;   // { key, dir }
 let selected = new Set();   // record ids (strings) of the current layer
 let anchor = null;          // last row picked, for Shift ranges
-const LS_COLS = 'otto.next.cols.';
+const LS_TAB = 'otto.next.attrTab', LS_H = 'otto.next.attrH';
+
+// Fixed tabs: every task and every project (not layers: read here, kept while the table is open)
+const FIXED = [{ key: 'all:tasks', source: 'tasks', title: 'Tasks', entity: 'task' }, { key: 'all:projects', source: 'projects', title: 'Projects', entity: 'project' }];
+const fixedData = new Map();
+async function loadFixed(t, drawer, nav) {
+  const src = SOURCES[t.source];
+  fixedData.set(t.key, null);
+  try {
+    const { data: rows } = await select(src.table, buildQuery(src, t.source === 'tasks' ? [{ field: 'status', op: 'eq', value: 'open' }] : [], { spatialOnly: false }));
+    const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
+    fc.rows = rows || []; fixedData.set(t.key, fc);
+  } catch (e) { fixedData.set(t.key, { features: [], rows: [], error: e.message }); }
+  if (current === t.key) draw(drawer, nav);
+}
+// A tab: a layer from the catalog, or a fixed one
+function tabOf(key) {
+  const f = FIXED.find(t => t.key === key);
+  if (f) return { ...f, spatial: !!SOURCES[f.source].spatial, fixed: true, data: fixedData.get(key) };
+  const l = M.getLayer(key);
+  return l ? { key, source: l.source, title: l.title, entity: l.entity, spatial: l.spatial, kind: l.kind, data: M.layerData(key) } : null;
+}
+const tabs = () => [...FIXED.map(t => t.key), ...M.getCatalog().filter(l => M.isEnabled(l.key)).map(l => l.key)];
 
 export function openAttributeTable(key, nav) {
+  if (!key) { let saved = null; try { saved = localStorage.getItem(LS_TAB); } catch { /* ignore */ } key = tabs().find(k => k === saved) || M.getCatalog().find(l => M.isEnabled(l.key))?.key || FIXED[0].key; }
   if (key !== current) { selected = new Set(); anchor = null; selectedOnly = false; sort = null; }
   current = key;
+  try { localStorage.setItem(LS_TAB, key); } catch { /* ignore */ }
   const drawer = document.getElementById('attrTable');
   drawer.hidden = false;
+  try { const hh = Number(localStorage.getItem(LS_H)); if (hh > 80) drawer.style.height = `${hh}px`; } catch { /* ignore */ }
   document.body.classList.add('attr-open');
   unsub.forEach(f => f());
   unsub = [M.onLayersChange(() => draw(drawer, nav)), M.onViewChange(() => { if (extentOnly) draw(drawer, nav); })];
-  if (!M.layerData(key)) M.loadLayer(key);
+  if (key.startsWith('all:')) { if (!fixedData.get(key)) loadFixed(FIXED.find(t => t.key === key), drawer, nav); }
+  else { M.ensureLayers([key]); if (!M.layerData(key)) M.loadLayer(key); }
   draw(drawer, nav);
 }
 
 export function closeAttributeTable() {
   const drawer = document.getElementById('attrTable');
   drawer.hidden = true; current = null; unsub.forEach(f => f()); unsub = [];
-  selected = new Set(); M.highlight(null);
+  selected = new Set(); M.highlight(null); fixedData.clear();
   document.body.classList.remove('attr-open');
+}
+
+// Drag the top edge (or arrow keys on it) to change the height
+function resizer(drawer) {
+  const stage = () => drawer.parentElement.getBoundingClientRect();
+  const set = px => { const max = stage().height - 60; const v = Math.round(Math.max(120, Math.min(max, px))); drawer.style.height = `${v}px`; try { localStorage.setItem(LS_H, String(v)); } catch { /* ignore */ } bar.setAttribute('aria-valuenow', String(Math.round(100 * v / stage().height))); M.getMap()?.resize(); };
+  const bar = h('div.attr-resize', { role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Table height', 'aria-valuemin': '15', 'aria-valuemax': '90',
+    'aria-valuenow': String(Math.round(100 * drawer.getBoundingClientRect().height / Math.max(1, stage().height))), title: 'Drag to change the height',
+    onKeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(drawer.getBoundingClientRect().height + (e.key === 'ArrowUp' ? 40 : -40)); } } }, h('span'));
+  bar.addEventListener('pointerdown', e => {
+    e.preventDefault(); bar.setPointerCapture(e.pointerId); drawer.classList.add('resizing');
+    const move = ev => set(stage().bottom - ev.clientY);
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); drawer.classList.remove('resizing'); };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  });
+  return bar;
 }
 
 function fmt(type, v) {
@@ -56,30 +102,25 @@ function centerOf(g) {
   return pts[Math.floor(pts.length / 2)] || null;
 }
 
-// Column order: the source's fields (title first), in the order he dragged them to.
-function columns(src) {
-  const all = [{ key: src.title, label: src.fields.find(f => f.key === src.title)?.label || 'Name', type: 'text', title: true },
-    ...src.fields.filter(f => f.key !== src.title)];
-  let order = [];
-  try { order = JSON.parse(localStorage.getItem(LS_COLS + src.key) || '[]'); } catch { /* ignore */ }
-  const rank = k => { const i = order.indexOf(k); return i < 0 ? 1e3 + all.findIndex(c => c.key === k) : i; };
-  return all.sort((a, b) => rank(a.key) - rank(b.key));
-}
-function saveOrder(src, cols) { try { localStorage.setItem(LS_COLS + src.key, JSON.stringify(cols.map(c => c.key))); } catch { /* ignore */ } }
+// Columns: the source's fields (title first), in his order, without the ones he hid (columns.js)
+const allColumns = src => [{ key: src.title, label: src.fields.find(f => f.key === src.title)?.label || 'Name', type: 'text', title: true, lock: true },
+  ...src.fields.filter(f => f.key !== src.title)];
 
 function draw(drawer, nav) {
   if (!current) return;
-  const layer = M.getLayer(current);
-  if (!layer) { closeAttributeTable(); return; }
+  let layer = tabOf(current);
+  if (!layer) { current = FIXED[0].key; layer = tabOf(current); if (!fixedData.get(current)) loadFixed(FIXED[0], drawer, nav); }
   const src = SOURCES[layer.source];
-  const fc = M.layerData(current);
+  const colId = `attr.${src.key}`;
+  const fc = layer.data;
   const geoms = new Map((fc?.features || []).map(f => [String(f.id), f.geometry]));
   const all = fc?.rows || [];
   for (const id of selected) if (!all.some(r => String(r.id) === id)) selected.delete(id);   // rows that left the layer
   let rows = all;
   if (extentOnly && layer.spatial) rows = rows.filter(r => M.inView(geoms.get(String(r.id))));
   if (selectedOnly) rows = rows.filter(r => selected.has(String(r.id)));
-  const cols = columns(src);
+  const allCols = allColumns(src);
+  const cols = visibleCols(colId, allCols);
   if (sort) {
     const f = cols.find(x => x.key === sort.key);
     rows = [...rows].sort((a, b) => {
@@ -118,39 +159,21 @@ function draw(drawer, nav) {
     nav(mod && page ? `#/${mod}/${page}/${layer.entity}:${r.id}` : route);
   };
 
-  // ── header row: sort button + drag grip per column
+  // ── header row: press to sort, drag sideways to move (no grip), Alt + ← / → moves too
   const moveCol = (from, to) => {
     if (to < 0 || to >= cols.length || from === to) return;
-    const [c] = cols.splice(from, 1); cols.splice(to, 0, c);
-    saveOrder(src, cols); redraw();
-    drawer.querySelector(`th[data-col="${CSS.escape(c.key)}"] .sort`)?.focus();
+    moveKey(colId, allCols, cols[from].key, cols[to].key); redraw();
+    drawer.querySelector(`th[data-col="${CSS.escape(cols[from].key)}"] .sort`)?.focus();
   };
   const th = (c, i) => {
     const on = sort?.key === c.key;
     const cell = h('th', { scope: 'col', dataset: { col: c.key }, class: ['num', 'money'].includes(c.type) ? 'num' : '',
       'aria-sort': on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
-      h('span.th-in',
-        h('span.col-grip', { 'aria-hidden': 'true', title: 'Drag to move this column' }, icon('grip', 14)),
-        h('button.sort', { type: 'button', title: 'Sort. Alt + arrow keys move the column.',
-          onClick: () => { sort = !on ? { key: c.key, dir: 'asc' } : sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : null; redraw(); },
-          onKeydown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moveCol(i, i + (e.key === 'ArrowLeft' ? -1 : 1)); } } },
-          c.label, h('span.sort-ind', { 'aria-hidden': 'true' }, on ? (sort.dir === 'asc' ? '▲' : '▼') : ''))));
-    // drag the grip sideways to move the column (pointer events: works with touch, pen and mouse)
-    cell.querySelector('.col-grip').addEventListener('pointerdown', e => {
-      e.preventDefault();
-      const grip = e.currentTarget; grip.setPointerCapture(e.pointerId);
-      const heads = [...drawer.querySelectorAll('thead th[data-col]')];
-      cell.classList.add('col-dragging');
-      let target = i;
-      const move = ev => {
-        target = heads.findIndex(x => { const r = x.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right; });
-        if (target < 0) target = ev.clientX < heads[0].getBoundingClientRect().left ? 0 : heads.length - 1;
-        heads.forEach((x, k) => x.classList.toggle('col-drop', k === target && k !== i));
-      };
-      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
-        heads.forEach(x => x.classList.remove('col-drop', 'col-dragging')); moveCol(i, target); };
-      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
-    });
+      h('button.sort', { type: 'button', title: 'Sort. Drag sideways (or Alt + arrow keys) to move the column.',
+        onClick: () => { sort = !on ? { key: c.key, dir: 'asc' } : sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : null; redraw(); },
+        onKeydown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moveCol(i, i + (e.key === 'ArrowLeft' ? -1 : 1)); } } },
+        c.label, h('span.sort-ind', { 'aria-hidden': 'true' }, on ? (sort.dir === 'asc' ? '▲' : '▼') : '')));
+    dragHeader(cell, c.key, () => [...drawer.querySelectorAll('thead th[data-col]')], (from, to) => { moveKey(colId, allCols, from, to); redraw(); });
     return cell;
   };
 
@@ -160,8 +183,16 @@ function draw(drawer, nav) {
     onChange: e => { shownIds.forEach(id => (e.target.checked ? selected.add(id) : selected.delete(id))); redraw(); } });
   allBox.indeterminate = nSel > 0 && nSel < shown.length;
 
-  const sel = h('select', { 'aria-label': 'Layer', onChange: e => openAttributeTable(e.target.value, nav) },
-    M.getCatalog().map(l => h('option', { value: l.key, selected: l.key === current }, `${l.kind === 'work_layer' ? 'Work › ' : ''}${l.title}`)));
+  const tabKeys = tabs(); if (!tabKeys.includes(current)) tabKeys.push(current);
+  const tabBar = h('div.attr-tabs', { role: 'tablist', 'aria-label': 'Tables', onKeydown: e => {
+    const ts = [...tabBar.querySelectorAll('[role=tab]')], i = ts.indexOf(document.activeElement);
+    if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? ts.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ts.length) % ts.length;
+    openAttributeTable(ts[j].dataset.tab, nav); drawer.querySelector(`[role=tab][data-tab="${CSS.escape(ts[j].dataset.tab)}"]`)?.focus();
+  } }, tabKeys.map(k => { const t = tabOf(k); if (!t) return null; const on = k === current;
+    return h('button.attr-tab', { type: 'button', role: 'tab', id: `tab-${k}`, dataset: { tab: k }, 'aria-selected': String(on), 'aria-controls': 'attrPanel', tabindex: on ? '0' : '-1',
+      onClick: () => { if (!on) openAttributeTable(k, nav); } }, t.fixed ? icon(k === 'all:tasks' ? 'work' : 'layers', 14) : null, t.title); }));
   const total = all.length;
   const count = fc?.error ? `Could not load: ${fc.error}` : !fc ? 'Loading…'
     : [extentOnly && layer.spatial ? `${rows.length} of ${total} in the map extent` : `${total} ${total === 1 ? 'row' : 'rows'}${total >= 2000 ? ' (first 2,000)' : ''}`,
@@ -169,8 +200,10 @@ function draw(drawer, nav) {
   const selGeoms = [...selected].map(id => geoms.get(id)).filter(Boolean);
   const extId = 'attrExtent', selOnlyId = 'attrSelOnly';
   clear(drawer,
+    resizer(drawer),
+    h('div.attr-top', tabBar,
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close attribute table', onClick: closeAttributeTable }, icon('close', 16))),
     h('div.attr-head',
-      icon('table', 16), sel,
       h('span.count', { 'aria-live': 'polite' }, count),
       h('span.spacer'),
       h('div.attr-tools', { role: 'group', 'aria-label': 'Selection' },
@@ -180,8 +213,8 @@ function draw(drawer, nav) {
         h('button.btn.sm.ghost', { type: 'button', disabled: !selected.size, onClick: () => { selected = new Set(); selectedOnly = false; redraw(); } }, 'Clear')),
       layer.spatial ? h('label.attr-toggle', { for: extId },
         h('input', { type: 'checkbox', id: extId, checked: extentOnly, onChange: e => { extentOnly = e.target.checked; redraw(); } }), 'Map extent') : h('span.muted.small', 'No location: table only'),
-      h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close attribute table', onClick: closeAttributeTable }, icon('close', 16))),
-    h('div.attr-body', shown.length
+      columnsButton(colId, allCols, () => redraw())),
+    h('div.attr-body#attrPanel', { role: 'tabpanel', 'aria-labelledby': `tab-${current}` }, shown.length
       ? h('table.data.dense.gis', { 'aria-label': `${layer.title} attributes` },
           h('thead', h('tr', h('th.sel-col', { scope: 'col' }, allBox), cols.map(th), h('th.open-col', { scope: 'col' }, h('span.sr-only', 'Open')))),
           h('tbody', shown.map(r => {

@@ -1,6 +1,7 @@
-// The map spec of Dec 19 (Samuel): Layers panel (add by asset class, auto-grouped, toggle, style editor, saved views),
-// popup with stacked points, record panel that swaps on click, Work panel (work layers as conditions, workspaces),
-// attribute table for any layer (table-only ones too) with "Map extent".
+// The map spec of Dec 19 (Samuel), with the Dec 21 walkthrough: one Layers panel for map and work layers (Add layer opens
+// a page of feature classes; work layers are conditions; workspaces save how the map is arranged), style editor, popup
+// with stacked points, record panel that swaps on click, attribute table with tabs (Tasks, Projects, each layer that is on),
+// "Map extent", header drag, Columns and a height you can drag.
 //   node next/tests/gis_test.mjs     (WIDE=1 for desktop)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,32 +19,34 @@ const shot = name => page.screenshot({ path: path.join(shots, `${tag}-gis-${name
 const scan = async name => { const v = await axe(page); if (v) ok(v.length === 0, `axe ${name}: ${v.length ? JSON.stringify(v) : 'no violations'}`); };
 const text = sel => page.textContent(sel);
 const openLayers = async () => { if (await page.isHidden('#layersPanel')) await page.click('#sideRail [data-side=layers]'); };
-const openWork = async () => { if (await page.isHidden('#pagePanel')) await page.click('#sideRail [data-side=work]'); };
 
-// Add a layer from the panel's Add form: what = option value ("assets|Vehicle", "transactions", ...)
-// Save what's on as a new view / workspace through the picker's ⋯ menu
+// Save the map as a new workspace through the picker's ⋯ menu
 async function saveSet(panel, name) {
   await page.click(`${panel} .lp-pick .more-btn`);
-  await page.click(`${panel} .lp-pick [role=menuitem]:has-text("Save what's on")`);
+  await page.click(`${panel} .lp-pick [role=menuitem]:has-text("Save the map as a new workspace")`);
   await page.fill(`${panel} .pick-save input`, name);
   await page.click(`${panel} .pick-save button[type=submit]`);
   await page.waitForFunction(([p, n]) => [...document.querySelectorAll(`${p} .pick-sel option`)].some(o => o.textContent === n), [panel, name]);
 }
-async function addLayer(panel, what, name, conds = []) {
-  await page.click(`${panel} .add-btn`);
-  await page.waitForSelector(`${panel} .add-form select`);
-  await page.waitForFunction(p => document.querySelectorAll(`${p} .add-form select option`).length > 5, panel);
-  await page.selectOption(`${panel} .add-form > .form-row select`, what);
+// Add a layer from the Add layers page: what = "assets|Vehicle" (an asset class tile) or a source key ("transactions", "tasks")
+const TILE = { transactions: 'Purchases', tasks: 'Tasks', bills: 'Bills' };
+async function addLayer(what, name, conds = []) {
+  await openLayers();
+  await page.click('#layersPanel .add-btn');
+  await page.waitForSelector('dialog.add-page .ap-tile');
+  const [src, cls] = what.split('|');
+  await page.click(`.add-page button[aria-label="New ${cls || TILE[src]} layer"]`);
+  await page.waitForSelector('.add-page .ap-form');
   for (const [field, op, value] of conds) {
-    await page.click(`${panel} .add-form button:has-text("Add condition")`);
-    const row = page.locator(`${panel} .add-form .cond`).last();
+    await page.click('.add-page .ap-form button:has-text("Add condition")');
+    const row = page.locator('.add-page .ap-form .cond').last();
     await row.locator('select').nth(0).selectOption(field);
     await row.locator('select').nth(1).selectOption(op);
     if (value != null) { await row.locator('input').fill(value); await row.locator('input').press('Tab'); }
   }
-  if (name) await page.fill(`${panel} .add-form input[aria-label="Layer name"]`, name);
-  await page.click(`${panel} .add-form button[type=submit]`);
-  await page.waitForSelector(`${panel} .add-form`, { state: 'detached' });
+  if (name) await page.fill('#apName', name);
+  await page.click('.add-page .ap-form button[type=submit]');
+  await page.waitForSelector('dialog.add-page', { state: 'detached' });
 }
 
 try {
@@ -56,14 +59,14 @@ try {
   await shot('1-empty');
 
   // ── Layers: add by asset class → auto-grouped by class
-  await addLayer('#layersPanel', 'assets|Vehicle');
-  await addLayer('#layersPanel', 'assets|Furniture');
-  await addLayer('#layersPanel', 'transactions', 'Purchases');
+  await addLayer('assets|Vehicle');
+  await addLayer('assets|Furniture');
+  await addLayer('transactions', 'Purchases');
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Purchases")');
   const groups = await page.$$eval('#layersPanel .group-name', l => l.map(x => x.textContent));
   ok(groups.join(',') === 'Vehicle,Furniture,Money', `groups: asset classes first, then the rest: ${groups.join(', ')}`);
-  ok((await text('#layersPanel h3.layer-head')).includes('Assets by class'), 'asset layers sit under "Assets by class"');
+  ok((await text('#layersPanel h3.layer-head')).includes('Assets'), 'asset layers sit under "Assets"');
   const saved = fixtures.map_sets.filter(r => r.kind === 'layer');
   ok(saved.length === 3 && saved[0].definition.source === 'assets' && saved[0].definition.where[0].value === 'Vehicle', 'layers are saved in map_sets with source + condition');
   await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row')].every(r => r.querySelector('.layer-n')?.textContent !== ''));
@@ -124,14 +127,16 @@ try {
   // ── saved views
   await page.uncheck('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
   await saveSet('#layersPanel', 'ZZ Car only');
-  ok(await page.$eval('#layersPanel .pick-sel', s => s.selectedOptions[0].textContent) === 'ZZ Car only', 'the new view is the one shown in the picker');
+  ok(await page.$eval('#layersPanel .pick-sel', s => s.selectedOptions[0].textContent) === 'ZZ Car only', 'the new workspace is the one shown in the picker');
+  const ws = fixtures.map_sets.find(r => r.kind === 'workspace' && r.name === 'ZZ Car only');
+  ok(ws?.definition.camera && ws.definition.basemap && ws.definition.layers.length === 2, `a workspace keeps the layers that are on, the camera and the basemap: ${JSON.stringify(ws?.definition).slice(0, 120)}`);
   await page.check('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
   await page.waitForSelector('#layersPanel .pick-dot');
   ok(true, 'a dot marks the view as changed since it was saved');
   await page.selectOption('#layersPanel .pick-sel', '');
   await page.selectOption('#layersPanel .pick-sel', { label: 'ZZ Car only' });
   ok(!(await page.isChecked('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]')) && await page.isChecked('#layersPanel .layer-row:has-text("Vehicle") input[type=checkbox]'),
-    'a saved view turns exactly its layers on');
+    'a saved workspace turns exactly its layers on');
   await page.check('#layersPanel .layer-row:has-text("Furniture") input[type=checkbox]');
 
   // ── popup: the Jetta and the couch are at the same spot → arrows page through them
@@ -174,39 +179,39 @@ try {
   await page.click('.record-head .rp-close');
   await page.keyboard.press('Escape');
 
-  // ── Work panel: work layer = tasks where Activity is Repair AND Asset is ZZ Jetta
-  await openWork();
-  await page.waitForSelector('#pagePanel .lp-bar:has-text("Work")');
-  ok(/No work layers yet/.test(await text('#pagePanel')), 'Work starts with no work layers');
-  await addLayer('#pagePanel', 'tasks', 'ZZ Jetta repairs', [['activity.name', 'eq', 'Repair'], ['asset.item', 'eq', 'ZZ Jetta']]);
-  await page.waitForSelector('#pagePanel .layer-row:has-text("ZZ Jetta repairs")');
+  // ── work layers live in the same panel: tasks where Activity is Repair AND Asset is ZZ Jetta
+  await addLayer('tasks', 'ZZ Jetta repairs', [['activity.name', 'eq', 'Repair'], ['asset.item', 'eq', 'ZZ Jetta']]);
+  await page.waitForSelector('#layersPanel .layer-row:has-text("ZZ Jetta repairs")');
   const q = calls.filter(c => c.path.endsWith('/todos') && c.query['activity.name']).pop();
   ok(q && q.query['activity.name'] === 'ilike.Repair' && q.query['asset.item'] === 'ilike.ZZ Jetta' && /activity:activities!inner/.test(q.query.select),
     `conditions become filters (AND, embedded → inner): ${JSON.stringify(q?.query).slice(0, 160)}`);
-  await page.waitForFunction(() => [...document.querySelectorAll('#pagePanel .layer-row')].find(r => r.textContent.includes('ZZ Jetta repairs'))?.querySelector('.layer-n')?.textContent === '1');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row')].find(r => r.textContent.includes('ZZ Jetta repairs'))?.querySelector('.layer-n')?.textContent === '1');
   ok(true, 'the work layer finds the one task');
   ok(fixtures.map_sets.some(r => r.kind === 'work_layer' && r.definition.where.length === 2), 'work layer saved (kind work_layer)');
-  await addLayer('#pagePanel', 'bills', 'ZZ Bills due');
-  await page.waitForSelector('#pagePanel .layer-row:has-text("ZZ Bills due") .swatch.table-only');
+  await addLayer('bills', 'ZZ Bills due');
+  await page.waitForSelector('#layersPanel .layer-row:has-text("ZZ Bills due") .swatch.table-only');
   ok(true, 'a record type with no location is a table-only work layer');
-  ok((await text('#pagePanel .layer-row:has-text("ZZ Jetta repairs") .layer-sub')) === 'Tasks where Activity is Repair and Asset is ZZ Jetta', 'each work layer says what it shows');
-  ok(await page.isChecked('#pagePanel .show-all input'), '"Show on the map" is ticked when every work layer is on');
-  await saveSet('#pagePanel', 'ZZ Acworth projects');
-  ok(fixtures.map_sets.some(r => r.kind === 'workspace' && r.definition.layers.length === 2), 'workspace saves the work layers that are on');
-  ok((await page.$$('#pagePanel .tiles .tile')).length === 0, 'no module tiles in Work (the OTTO menu has them)');
-  await page.click('#pagePanel .layer-row:has-text("ZZ Bills due") .more-btn');
+  ok((await page.$$eval('#layersPanel h3.layer-head', l => l.map(x => x.firstChild.textContent))).join(',') === 'Assets,Map layers,Work layers', 'one panel: Assets, Map layers, Work layers');
+  ok((await text('#layersPanel .layer-row:has-text("ZZ Jetta repairs") .layer-sub')) === 'Tasks where Activity is Repair and Asset is ZZ Jetta', 'each work layer says what it shows');
+  await saveSet('#layersPanel', 'ZZ Acworth projects');
+  const ws2 = fixtures.map_sets.find(r => r.kind === 'workspace' && r.name === 'ZZ Acworth projects');
+  ok(ws2 && ws2.definition.layers.length === 5, `a workspace keeps map and work layers together: ${ws2?.definition.layers.length}`);
+  await page.click('#layersPanel .layer-row:has-text("ZZ Bills due") .more-btn');
   await page.keyboard.press('ArrowDown');
   ok(await page.evaluate(() => document.activeElement?.textContent) === 'Remove layer', 'arrow keys move through a layer\'s ⋯ menu');
   await scan('work-menu');
   await page.keyboard.press('Escape');
-  ok(await page.$('#pagePanel .pop-menu') === null && await page.evaluate(() => document.activeElement?.classList.contains('more-btn')), 'Escape closes the menu and returns focus');
+  ok(await page.$('#layersPanel .pop-menu') === null && await page.evaluate(() => document.activeElement?.classList.contains('more-btn')), 'Escape closes the menu and returns focus');
   await scan('work');
   await shot('6-work');
 
   // ── attribute table: table-only layer, then a map layer with "Map extent"
-  await page.click('#pagePanel .layer-row:has-text("ZZ Bills due") .more-btn');
-  await page.click('#pagePanel [role=menuitem]:has-text("Attribute table")');
+  await page.click('#layersPanel .layer-row:has-text("ZZ Bills due") .more-btn');
+  await page.click('#layersPanel [role=menuitem]:has-text("Attribute table")');
   await page.waitForSelector('#attrTable:not([hidden]) tbody tr');
+  const tabNames = await page.$$eval('#attrTable [role=tab]', t => t.map(x => x.textContent));
+  ok(tabNames[0] === 'Tasks' && tabNames[1] === 'Projects' && tabNames.includes('ZZ Bills due') && tabNames.includes('Vehicle'), `table tabs: Tasks, Projects, then each layer that is on: ${tabNames.join(', ')}`);
+  ok(await page.getAttribute('#attrTable [role=tab]:has-text("ZZ Bills due")', 'aria-selected') === 'true', 'the layer asked for is the open tab');
   ok((await text('#attrTable')).includes('ZZ Rent') && (await text('#attrTable')).includes('No location: table only'), 'attribute table for a layer with no location');
   // GIS table behaviours: sort, move columns, select
   const heads = () => page.$$eval('#attrTable thead th[data-col] .sort', b => b.map(x => x.textContent.replace(/[▲▼]/g, '')));
@@ -228,10 +233,29 @@ try {
   const h1 = await heads();
   ok(h1[0] === h0[1] && h1[1] === h0[0], `Alt + → moves a column: ${h1.slice(0, 3).join(', ')}`);
   ok(await page.evaluate(() => document.activeElement?.closest('th')?.dataset.col) === (await page.getAttribute('#attrTable thead th[data-col] >> nth=1', 'data-col')), 'focus stays on the moved column');
-  const gripAt = await page.$eval('#attrTable thead th[data-col] >> nth=1', e => { const g = e.querySelector('.col-grip').getBoundingClientRect(); return { x: g.x + g.width / 2, y: g.y + g.height / 2 }; });
+  ok(await page.$('#attrTable .col-grip') === null, 'no grip dots on the headers');
+  const from = await page.$eval('#attrTable thead th[data-col] >> nth=1', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   const dest = await page.$eval('#attrTable thead th[data-col] >> nth=0', e => { const r = e.getBoundingClientRect(); return { x: r.x + 8, y: r.y + r.height / 2 }; });
-  await page.mouse.move(gripAt.x, gripAt.y); await page.mouse.down(); await page.mouse.move(dest.x, dest.y, { steps: 5 }); await page.mouse.up();
-  ok((await heads()).join() === h0.join(), 'dragging a header grip moves the column back');
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(dest.x, dest.y, { steps: 6 }); await page.mouse.up();
+  ok((await heads()).join() === h0.join(), 'dragging a header sideways moves the column back');
+  ok(await page.getAttribute('#attrTable thead th[data-col] >> nth=0', 'aria-sort') === 'none', 'a drag does not sort');
+  // Columns: hide one
+  await page.click('#attrTable button[data-cols]');
+  await page.waitForSelector('.cols-menu');
+  const hideLabel = h0[2];
+  await page.uncheck(`.cols-menu input[aria-label="Show ${hideLabel}"]`);
+  ok(!(await heads()).includes(hideLabel), `Columns hides a column: ${hideLabel}`);
+  await scan('columns-menu');
+  await page.check(`.cols-menu input[aria-label="Show ${hideLabel}"]`);
+  ok((await heads()).includes(hideLabel), 'and shows it again');
+  await page.keyboard.press('Escape');
+  ok(await page.$('.cols-menu') === null, 'Escape closes Columns');
+  // height: the bar on top (arrow keys too)
+  const h1px = await page.$eval('#attrTable', e => e.getBoundingClientRect().height);
+  await page.focus('#attrTable .attr-resize');
+  await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+  const h2px = await page.$eval('#attrTable', e => e.getBoundingClientRect().height);
+  ok(h2px > h1px + 60, `the table height can be changed: ${h1px} → ${h2px}`);
   await page.click(`#attrTable tbody tr:has-text("${n0[0]}") td >> nth=2`);
   ok(await page.getAttribute(`#attrTable tbody tr:has-text("${n0[0]}")`, 'aria-selected') === 'true' && /1 selected/.test(await text('#attrTable .count')), 'a row tap selects it');
   await page.click(`#attrTable tbody tr:has-text("${n0[1]}") td >> nth=2`, { modifiers: ['Shift'] });
@@ -248,7 +272,7 @@ try {
   await page.waitForSelector('.record-title:has-text("ZZ Rent")');
   ok(true, "a row's Open button opens its record");
   await page.click('.record-head .rp-close');
-  await page.selectOption('#attrTable select', { label: 'Purchases' });
+  await page.click('#attrTable [role=tab]:has-text("Purchases")');
   await page.waitForSelector('#attrTable tbody tr:has-text("ZZ Market Basket")');
   await page.check('#attrExtent');
   await page.evaluate(() => window.__ottoMap.jumpTo({ center: [-71.5, 43.5], zoom: 14 }));
@@ -275,10 +299,16 @@ try {
 
   // reload: layers come back from the database, the on/off choice per device
   await page.reload();
-  await page.waitForSelector('#layersPanel .layer-row, #pagePanel .layer-row');
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Vehicle")');
-  ok((await page.$$('#layersPanel .layer-row')).length === 2, 'layers are kept across reloads');
+  ok((await page.$$('#layersPanel .layer-row')).length === 4, 'layers are kept across reloads');
+  // the Tasks tab reads every open task (not a layer)
+  await page.click('#sideRail button[aria-label="Attribute table"]');
+  await page.click('#attrTable [role=tab]:has-text("Tasks")');
+  await page.waitForSelector('#attrTable tbody tr');
+  ok(calls.some(c => c.path.endsWith('/todos') && c.query.status === 'ilike.open' && /projects!todos_project_id_fkey/.test(c.query.select)), 'the Tasks tab reads the open tasks');
+  await scan('table-tasks');
+  await shot('8-tasks-tab');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) {
   ok(false, 'crashed: ' + e.message.split('\n')[0]);

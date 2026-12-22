@@ -9,7 +9,7 @@ Otto, built around the map. Since Dec 20 it is the only version (the old one-fil
 - **App:** `index.html` + plain ES modules, no build step. MapLibre GL 5.24.0 from unpkg, OpenFreeMap / Esri basemaps.
 - **Build:** `APP_BUILD` in `js/config.js` (`next-YYYY-MM-DD.N`).
 - **Design tokens** (since next-2026-12-20.3): `css/tokens.css` is Samuel's OTTO design tokens v0.1. `otto.css` uses only its
-  semantic tokens (its old names are aliases). Light / dark / match device and six accents (blue default) in Settings › Appearance
+  semantic tokens (its old names are aliases). Light / dark / match device and 14 accents (blue default) in Settings › Appearance and the account card
   (`js/theme.js`, saved in localStorage, applied before first paint). Map: the 8 `--layer-*` colours, yellow `--map-select`,
   halos follow the basemap; with no basemap chosen the map follows the theme.
 
@@ -19,9 +19,9 @@ Otto, built around the map. Since Dec 20 it is the only version (the old one-fil
 ├ side panel ┬──────────────────────── THE MAP ──────────────────────────────────────────────────┬ record panel ┤
 │ Layers ‹   │ ╭────────╮                                                                        │ fields       │
 │ [view ▾] ⋯ │ │Layers  │  ← the button panel floats on the map, beside the open side panel       │ show on map  │
-│ 2 of 5 on  │ │Work    │                                                                        │ linked       │
-│ ▾ Vehicle  │ │Basemaps│                                                                        │ (flush right)│
-│  ☑ ● Jetta │ │Locate… │                                                                        │              │
+│ 2 of 5 on  │ │Ask Otto│                                                                        │ linked       │
+│ ▾ Vehicle  │ │3D Table│                                                                        │ (flush right)│
+│  ☑ ● Jetta │ │AR ◎ ⌖  │                                                                        │              │
 │ (flush)    ├─╰────────╯── attribute table (flush to the bottom) ───────────────────────────────┤              │
 └────────────┴───────────────────────────────────────────────────────────────────────────────────┴──────────────┘
 ```
@@ -56,6 +56,20 @@ Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
 - **Admin**: Import (new asset types by import only: CSV/GeoJSON, guessed column types, the other columns become the type's
   fields), Activities (matrix: activities down, asset classes across, default months), Automations (schedule → makes tasks;
   field calculation → sets a field from a formula; on/off, last/next run, Run now, history linking what each run made), Import history (Undo).
+**Since next-2026-12-21.2 (Samuel's walkthrough, Dec 21):**
+- **One Layers panel** for map and work layers (sections Assets / Map layers / Work layers, Collapse all). **Add layer** opens
+  a page organised by asset class, then Places, People, Money, Plan, Docs, Body, Work (`js/ui/addlayer.js`); there is no
+  all-assets layer to add. **Workspaces** save how the map is arranged: layers that are on (both kinds), camera, basemap, 3D.
+- **Button panel:** Layers, Ask Otto, 3D, Table, AR, then small Basemaps and Locate; no Fit all. **Map search** floats on the
+  map (adds features of layers that are on); the header search stays on other modules.
+- **Ask Otto** (`js/ui/chat.js`): chat panel over `otto-chat` (streamed, actions with Undo). **AR** (`js/ui/ar.js`): camera +
+  compass + GPS labels for nearby features (500 ft / ½ mi / 2 mi), with a nearest list.
+- **Terrain:** AWS Terrarium DEM: hillshade on light / dark; in 3D real terrain on every basemap (imagery draped) and sky.
+- **Attribute table:** tabs (Tasks, Projects, each layer that is on), drag the top bar to resize, drag headers (no grips),
+  **Columns** menu (show / hide / reorder; `js/ui/columns.js`), also on every module table.
+- **Record panel:** hairlines in Details, Work as a task list, asset photo in the header (Add / Change photo → bucket
+  `closet`, `assets.attributes.photo_path`), edge resize by drag or ←/→, iPhone bottom sheet with a drag bar.
+- **Account icon** opens a small card (theme, accent, All settings, Sign out).
 iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · half · full), records open full screen.
 
 ## Files
@@ -65,7 +79,12 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/main.js` | Shell + router. Routes: `#/<module>/<page>[/<entity>:<id>]`. Back = one level up the address. |
 | `js/sources.js` | Record sources a layer can show (assets, tasks, transactions, visits, places, people, apartments, trips, flights, zones; table-only bills, subscriptions, projects…): table, select, fields, filters → PostgREST query. |
 | `js/map.js` | The map: layers from `map_sets` + `sources.js`, symbols, stacked-feature click, highlight, locate, fit, 2D↔3D, saved camera. |
-| `js/ui/layerpanel.js` | The shared left panel for Layers and Work: add form, condition editor, style editor, saved views / workspaces. |
+| `js/ui/layerpanel.js` | The Layers panel (map + work layers): condition editor, style editor, workspace picker, Collapse all. |
+| `js/ui/addlayer.js` | Add layers page: tiles by asset class and source, tick existing layers, New layer form. |
+| `js/ui/columns.js` | Column order / hidden columns per table, header drag, the Columns menu. |
+| `js/ui/chat.js` | Ask Otto chat panel (otto-chat, streamed, Undo). |
+| `js/ui/ar.js` | AR view: camera, compass, GPS, nearby feature labels. |
+| `js/ui/account.js` | Account card: theme, accent, All settings, Sign out. |
 | `js/ui/popup.js` | Map popup with the pager for stacked points. |
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
@@ -77,7 +96,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map: sort, column reorder, selection set, zoom to selected. |
 | `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, finishing an OAuth bank's return. |
 | `js/theme.js` | Light / dark / device theme and accent (design tokens). |
-| `js/ui/search.js` | Header search: records across eight sources + addresses (Nominatim). `/` focuses it. |
+| `js/ui/search.js` | Header search and the map search (adds an "On the map" group): records across eight sources + addresses (Nominatim). `/` focuses it. |
 | `js/ui/signin.js` | Sign in / create the account. |
 
 ## First run
@@ -90,8 +109,8 @@ next/tests/setup.sh                 # once: MapLibre + axe-core into tests/.cach
 node next/tests/run.mjs             # everything, phone and desktop (or: run.mjs bank gis)
 node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
-node next/tests/rail_test.mjs       # button panel, Layers / Work one at a time, module menu, full-page modules (WIDE=1 too)
-node next/tests/gis_test.mjs        # layers, style, saved views, stacked popup, record swap, work layers, workspaces, attribute table (WIDE=1 too)
+node next/tests/rail_test.mjs       # button panel, map search, Add layers page, Ask Otto, AR, account card, module menu, full-page modules (WIDE=1 too)
+node next/tests/gis_test.mjs        # layers, style, workspaces, stacked popup, record swap, work layers, table tabs / Columns / resize (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)

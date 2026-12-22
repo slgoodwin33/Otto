@@ -2,7 +2,7 @@
  * Not wired into the app yet; the build picks this up once Samuel approves.
  *
  * How to use
- *   <html data-theme="light|dark" data-accent="blue|teal|green|amber|violet|rose">
+ *   <html data-theme="light|dark" data-accent="blue|teal|green|amber|violet|rose|indigo|sky|red|orange|fuchsia|lime|brown|slate">
  *   No data-theme = follow the device setting. No data-accent = blue.
  *   The theme attribute also works on any element (a panel, a preview card).
  *   Components use only the semantic tokens (--bg-*, --text-*, --border-*,
@@ -120,6 +120,14 @@
 [data-accent="amber"] { --_acc-l: #B45309; --_acc-l-hover: #934307; --_acc-l-on: #FFFFFF; --_acc-d: #F2B54A; --_acc-d-hover: #F6C66E; --_acc-d-on: #2A1A02; }
 [data-accent="violet"] { --_acc-l: #6D4AE0; --_acc-l-hover: #5936C7; --_acc-l-on: #FFFFFF; --_acc-d: #A992FF; --_acc-d-hover: #BDABFF; --_acc-d-on: #170D33; }
 [data-accent="rose"] { --_acc-l: #C0265A; --_acc-l-hover: #A11D4A; --_acc-l-on: #FFFFFF; --_acc-d: #FF85A8; --_acc-d-hover: #FFA1BC; --_acc-d-on: #2E0816; }
+[data-accent="indigo"] { --_acc-l: #4338CA; --_acc-l-hover: #3730A3; --_acc-l-on: #FFFFFF; --_acc-d: #8B93FF; --_acc-d-hover: #A5ABFF; --_acc-d-on: #0F1030; }
+[data-accent="sky"] { --_acc-l: #0369A1; --_acc-l-hover: #075985; --_acc-l-on: #FFFFFF; --_acc-d: #5CC3F5; --_acc-d-hover: #7FD0F8; --_acc-d-on: #03202E; }
+[data-accent="red"] { --_acc-l: #C42B2B; --_acc-l-hover: #A32222; --_acc-l-on: #FFFFFF; --_acc-d: #FF8A80; --_acc-d-hover: #FFA59D; --_acc-d-on: #2E0606; }
+[data-accent="orange"] { --_acc-l: #C2410C; --_acc-l-hover: #9A3412; --_acc-l-on: #FFFFFF; --_acc-d: #FF9F5A; --_acc-d-hover: #FFB37D; --_acc-d-on: #2B1203; }
+[data-accent="fuchsia"] { --_acc-l: #A21CAF; --_acc-l-hover: #86198F; --_acc-l-on: #FFFFFF; --_acc-d: #EE8BFF; --_acc-d-hover: #F3A8FF; --_acc-d-on: #2A0630; }
+[data-accent="lime"] { --_acc-l: #4D7C0F; --_acc-l-hover: #3F6212; --_acc-l-on: #FFFFFF; --_acc-d: #A3D65C; --_acc-d-hover: #B6E07D; --_acc-d-on: #142306; }
+[data-accent="brown"] { --_acc-l: #8A4B26; --_acc-l-hover: #6F3C1E; --_acc-l-on: #FFFFFF; --_acc-d: #D9A27A; --_acc-d-hover: #E2B593; --_acc-d-on: #24130A; }
+[data-accent="slate"] { --_acc-l: #475569; --_acc-l-hover: #334155; --_acc-l-on: #FFFFFF; --_acc-d: #A7B4C6; --_acc-d-hover: #BCC7D5; --_acc-d-on: #0F172A; }
 
 /* ---- Light (default) ---- */
 :root, [data-theme="light"] {
