@@ -50,7 +50,7 @@ export const SOURCES = {
   },
   people: {
     label: 'People', group: 'People', entity: 'person', table: 'people', title: 'name',
-    select: 'id,code,name,relationship,category,phone,email,birthday,last_seen_on,location:locations(name,lat,lng)', order: 'name.asc',
+    select: 'id,code,name,relationship,category,phone,phone_office,email,birthday,last_seen_on,location:locations(name,lat,lng)', order: 'name.asc',
     lat: 'location.lat', lng: 'location.lng', sub: r => r.relationship || '',
     fields: [F('name', 'Name'), F('relationship', 'Relationship'), F('category', 'Circle', 'choice'), F('birthday', 'Birthday', 'date'),
       F('last_seen_on', 'Last seen', 'date')]

@@ -21,8 +21,12 @@ const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attribute
 const BASE = { asset: 'assets', visit: 'visits', bill: 'recurring_bills' };
 const KIND_LABEL = { asset: 'Asset', task: 'Task' };
 
+// Phone fields (Samuel, Dec 22: office and cell split): their own labels, and a tap calls.
+const PHONES = { phone: 'Cell', phone_office: 'Office', phone_secondary: 'Other phone' };
+const label = k => PHONES[k] || humanize(k);
 function value(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
+  if (k in PHONES) return h('a', { href: `tel:${String(v).replace(/[^\d+]/g, '')}` }, String(v));
   if (k.endsWith('_cents')) return money(v);
   if (/^(estimated_value|purchase_price)$/.test(k)) return money(Math.round(Number(v) * 100));
   if (/_(on|date)$|^birthday$|^last_made$/.test(k)) return date(v);
@@ -40,7 +44,7 @@ export function recordFields(entity, row) {
   for (const [k, v] of Object.entries(row)) {
     if (HIDDEN.has(k) || k === meta.title || k === 'code' || k.endsWith('_id') || /^(lat|lng|lon|location_lat|location_lon|location_lng)$/.test(k)) continue;
     const shown = entity === 'transaction' && k === 'amount_cents' ? amount(v) : value(k, v);
-    if (shown != null) out.push([humanize(k), shown]);
+    if (shown != null) out.push([label(k), shown]);
   }
   return out;
 }
@@ -170,7 +174,7 @@ async function historyTab(entity, id, row) {
   const items = (rows || []).map(c => h('li.hist',
     h('span.hist-when', dateTime(c.changed_at)),
     c.action === 'insert' ? h('span', 'Created') : h('dl.hist-changes', Object.entries(c.changes || {}).flatMap(([k, [a, b]]) =>
-      [h('dt', humanize(k)), h('dd', h('span.old', value(k, a) ?? '—'), ' → ', h('span.new', value(k, b) ?? '—'))]))));
+      [h('dt', label(k)), h('dd', h('span.old', value(k, a) ?? '—'), ' → ', h('span.new', value(k, b) ?? '—'))]))));
   if (row.created_at && !(rows || []).some(c => c.action === 'insert')) items.push(h('li.hist', h('span.hist-when', dateTime(row.created_at)), h('span', 'Created')));
   return [rows == null ? h('p.muted', 'History unavailable.') : null,
     items.length ? h('ul.history', items) : h('p.muted', 'No changes recorded yet. Changes are kept from Dec 20 on.')];

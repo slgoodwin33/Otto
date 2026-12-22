@@ -246,7 +246,16 @@ try {
   await page.goto('http://localhost:8765/index.html#/people');
   await page.waitForSelector('table.data tbody tr .avatar');
   ok((await text('table.data')).includes('zz.alex@example.com'), 'People opens on the contacts list');
+  const heads = await page.$$eval('table.data thead th', t => t.map(x => x.textContent));
+  ok(heads.includes('Cell') && heads.includes('Office'), `office and cell numbers have their own columns: ${heads.join(', ')}`);
+  ok(await page.$('table.data tbody a[href="tel:+19785550199"]') !== null, 'the office number is a tap-to-call link');
   await scan('contacts');
+  await page.click('table.data tbody tr');
+  await page.waitForSelector('dl.fields dt');
+  const dts = await page.$$eval('dl.fields dt', d => d.map(x => x.textContent));
+  ok(dts.includes('Cell') && dts.includes('Office'), `the record shows Cell and Office: ${dts.join(', ')}`);
+  await page.waitForTimeout(800);
+  await shot('08b-person');
   await page.goto('http://localhost:8765/index.html#/body/workouts');
   await page.waitForSelector('.empty:not([hidden])');
   ok((await text('.empty')).includes('No workouts yet'), 'empty tables explain themselves');

@@ -89,7 +89,7 @@ export const fixtures = {
   subscriptions: [{ id: 1, name: 'ZZ Music', amount_cents: 1199, cadence: 'monthly', next_charge_on: ago(-5), last_charge_on: ago(25), status: 'active' }],
   locations: [{ id: 1, code: 'LO-00001', name: 'ZZ Home', address: '1 Test St', lat: 42.5584, lng: -70.88, radius_m: 100 }],
   v_visits: [{ id: 21, code: 'VS-00021', place: 'ZZ Work', arrived_at: '2026-12-15T13:00:00Z', left_at: '2026-12-15T21:00:00Z', minutes: 480, status: 'confirmed', source: 'owntracks', lat: 42.549, lon: -70.877 }],
-  people: [{ id: 1, code: 'PE-00001', name: 'ZZ Alex Rivera', relationship: 'Friend', category: 'friend', phone: '+1 978 555 0101', email: 'zz.alex@example.com', birthday: null, last_seen_on: null, location: null }],
+  people: [{ id: 1, code: 'PE-00001', name: 'ZZ Alex Rivera', relationship: 'Friend', category: 'friend', phone: '+1 978 555 0101', phone_office: '+1 978 555 0199', email: 'zz.alex@example.com', birthday: null, last_seen_on: null, location: null }],
   documents: [{ id: 1, name: 'ZZ Jetta title', kind: 'title', issuer: 'ZZ RMV', issued_on: null, expires_on: null, tags: [], asset_id: 1, file_path: null }],
   models: [{ id: 9, code: 'MD-00009', asset_id: 3, name: 'ZZ Guitar model', file_path: 'u1/asset-3/zz-guitar.glb', file_bytes: 2048, file_type: 'glb',
     created_at: '2026-12-17T20:00:00Z', asset: { item: 'ZZ Guitar' } }],

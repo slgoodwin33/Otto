@@ -173,9 +173,9 @@ export const MODULES = [
     key: 'people', label: 'People',
     pages: [
       { key: 'people', label: 'Contacts', kind: 'table', entity: 'person', table: 'people', avatar: 'name',
-        select: 'id,code,name,relationship,category,phone,email,birthday,last_seen_on', order: 'name.asc',
-        search: ['name', 'relationship', 'email', 'phone'],
-        columns: [T('name', 'Name'), T('relationship', 'Relationship'), T('category', 'Circle', 'badge'), T('phone', 'Phone', 'tel'), T('email', 'Email', 'email'),
+        select: 'id,code,name,relationship,category,phone,phone_office,email,birthday,last_seen_on', order: 'name.asc',
+        search: ['name', 'relationship', 'email', 'phone', 'phone_office'],
+        columns: [T('name', 'Name'), T('relationship', 'Relationship'), T('category', 'Circle', 'badge'), T('phone', 'Cell', 'tel'), T('phone_office', 'Office', 'tel'), T('email', 'Email', 'email'),
           T('birthday', 'Birthday', 'date'), T('last_seen_on', 'Last seen', 'date')] },
       { key: 'interactions', label: 'Interactions', kind: 'table', entity: 'interaction', table: 'interactions',
         select: 'id,happened_on,kind,notes,person:people(name)', order: 'happened_on.desc',
