@@ -232,7 +232,7 @@ async function boot() {
     const isIn = signedIn();
     if (isIn !== wasIn) {
       wasIn = isIn;
-      if (isIn) { await M.loadCatalog(); loadCars(); toast(`Signed in as ${currentUser()?.email || 'you'}`); autoSync(() => M.refresh()); }
+      if (isIn) { await M.loadCatalog(); loadCars(); toast(`Signed in as ${currentUser()?.email || 'you'}`); autoSync({ login: true }); }
       else M.clearData();
       current = { mod: null, page: null, rec: null };
       route();
@@ -247,8 +247,10 @@ async function boot() {
     clear($('#map'), h('p.map-error', `The map could not start: ${e.message}`));
   }
   route();
-  if (signedIn()) resumeBankLink(() => route());   // back from a bank's own sign-in page (Plaid OAuth)
-  if (signedIn()) autoSync(() => { M.refresh(); if (current.mod?.key === 'money') { current = { mod: null, page: null, rec: null }; route(); } });
+  const resumed = signedIn() && await resumeBankLink(() => route());   // back from a bank's own sign-in page (Plaid OAuth)
+  window.addEventListener('otto:synced', e => { if (e.detail.changed) M.refresh(); });   // new purchases reach the map
+  if (!resumed) autoSync();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) autoSync(); });   // the iPhone app coming back
 }
 
 boot();

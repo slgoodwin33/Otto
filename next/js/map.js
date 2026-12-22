@@ -225,18 +225,6 @@ export function fitKeys(keys) {
   if (any) map.fitBounds(b, { padding: viewPadding(60), maxZoom: 16, duration: 700 });
   return any;
 }
-// From a module page: go to the map, turn the layer on, fit once its features have loaded (Samuel, Dec 21: the Map button did nothing)
-export function showLayer(key) {
-  if (document.body.dataset.view !== 'map') location.hash = '#/map/layers';
-  ensureLayers([key]);
-  const t0 = Date.now();
-  const tick = () => {
-    map?.resize();
-    if (featuresOf(key)?.length && fitKeys([key])) return;
-    if (Date.now() - t0 < 8000) setTimeout(tick, 150);
-  };
-  setTimeout(tick, 120);
-}
 export function fitAll() { return fitKeys([...enabled]); }
 export function fitGeometry(g) {
   if (!map || !g) return;

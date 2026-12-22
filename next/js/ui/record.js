@@ -11,6 +11,8 @@ import { select, downloadBlob, uploadFile, update } from '../api.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
+import { amount } from './amount.js';
+import { accountDetails } from './money.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -37,7 +39,7 @@ export function recordFields(entity, row) {
   const out = [];
   for (const [k, v] of Object.entries(row)) {
     if (HIDDEN.has(k) || k === meta.title || k === 'code' || k.endsWith('_id') || /^(lat|lng|lon|location_lat|location_lon|location_lng)$/.test(k)) continue;
-    const shown = value(k, v);
+    const shown = entity === 'transaction' && k === 'amount_cents' ? amount(v) : value(k, v);
     if (shown != null) out.push([humanize(k), shown]);
   }
   return out;
@@ -227,7 +229,8 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const quick3d = h('span.quick3d');
   const n = ++tabSeq;
   const tabs = [
-    { key: 'details', label: 'Details', load: () => [
+    { key: 'details', label: 'Details', load: async () => [
+      entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
       h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),
         h('dl.fields', [...own, ...extraAttrs.map(([k, v]) => [humanize(k), v])].flatMap(([k, v]) =>

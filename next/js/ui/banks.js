@@ -4,12 +4,51 @@
 // OAuth banks (Discover…) leave for their own site and come back to Otto with ?oauth_state_id=…;
 // resumeBankLink() picks Plaid Link up again from there.
 import { h, clear, toast, icon } from '../util.js';
-import { select, callFunction } from '../api.js';
+import { select, callFunction, signedIn } from '../api.js';
 
 const PENDING = 'otto.next.plaidPending';
 const PLAID_JS = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
-const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000);
+export const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000);
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+
+// ───────────── sync ─────────────
+// One sync at a time, whoever asks. When it is done, 'otto:synced' tells the open page (detail.changed = rows touched).
+let syncing = null;
+export function syncBanks() {
+  syncing ||= callFunction('plaid-sync', {}).then(r => {
+    const results = r.results || [], total = k => results.reduce((a, x) => a + (x[k] || 0), 0);
+    const out = { added: total('added'), changed: total('added') + total('modified') + total('removed'), bad: results.filter(x => !x.ok) };
+    window.dispatchEvent(new CustomEvent('otto:synced', { detail: out }));
+    return out;
+  }).finally(() => { syncing = null; });
+  return syncing;
+}
+/** Run fn after each sync for as long as el is on the page. */
+export function onSynced(el, fn) {
+  let seen = false;
+  const run = e => {
+    if (el.isConnected) seen = true; else if (seen) { window.removeEventListener('otto:synced', run); return; }
+    fn(e.detail);
+  };
+  window.addEventListener('otto:synced', run);
+  el.addEventListener('page:leave', () => window.removeEventListener('otto:synced', run));
+}
+// Sync on login (Samuel, Dec 22): right after signing in, and when Otto is opened or comes back with a saved sign-in and the
+// last sync is over 30 minutes old. Quiet unless something new came in or a bank needs him.
+const STALE = 30 * 60e3, RETRY = 5 * 60e3;
+let lastTry = 0;
+export async function autoSync({ login = false } = {}) {
+  if (!signedIn() || (!login && Date.now() - lastTry < RETRY)) return;
+  lastTry = Date.now();
+  try {
+    const { data } = await select('v_bank_connections', { select: 'last_synced_at' });
+    const last = Math.max(0, ...data.map(b => Date.parse(b.last_synced_at) || 0));
+    if (!data.length || (!login && Date.now() - last < STALE)) return;
+    const { added, bad } = await syncBanks();
+    if (bad.length) toast(`${bad.map(b => b.institution || 'A bank').join(', ')} didn't sync. See Money › Accounts.`, { error: true });
+    else if (added) toast(`${added} new transaction${added === 1 ? '' : 's'}`);
+  } catch (e) { console.warn('bank sync', e.message); }
+}
 
 let plaidLoading = null;
 function loadPlaid() {
@@ -24,7 +63,7 @@ function loadPlaid() {
 
 async function finish(publicToken, meta, itemId, onChange) {
   try {
-    const r = itemId ? await callFunction('plaid-sync', {})
+    const r = itemId ? await syncBanks()
       : await callFunction('plaid-exchange', { public_token: publicToken, institution_id: meta?.institution?.institution_id, institution_name: meta?.institution?.name });
     try { localStorage.removeItem(PENDING); } catch { /* ignore */ }
     toast(itemId ? 'Reconnected' : `Connected${r?.sync ? `. ${r.sync.added} transactions pulled in.` : ''}`);
@@ -62,23 +101,6 @@ export async function resumeBankLink(onChange) {
   return true;
 }
 
-// Sync the banks when Otto opens or he signs in (Samuel, Dec 21), at most every 30 minutes on this device.
-// Quiet unless something came in or a bank needs him; the daily 7 AM sync keeps running too.
-export async function autoSync(onNew) {
-  const KEY = 'otto.next.autoSync', last = Number(localStorage.getItem(KEY) || 0);
-  if (Date.now() - last < 30 * 60000) return;
-  localStorage.setItem(KEY, String(Date.now()));
-  try {
-    const { data } = await select('v_bank_connections', { select: 'item_id,status', order: 'created_at.asc' });
-    if (!data?.length) return;
-    const r = await callFunction('plaid-sync', {});
-    const added = (r.results || []).reduce((a, x) => a + (x.added || 0), 0);
-    const bad = (r.results || []).filter(x => !x.ok || x.status === 'login_required');
-    if (added) { toast(`${added} new transaction${added === 1 ? '' : 's'} from your bank`); onNew?.(); }
-    if (bad.length) toast('A bank needs you to log in again (Money › Accounts)', { error: true });
-  } catch { /* the Sync now button shows errors; opening Otto stays quiet */ }
-}
-
 export function bankCard(onChange) {
   const body = h('div.bank-list', h('p.muted', 'Loading banks…'));
   const status = h('span.bank-status', { role: 'status' });
@@ -86,10 +108,8 @@ export function bankCard(onChange) {
   const syncBtn = h('button.btn.ghost.sm', { type: 'button', hidden: true, onClick: async () => {
     syncBtn.disabled = true; status.textContent = 'Syncing…';
     try {
-      const r = await callFunction('plaid-sync', {});
-      const added = (r.results || []).reduce((a, x) => a + (x.added || 0), 0), bad = (r.results || []).filter(x => !x.ok);
+      const { added, bad } = await syncBanks();   // the page refreshes itself on 'otto:synced'
       status.textContent = bad.length ? bad[0].error : `${added} new transaction${added === 1 ? '' : 's'}`;
-      changed();
     } catch (e) { status.textContent = e.message; }
     finally { syncBtn.disabled = false; }
   } }, icon('bolt', 14), 'Sync now');
@@ -109,6 +129,7 @@ export function bankCard(onChange) {
     } catch (e) { clear(body, h('p.error', 'Could not load bank connections.'), h('p.muted.small', e.message)); }
   }
   load();
+  onSynced(body, load);
   return h('section.block.bank-card', { 'aria-labelledby': 'bankHead' },
     h('h3#bankHead', 'Banks'), body,
     h('div.row-actions', h('button.btn.primary.sm', { type: 'button', onClick: () => connectBank(null, changed, status) }, icon('plus', 14), 'Connect a bank'), syncBtn, status));

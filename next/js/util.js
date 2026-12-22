@@ -33,14 +33,6 @@ export function money(cents, { sign = false } = {}) {
   if (Number(cents) < 0) return '−' + s;
   return (sign && Number(cents) > 0 ? '+' : '') + s;
 }
-// Table cell class for an amount: money in is green; a charge is red, deeper the bigger it is (tokens --charge-1…4)
-export function moneyClass(cents) {
-  const n = Number(cents);
-  if (!n) return 'num';
-  if (n > 0) return 'num pos';
-  const a = -n;
-  return `num charge charge-${a < 2500 ? 1 : a < 10000 ? 2 : a < 50000 ? 3 : 4}`;
-}
 export function date(v, opts = { month: 'short', day: 'numeric', year: 'numeric' }) {
   if (!v) return '';
   const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + 'T12:00:00') : new Date(v);

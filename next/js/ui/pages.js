@@ -1,5 +1,5 @@
 // Page renderers for the page panel. Each returns a DOM node (and may load data into it).
-import { h, clear, money, moneyClass, date, dateTime, get, debounce, icon, localToday, toast } from '../util.js';
+import { h, clear, money, date, dateTime, get, debounce, icon, localToday, toast } from '../util.js';
 import { select, countRows, currentUser, signOut } from '../api.js';
 import { MODULES, ENTITIES } from '../modules.js';
 import * as M from '../map.js';
@@ -9,17 +9,19 @@ import { renderAdmin } from './admin.js';
 import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboards.js';
 import { layerPanel } from './layerpanel.js';
 import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
-import { bankCard } from './banks.js';
+import { onSynced } from './banks.js';
+import { moneyDash, accountsPage, takePreset } from './money.js';
+import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
     case 'overview': return overviewPage(mod, nav);
-    case 'dashboard': return renderDashboard(page.dash, nav);
+    case 'dashboard': return page.dash === 'money' ? moneyDash(nav) : renderDashboard(page.dash, nav);
     case 'today': return renderToday();
-    case 'accounts': return accountsPage(mod, page, nav);
-    case 'table': return tablePage(mod, page, nav);
+    case 'accounts': return accountsPage(mod, page, nav, tablePage);
+    case 'table': return tablePage(mod, page, nav, { preset: page.entity === 'transaction' ? takePreset() : null });
     case 'vehicle': return renderVehicle(mod, page, nav, tablePage);
     case 'layers': return h('div');   // the map: everything is in the Layers panel
     case 'settings': return settingsPage();
@@ -56,7 +58,8 @@ function cell(row, col) {
     if (col.negateFallback && v != null) v = -v;   // a linked payment is stored negative (money out)
   }
   switch (col.type) {
-    case 'money': return h('td.num', { class: moneyClass(v) }, money(v));
+    case 'money': return h('td.num', { class: Number(v) > 0 ? 'num pos' : 'num' }, money(v));
+    case 'charge': return h('td.num', { class: `num ${amountClass(v)}` }, money(v));   // a transaction: red by size
     case 'dollars': return h('td.num', v == null ? '' : money(Math.round(Number(v) * 100)));
     case 'count': return h('td.num', Array.isArray(v) ? String(v.length) : '');
     case 'num': return h('td.num', v == null ? '' : Number(v).toLocaleString());
@@ -75,8 +78,11 @@ function cell(row, col) {
 }
 
 // opts.fixed: extra PostgREST filters set by the page around the table (Accounts → its transactions).
+// opts.hide: filters (by key) the page around it already sets. opts.preset: { filter key: value } to start with.
+// page.filterBy: one filter or a list. type 'month' filters a date column to one month; nullLabel adds a "none" choice.
 function tablePage(mod, page, nav, opts = {}) {
-  const state = { q: '', order: page.order, filterVal: '', rows: [], total: null, offset: 0, fixed: opts.fixed || {} };
+  const state = { q: '', order: page.order, filters: { ...(opts.preset || {}) }, rows: [], total: null, offset: 0, fixed: opts.fixed || {} };
+  const filters = [page.filterBy || []].flat().filter(f => !opts.hide?.includes(f.key));
   const body = h('tbody');
   const countEl = h('span.count', { 'aria-live': 'polite' });
   const more = h('button.btn.ghost', { type: 'button', hidden: true, onClick: () => load(true) }, 'Load more');
@@ -92,7 +98,7 @@ function tablePage(mod, page, nav, opts = {}) {
     const cur = state.order.split(',')[0];
     clear(thead, h('tr', cols.map((col, i) => {
       const on = cur === `${col.key}.asc` || cur.startsWith(`${col.key}.desc`);
-      const th = h('th', { scope: 'col', dataset: { col: col.ckey }, class: ['money', 'num'].includes(col.type) ? 'num' : '',
+      const th = h('th', { scope: 'col', dataset: { col: col.ckey }, class: ['money', 'num', 'charge'].includes(col.type) ? 'num' : '',
         'aria-sort': on ? (cur.includes('.asc') ? 'ascending' : 'descending') : 'none' },
         h('button.sort', { type: 'button', title: 'Sort. Drag sideways (or Alt + arrow keys) to move the column.', onClick: () => sortBy(col),
           onKeydown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); const j = i + (e.key === 'ArrowLeft' ? -1 : 1); if (cols[j] && moveKey(colId, keyed, col.ckey, cols[j].ckey)) { redrawAll(); thead.querySelector(`th[data-col="${CSS.escape(col.ckey)}"] .sort`)?.focus(); } } } },
@@ -111,16 +117,27 @@ function tablePage(mod, page, nav, opts = {}) {
     load(false);
   }
 
+  // Everything the table is narrowed by right now: the page's own filter, the page around it, search and the pickers.
+  function conditions() {
+    const query = { ...(page.filter || {}), ...state.fixed };
+    const term = page.search?.length ? state.q.replace(/[(),*]/g, ' ').trim() : '';
+    if (term) query.or = `(${page.search.map(k => `${k}.ilike.*${term}*`).join(',')})`;
+    for (const f of filters) {
+      const v = state.filters[f.key];
+      if (!v) continue;
+      if (f.type === 'month') { const [y, m] = v.split('-').map(Number); query.and = `(${f.key}.gte.${v}-01,${f.key}.lte.${v}-${new Date(y, m, 0).getDate()})`; }
+      else query[f.key] = v === 'null' ? 'is.null' : `eq.${v}`;
+    }
+    return query;
+  }
+  const searched = () => !!(state.q.trim() || Object.values(state.filters).some(Boolean));   // narrowed by him: search or a picker
+  const narrowed = () => searched() || !!Object.keys(state.fixed).length;   // or by the page around it (one account, one car)
+
   let ctl;
   async function load(append) {
     ctl?.abort(); ctl = new AbortController();
     if (!append) state.offset = 0;
-    const query = { select: page.select, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...(page.filter || {}), ...state.fixed };
-    if (state.q && page.search?.length) {
-      const term = state.q.replace(/[(),*]/g, ' ').trim();
-      if (term) query.or = `(${page.search.map(k => `${k}.ilike.*${term}*`).join(',')})`;
-    }
-    if (state.filterVal && page.filterBy) query[page.filterBy.key] = `eq.${state.filterVal}`;
+    const query = { select: page.select, order: state.order, limit: PAGE_SIZE, offset: state.offset, ...conditions() };
     countEl.textContent = 'Loading…';
     try {
       const { data, total } = await select(page.table, query, { count: true, signal: ctl.signal });
@@ -157,7 +174,7 @@ function tablePage(mod, page, nav, opts = {}) {
     countEl.textContent = `${n.toLocaleString()} ${n === 1 ? 'row' : 'rows'}`;
     more.hidden = !(state.total != null && state.rows.length < state.total);
     emptyEl.hidden = state.rows.length > 0;
-    if (!state.rows.length) clear(emptyEl, state.q || state.filterVal
+    if (!state.rows.length) clear(emptyEl, searched()
       ? h('p', 'No rows match.')
       : h('p', `No ${page.label.toLowerCase()} yet.`));
   }
@@ -167,64 +184,72 @@ function tablePage(mod, page, nav, opts = {}) {
         onInput: debounce(e => { state.q = e.target.value; load(false); }, 250) })
     : null;
 
-  let filterSel = null;
-  if (page.filterBy && !opts.hideFilter) {
-    filterSel = h('select.filter', { 'aria-label': `Filter by ${page.filterBy.label}`,
-      onChange: e => { state.filterVal = e.target.value; load(false); } },
-      h('option', { value: '' }, `All ${page.filterBy.plural || page.filterBy.label.toLowerCase() + 's'}`),
-      (page.filterBy.values || []).map(v => h('option', { value: v }, v.replace(/_/g, ' '))));
-    if (page.filterBy.table) {
-      select(page.filterBy.table, { select: `id,${page.filterBy.title}`, order: `${page.filterBy.title}.asc` })
-        .then(({ data }) => data.forEach(r => filterSel.append(h('option', { value: r[page.filterBy.valueCol || 'id'] }, r[page.filterBy.title])))).catch(() => {});
+  const pickers = filters.map(f => {
+    const sel = h('select.filter', { 'aria-label': `Filter by ${f.label}`, onChange: e => { state.filters[f.key] = e.target.value; load(false); } },
+      h('option', { value: '' }, `All ${f.plural || f.label.toLowerCase() + 's'}`),
+      f.nullLabel ? h('option', { value: 'null' }, f.nullLabel) : null,
+      f.type === 'month' ? lastMonths(12).map(([v, l]) => h('option', { value: v }, l)) : (f.values || []).map(v => h('option', { value: v }, v.replace(/_/g, ' '))));
+    const settle = () => { if (state.filters[f.key]) sel.value = state.filters[f.key]; };
+    settle();
+    if (f.table) {
+      select(f.table, { select: `id,${f.title}`, order: `${f.title}.asc` })
+        .then(({ data }) => { data.forEach(r => sel.append(h('option', { value: r[f.valueCol || 'id'] }, r[f.title]))); settle(); }).catch(() => {});
     }
-  }
+    return sel;
+  });
 
-  const layer = M.getCatalog().find(l => l.entity === page.entity && l.spatial);
+  // The layer for these records with the fewest conditions of its own, so it holds the most of them.
+  const layer = M.getCatalog().filter(l => l.entity === page.entity && l.spatial).sort((a, b) => a.where.length - b.where.length)[0];
   drawHead();
   load(false);
-  const root = h('div.page.page-table',
+  const root = h('div.page.page-table', { dataset: { entity: page.entity || '' } },
     opts.noTitle || !page.above ? null : renderAbove(page.above),
-    h('div.toolbar', search, filterSel, h('span.spacer'), countEl, columnsButton(colId, keyed, redrawAll),
+    h('div.toolbar', search, pickers, h('span.spacer'), countEl, columnsButton(colId, keyed, redrawAll),
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
-        onClick: () => M.showLayer(layer.key) }, icon('map', 16), 'Map') : null),
+        onClick: e => showOnMap(e.currentTarget) }, icon('map', 16), 'Map') : null),
     h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
     emptyEl, more);
   root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
   root.reload = () => load(false);
+  if (page.entity === 'transaction') onSynced(root, r => { if (r.changed) load(false); });
+
+  // Go to the map with the layer on. A narrowed table (search, picker, one account) shows just its rows, in yellow.
+  async function showOnMap(btn) {
+    btn.disabled = true;
+    try {
+      if (!M.featuresOf(layer.key)?.length) await M.loadLayer(layer.key);
+      let feats = M.featuresOf(layer.key) || [];
+      const some = narrowed();
+      if (some) {
+        const ids = new Set();
+        for (let offset = 0; ; offset += 1000) {
+          const { data } = await select(page.table, { select: 'id', order: 'id.asc', limit: 1000, offset, ...conditions() });
+          data.forEach(r => ids.add(String(r.id)));
+          if (data.length < 1000) break;
+        }
+        feats = feats.filter(f => ids.has(String(f.id)));
+      }
+      if (!feats.length) { toast(some ? 'None of these have a location to show' : `Nothing in ${layer.title} has a location yet`); return; }
+      M.ensureLayers([layer.key]);
+      nav('#/map/layers');
+      setTimeout(() => {   // after the page has switched to the map
+        const shapes = feats.map(f => f.geometry);
+        M.getMap()?.resize();
+        if (some) M.highlight(shapes);
+        M.fitGeometries(shapes);
+      }, 120);
+      toast(`${layer.title}: ${feats.length.toLocaleString()} ${some ? 'of these ' : ''}on the map`);
+    } catch (e) { toast(`Could not open the map: ${e.message}`, { error: true }); }
+    finally { btn.disabled = false; }
+  }
   return root;
 }
 
+const lastMonths = n => Array.from({ length: n }, (_, i) => {
+  const [y, m] = localToday().split('-').map(Number), d = new Date(y, m - 1 - i, 15);
+  return [d.toLocaleDateString('en-CA').slice(0, 7), d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })];
+});
 const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
-
-// ───────────── Money › Accounts: account cards on top; one picks the transactions below ─────────────
-function accountsPage(mod, page, nav) {
-  const cards = h('div.acct-cards', { role: 'group', 'aria-label': 'Accounts' }, h('p.muted', 'Loading accounts…'));
-  const heading = h('h3', 'All transactions');
-  const tx = tablePage(mod, { ...page.tx, key: page.key }, nav, { hideFilter: true, noTitle: true });
-  let picked = null;
-  const pick = (a, btn) => {
-    picked = picked === a?.id ? null : a?.id ?? null;
-    cards.querySelectorAll('.acct-card').forEach(c => c.setAttribute('aria-pressed', String(c === btn && picked != null)));
-    heading.textContent = picked == null ? 'All transactions' : `Transactions · ${a.name}`;
-    tx.setFixed(picked == null ? {} : { account_id: `eq.${picked}` });
-  };
-  const loadCards = () => select('accounts', { select: 'id,code,name,institution,account_type,mask,current_balance_cents,balance_updated_at,status', order: 'status.asc,account_type.asc,name.asc' })
-    .then(({ data }) => {
-      if (!data.length) return clear(cards, h('p.muted', 'No accounts yet.'));
-      clear(cards, data.map(a => {
-        const btn = h('button.acct-card', { type: 'button', 'aria-pressed': 'false', class: a.status === 'closed' ? 'acct-card closed' : 'acct-card',
-          onClick: () => { pick(a, btn); nav(picked == null ? `#/${mod.key}/${page.key}` : `#/${mod.key}/${page.key}/account:${a.id}`); } },
-          h('span.acct-name', a.name),
-          h('span.acct-meta', [a.institution, a.account_type, a.mask ? `••${a.mask}` : null].filter(Boolean).join(' · ')),
-          h('span.acct-bal', money(a.current_balance_cents)),
-          h('span.acct-meta', a.status === 'closed' ? 'Closed' : a.balance_updated_at ? `Updated ${date(a.balance_updated_at, { month: 'short', day: 'numeric' })}` : ''));
-        return btn;
-      }));
-    }).catch(e => clear(cards, h('p.error', 'Could not load accounts.'), h('p.muted', e.message)));
-  loadCards();
-  return h('div.page.page-accounts', h('h2.page-title', 'Accounts'), h('p.muted.dash-sub', 'Pick an account to see its details and transactions.'),
-    cards, bankCard(() => { loadCards(); tx.reload?.(); }), heading, tx);
-}
 
 // ───────────── Layers panel (button panel › Layers) ─────────────
 // Map layers and work layers in one panel (Samuel, Dec 21), from public.map_sets.

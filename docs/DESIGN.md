@@ -22,7 +22,7 @@ same commit whenever you add a token or a component.
 | Borders | `--border-subtle` (dividers, hairlines), `--border-strong`, `--border-control` (inputs, checkboxes: 3:1) |
 | Accent (follows Settings) | `--accent`, `--accent-hover`, `--on-accent` (text on an accent fill), `--accent-soft` (tinted fill), `--focus-ring` |
 | Status | `--success`, `--warning`, `--danger`, `--info`, each with `-soft` for its tinted background |
-| Money out | `--charge-1…4`: a charge is red, deeper the bigger (under $25 / $100 / $500 / more). Use `moneyClass(cents)` from `util.js`; money in uses `--success` (`td.pos`) |
+| Transaction amounts | `--amount-charge-1…5`: a charge is red, darker the bigger (under $10 / $20 / $40 / $80 / more, the Spending map's steps). Use `amountClass(cents)` / `amount(cents)` from `js/ui/amount.js` (table column type `charge`); money in uses `--success` (`.pos`). Only transactions get the reds: a bill or a budget is not a charge |
 | Elevation | `--shadow-1` (cards), `--shadow-2` (floating controls), `--shadow-3` (menus, dialogs, side panels) |
 | Map | `--layer-1…8` (layer colours, 3:1 on light and dark basemaps), `--map-select` (selection yellow, never a layer colour), `--map-halo`, `--map-hover`, `--map-select-halo`, and the basemap-matched sets in §1.6 |
 
@@ -83,12 +83,12 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Component | Where | Notes |
 |---|---|---|
 | DOM builder `h()`, `clear()`, `icon(name, size)`, `toast(msg)` | `js/util.js` | Icons are one 24-grid line set in `ICONS`; add new ones there. Toast = the one status message (`role=status`). |
-| Money / dates | `money(cents)`, `moneyClass(cents)`, `date()`, `dateTime()` in `js/util.js` | Money is integer cents; minus sign is "−". |
+| Money / dates | `money(cents)`, `date()`, `dateTime()` in `js/util.js`; `amount(cents)` / `amountClass(cents)` in `js/ui/amount.js` for a transaction | Money is integer cents; minus sign is "−" (so colour is never the only cue). |
 | Buttons | `.btn` (primary: accent fill), `.btn.ghost`, `.btn.sm`, `.btn.danger`, `.icon-btn` (+ `aria-label`), `.chip`, `.seg` (segmented radiogroup) | 44px tall on iPhone. |
 | Forms | `.form-row`, `.form-field`, `.form-label`, `.form-hint`, `.form-msg`, `.check`, `.radio` | Inputs use `--border-control`; 16px text on touch (no iOS zoom). |
 | Badges | `.badge` | Status words in tables. |
 | Page | `.page`, `.page-title`, `.toolbar` (sticky), `.block` (a section card), `.empty` / `.empty-note` | Every module page is a full page (`js/ui/pages.js`). |
-| Data table | `tablePage()` in `js/ui/pages.js`; `table.data` (`.dense`), `td.num`, `td.pos`, `td.charge-N` | Sort on header press, drag headers to reorder (`dragHeader`), Alt+←/→, and the **Columns** menu (`columnsButton` in `js/ui/columns.js`) on every table. Declare tables in `js/modules.js`. |
+| Data table | `tablePage()` in `js/ui/pages.js`; `table.data` (`.dense`), `td.num`, `.pos`, `.amt.charge-N` (column type `charge`) | Sort on header press, drag headers to reorder (`dragHeader`), Alt+←/→, and the **Columns** menu (`columnsButton` in `js/ui/columns.js`) on every table. Declare tables in `js/modules.js`. |
 | Attribute table (map) | `js/ui/attribute-table.js` | Tabs (Tasks, Projects, each layer on), resize bar, selection set, Map extent. |
 | Record panel | `js/ui/record.js`, `js/ui/panel.js`; `.record-head`, `.record-hero` (asset photo), `.record-tabs`, `dl.fields` (hairlines), `.work-list` | Docked right / bottom sheet on iPhone; Details · Work · Attachments · History. |
 | Left panel | `js/ui/layerpanel.js`; `.lp`, `.lp-bar`, `.lp-pick`, `.layer-group`, `.layer-row`, `.layer-editor`, `.legend` | Layers + work layers; ⋯ menus. |

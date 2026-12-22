@@ -8,7 +8,8 @@
 //     Shift-tap selects a range; selected records light up yellow on the map
 //   • toolbar: N selected · Zoom to selected · Show selected only · Clear · Map extent
 //   • open a record: the row's Open button, or double-tap the row (opens in the right panel)
-import { h, clear, icon, money, moneyClass, date, dateTime, toast } from '../util.js';
+import { h, clear, icon, money, date, dateTime, toast } from '../util.js';
+import { amountClass } from './amount.js';
 import * as M from '../map.js';
 import { SOURCES, titleOf, valueOf, buildQuery, toFeatures } from '../sources.js';
 import { routeFor } from '../modules.js';
@@ -223,7 +224,7 @@ function draw(drawer, nav) {
               h('td.sel-col', h('input', { type: 'checkbox', checked: on, 'aria-label': `Select ${name}`,
                 onClick: e => e.stopPropagation(),
                 onChange: e => { if (e.target.checked) selected.add(id); else selected.delete(id); anchor = id; redraw(); } })),
-              cols.map(c => h('td', { class: c.type === 'money' ? moneyClass(valueOf(r, c.key)) : c.type === 'num' ? 'num' : '' }, c.title ? name : fmt(c.type, valueOf(r, c.key)))),
+              cols.map(c => h('td', { class: c.type === 'money' ? (layer.entity === 'transaction' ? `num ${amountClass(valueOf(r, c.key))}` : 'num') : c.type === 'num' ? 'num' : '' }, c.title ? name : fmt(c.type, valueOf(r, c.key)))),
               h('td.open-col', h('button.icon-btn.sm', { type: 'button', 'aria-label': `Open ${name}`, title: 'Open record',
                 onClick: e => { e.stopPropagation(); open(r); } }, icon('right', 16))));
             tr.addEventListener('click', e => pick(id, e));

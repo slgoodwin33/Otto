@@ -154,12 +154,12 @@
   --success: #15803D; --success-soft: #EEF8F1;
   --warning: #B45309; --warning-soft: #FDF1E3;
   --danger:  #C62828; --danger-soft:  #FCEBEA;
-  /* money out: a charge gets a deeper red the bigger it is (under $25, $100, $500, $500+) */
-  --charge-1: #B04640; --charge-2: #B3261E; --charge-3: #931B15; --charge-4: #6E120D;
   --info:    #2563EB; --info-soft:    #E9F0FD;
   --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
   --shadow-2: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.06);
   --shadow-3: 0 12px 24px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.08);
+  /* component: a transaction's amount (js/ui/amount.js). Charges by size: under $10, $20, $40, $80, and over; bigger = darker */
+  --amount-charge-1: #CB2A2A; --amount-charge-2: #A81F1F; --amount-charge-3: #8A1717; --amount-charge-4: #6B1010; --amount-charge-5: #4A0A0A;
   --map-halo: #FFFFFF;
   --map-hover: var(--grey-l-900);
   --map-select-halo: var(--grey-l-900);
@@ -190,11 +190,11 @@
   --success: #5CCB82; --success-soft: #12261A;
   --warning: #F2B54A; --warning-soft: #2B2111;
   --danger:  #FF7B72; --danger-soft:  #2E1615;
-  --charge-1: #F0A39C; --charge-2: #FF8378; --charge-3: #FF6152; --charge-4: #FF4433;
   --info:    #6FA8FF; --info-soft:    #142037;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
   --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
   --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --amount-charge-1: #FFD6D2; --amount-charge-2: #FFBDB7; --amount-charge-3: #FFA39C; --amount-charge-4: #FF8A81; --amount-charge-5: #FF7168;
   --map-halo: #0E1013;
   --map-hover: var(--grey-d-900);
   --map-select-halo: #0E1013;
@@ -226,11 +226,11 @@
     --success: #5CCB82; --success-soft: #12261A;
     --warning: #F2B54A; --warning-soft: #2B2111;
     --danger:  #FF7B72; --danger-soft:  #2E1615;
-    --charge-1: #F0A39C; --charge-2: #FF8378; --charge-3: #FF6152; --charge-4: #FF4433;
     --info:    #6FA8FF; --info-soft:    #142037;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
     --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
     --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
+    --amount-charge-1: #FFD6D2; --amount-charge-2: #FFBDB7; --amount-charge-3: #FFA39C; --amount-charge-4: #FF8A81; --amount-charge-5: #FF7168;
     --map-halo: #0E1013;
     --map-hover: var(--grey-d-900);
     --map-select-halo: #0E1013;

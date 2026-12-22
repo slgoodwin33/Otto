@@ -90,13 +90,15 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
-| `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
-| `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
+| `js/ui/dashboards.js` | Overview dashboards (Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
+| `js/ui/money.js` | Money: Overview (accounts, this week's budget spent vs planned, bills, a month's spending by category, trends, goals), Accounts page, an account's details in the record panel. |
+| `js/ui/amount.js` | Transaction amounts: charges red, darker as they grow ($10 / $20 / $40 / $80 steps, `--amount-charge-1…5`), money in green. |
+| `js/ui/charts.js` | Small SVG charts (bars, line, month-against-month pace, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
 | `js/ui/vehicle.js`, `js/vehicle-data.js` | Vehicle module: pages and forms; drive detection, mpg, service and tire status. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map: sort, column reorder, selection set, zoom to selected. |
-| `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, finishing an OAuth bank's return. |
+| `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, sync on login (after signing in; on opening Otto when the last sync is over 30 minutes old), finishing an OAuth bank's return. |
 | `js/theme.js` | Light / dark / device theme and accent (design tokens). |
 | `js/ui/search.js` | Header search and the map search (adds an "On the map" group): records across eight sources + addresses (Nominatim). `/` focuses it. |
 | `js/ui/signin.js` | Sign in / create the account. |
@@ -117,6 +119,7 @@ node next/tests/car_test.mjs        # the car on the map (icon → model, tap), 
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)
+node next/tests/money_test.mjs      # Money: sync on login, Overview, red amounts, filters, Map button, account details (WIDE=1 too)
 node next/tests/model_test.mjs      # 3D viewer on an asset, add a model, file checks, popup, Admin › 3D models (WIDE=1 too)
 ```
 The harness serves `next/`, fakes Supabase with in-memory test fixtures (fake `ZZ` data, never written anywhere), and
