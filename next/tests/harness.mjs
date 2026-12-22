@@ -253,7 +253,8 @@ async function fakeSupabase(route) {
 
 const blankStyle = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#11130f' } }] };
 
-export async function launch({ viewport = { width: 390, height: 844 }, mobile = true, signedIn = false } = {}) {
+export async function launch(opts = {}) {
+  const { viewport = { width: 390, height: 844 }, mobile = true, signedIn = false } = opts;
   const ml = path.join(cache, 'maplibre-gl.js');
   if (!fs.existsSync(ml)) throw new Error('Run next/tests/setup.sh first (downloads MapLibre into tests/.cache)');
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -266,6 +267,10 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
   await context.route('https://unpkg.com/maplibre-gl@*/dist/maplibre-gl.css', r => r.fulfill({ path: path.join(cache, 'maplibre-gl.css'), contentType: 'text/css' }));
   await context.route('https://tiles.openfreemap.org/**', r => r.request().url().includes('/styles/')
     ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(blankStyle) }) : r.fulfill({ status: 404 }));
+  await context.route(/https:\/\/unpkg\.com\/three@[^/]+\/(build|examples)\/.*/, r => {
+    const rel = new URL(r.request().url()).pathname.replace(/^\/three@[^/]+\//, '');
+    r.fulfill({ path: path.join(cache, 'three', rel), contentType: 'text/javascript' });
+  });
   await context.route('https://unpkg.com/@google/model-viewer@*/dist/model-viewer.min.js', r => r.fulfill({ path: path.join(cache, 'model-viewer.min.js'), contentType: 'text/javascript' }));
   await context.route('https://server.arcgisonline.com/**', r => r.fulfill({ status: 404 }));
   await context.route('https://s3.amazonaws.com/elevation-tiles-prod/**', r => r.fulfill({ status: 404 }));   // terrain: offline in tests
@@ -280,6 +285,8 @@ export async function launch({ viewport = { width: 390, height: 844 }, mobile = 
     await context.addInitScript(() => localStorage.setItem('otto.next.session', JSON.stringify({
       access_token: 'test-token', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'test@example.com' } })));
   }
+  // the bank sync when Otto opens stays off unless a test asks for it (launch({ autoSync: true }))
+  if (!opts.autoSync) await context.addInitScript(() => { try { localStorage.setItem('otto.next.autoSync', String(Date.now())); } catch { /* frames without storage */ } });
   return { browser, context, page, errors };
 }
 

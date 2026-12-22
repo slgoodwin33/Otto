@@ -818,3 +818,8 @@ a.wi-title:hover { text-decoration: underline; }
   .basemap-panel { top: calc(var(--rail-gap) + 52px); }
   .account-card { width: min(300px, calc(100vw - 16px)); }
 }
+/* charges: deeper red the bigger (Samuel, Dec 21) */
+td.charge-1 { color: var(--charge-1); }
+td.charge-2 { color: var(--charge-2); }
+td.charge-3 { color: var(--charge-3); font-weight: 600; }
+td.charge-4 { color: var(--charge-4); font-weight: 700; }

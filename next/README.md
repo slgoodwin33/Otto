@@ -84,6 +84,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/columns.js` | Column order / hidden columns per table, header drag, the Columns menu. |
 | `js/ui/chat.js` | Ask Otto chat panel (otto-chat, streamed, Undo). |
 | `js/ui/ar.js` | AR view: camera, compass, GPS, nearby feature labels. |
+| `js/car.js` | The car on the map: icon, its 3D model from zoom 17 (three.js custom layer), tap → the vehicle. |
 | `js/ui/account.js` | Account card: theme, accent, All settings, Sign out. |
 | `js/ui/popup.js` | Map popup with the pager for stacked points. |
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
@@ -111,6 +112,7 @@ node next/tests/shell_test.mjs      # iPhone 390×844
 WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
 node next/tests/rail_test.mjs       # button panel, map search, Add layers page, Ask Otto, AR, account card, module menu, full-page modules (WIDE=1 too)
 node next/tests/gis_test.mjs        # layers, style, workspaces, stacked popup, record swap, work layers, table tabs / Columns / resize (WIDE=1 too)
+node next/tests/car_test.mjs        # the car on the map (icon → model, tap), sync on open, charge reds, Map button, account details (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)

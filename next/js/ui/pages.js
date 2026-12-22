@@ -1,5 +1,5 @@
 // Page renderers for the page panel. Each returns a DOM node (and may load data into it).
-import { h, clear, money, date, dateTime, get, debounce, icon, localToday, toast } from '../util.js';
+import { h, clear, money, moneyClass, date, dateTime, get, debounce, icon, localToday, toast } from '../util.js';
 import { select, countRows, currentUser, signOut } from '../api.js';
 import { MODULES, ENTITIES } from '../modules.js';
 import * as M from '../map.js';
@@ -54,7 +54,7 @@ function cell(row, col) {
     if (col.negateFallback && v != null) v = -v;   // a linked payment is stored negative (money out)
   }
   switch (col.type) {
-    case 'money': return h('td.num', { class: Number(v) > 0 ? 'num pos' : 'num' }, money(v));
+    case 'money': return h('td.num', { class: moneyClass(v) }, money(v));
     case 'dollars': return h('td.num', v == null ? '' : money(Math.round(Number(v) * 100)));
     case 'count': return h('td.num', Array.isArray(v) ? String(v.length) : '');
     case 'num': return h('td.num', v == null ? '' : Number(v).toLocaleString());
@@ -184,7 +184,7 @@ function tablePage(mod, page, nav, opts = {}) {
     opts.noTitle || !page.above ? null : renderAbove(page.above),
     h('div.toolbar', search, filterSel, h('span.spacer'), countEl, columnsButton(colId, keyed, redrawAll),
       layer ? h('button.btn.ghost.sm', { type: 'button', title: `Show ${layer.title} on the map`,
-        onClick: () => { M.ensureLayers([layer.key]); M.fitKeys([layer.key]); } }, icon('map', 16), 'Map') : null),
+        onClick: () => M.showLayer(layer.key) }, icon('map', 16), 'Map') : null),
     h('div.table-wrap', h('table.data.dense', { 'aria-label': page.label }, thead, body)),
     emptyEl, more);
   root.setFixed = fixed => { state.fixed = fixed || {}; load(false); };
@@ -211,17 +211,16 @@ function accountsPage(mod, page, nav) {
       if (!data.length) return clear(cards, h('p.muted', 'No accounts yet.'));
       clear(cards, data.map(a => {
         const btn = h('button.acct-card', { type: 'button', 'aria-pressed': 'false', class: a.status === 'closed' ? 'acct-card closed' : 'acct-card',
-          onClick: () => pick(a, btn) },
+          onClick: () => { pick(a, btn); nav(picked == null ? `#/${mod.key}/${page.key}` : `#/${mod.key}/${page.key}/account:${a.id}`); } },
           h('span.acct-name', a.name),
           h('span.acct-meta', [a.institution, a.account_type, a.mask ? `••${a.mask}` : null].filter(Boolean).join(' · ')),
           h('span.acct-bal', money(a.current_balance_cents)),
           h('span.acct-meta', a.status === 'closed' ? 'Closed' : a.balance_updated_at ? `Updated ${date(a.balance_updated_at, { month: 'short', day: 'numeric' })}` : ''));
-        btn.addEventListener('dblclick', () => nav(`#/${mod.key}/${page.key}/account:${a.id}`));
         return btn;
       }));
     }).catch(e => clear(cards, h('p.error', 'Could not load accounts.'), h('p.muted', e.message)));
   loadCards();
-  return h('div.page.page-accounts', h('h2.page-title', 'Accounts'), h('p.muted.dash-sub', 'Pick an account to see its transactions. Double-click one for its details.'),
+  return h('div.page.page-accounts', h('h2.page-title', 'Accounts'), h('p.muted.dash-sub', 'Pick an account to see its details and transactions.'),
     cards, bankCard(() => { loadCards(); tx.reload?.(); }), heading, tx);
 }
 

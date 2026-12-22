@@ -154,6 +154,8 @@
   --success: #15803D; --success-soft: #EEF8F1;
   --warning: #B45309; --warning-soft: #FDF1E3;
   --danger:  #C62828; --danger-soft:  #FCEBEA;
+  /* money out: a charge gets a deeper red the bigger it is (under $25, $100, $500, $500+) */
+  --charge-1: #B04640; --charge-2: #B3261E; --charge-3: #931B15; --charge-4: #6E120D;
   --info:    #2563EB; --info-soft:    #E9F0FD;
   --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
   --shadow-2: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.06);
@@ -188,6 +190,7 @@
   --success: #5CCB82; --success-soft: #12261A;
   --warning: #F2B54A; --warning-soft: #2B2111;
   --danger:  #FF7B72; --danger-soft:  #2E1615;
+  --charge-1: #F0A39C; --charge-2: #FF8378; --charge-3: #FF6152; --charge-4: #FF4433;
   --info:    #6FA8FF; --info-soft:    #142037;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
   --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
@@ -223,6 +226,7 @@
     --success: #5CCB82; --success-soft: #12261A;
     --warning: #F2B54A; --warning-soft: #2B2111;
     --danger:  #FF7B72; --danger-soft:  #2E1615;
+    --charge-1: #F0A39C; --charge-2: #FF8378; --charge-3: #FF6152; --charge-4: #FF4433;
     --info:    #6FA8FF; --info-soft:    #142037;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
     --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);

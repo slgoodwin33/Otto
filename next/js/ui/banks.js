@@ -62,6 +62,23 @@ export async function resumeBankLink(onChange) {
   return true;
 }
 
+// Sync the banks when Otto opens or he signs in (Samuel, Dec 21), at most every 30 minutes on this device.
+// Quiet unless something came in or a bank needs him; the daily 7 AM sync keeps running too.
+export async function autoSync(onNew) {
+  const KEY = 'otto.next.autoSync', last = Number(localStorage.getItem(KEY) || 0);
+  if (Date.now() - last < 30 * 60000) return;
+  localStorage.setItem(KEY, String(Date.now()));
+  try {
+    const { data } = await select('v_bank_connections', { select: 'item_id,status', order: 'created_at.asc' });
+    if (!data?.length) return;
+    const r = await callFunction('plaid-sync', {});
+    const added = (r.results || []).reduce((a, x) => a + (x.added || 0), 0);
+    const bad = (r.results || []).filter(x => !x.ok || x.status === 'login_required');
+    if (added) { toast(`${added} new transaction${added === 1 ? '' : 's'} from your bank`); onNew?.(); }
+    if (bad.length) toast('A bank needs you to log in again (Money › Accounts)', { error: true });
+  } catch { /* the Sync now button shows errors; opening Otto stays quiet */ }
+}
+
 export function bankCard(onChange) {
   const body = h('div.bank-list', h('p.muted', 'Loading banks…'));
   const status = h('span.bank-status', { role: 'status' });

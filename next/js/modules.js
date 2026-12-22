@@ -54,8 +54,8 @@ const TX = { key: 'transactions', label: 'Transactions', kind: 'table', entity: 
   select: 'id,code,transaction_date,merchant,description,amount_cents,pending,account_id,category:transaction_categories(name),account:accounts(name)',
   order: 'transaction_date.desc,id.desc', filter: { removed_at: 'is.null' }, search: ['merchant', 'description'],
   filterBy: { key: 'account_id', label: 'Account', table: 'accounts', title: 'name' },
-  columns: [T('transaction_date', 'Date', 'date'), T('merchant', 'Merchant', 'text', { fallback: 'description' }), T('category.name', 'Category', 'ref'),
-    T('account.name', 'Account', 'ref'), T('amount_cents', 'Amount', 'money'), T('pending', 'Pending', 'bool')] };
+  columns: [T('transaction_date', 'Date', 'date'), T('merchant', 'Merchant', 'text', { fallback: 'description' }), T('amount_cents', 'Amount', 'money'),
+    T('category.name', 'Category', 'ref'), T('account.name', 'Account', 'ref'), T('pending', 'Pending', 'bool')] };   // Amount next to Merchant: on an iPhone it shows without scrolling
 
 export const MODULES = [
   {

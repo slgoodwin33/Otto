@@ -38,6 +38,9 @@ export function onViewChange(fn) { viewListeners.add(fn); return () => viewListe
 const emit = () => changeListeners.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
 
 export function getMap() { return map; }
+// Run fn now if the style is ready, and again after every basemap change (the car layer uses this)
+const styleHooks = [];
+export function onStyle(fn) { styleHooks.push(fn); if (styleReady) fn(); }
 export function getCatalog(kind) { return kind ? catalog.filter(l => l.kind === kind) : catalog; }
 export function getLayer(key) { return catalog.find(l => l.key === key); }
 export function isEnabled(key) { return enabled.has(key); }
@@ -57,7 +60,7 @@ export async function initMap(container) {
   map.touchZoomRotate.disableRotation();
   if (location.hostname === 'localhost') window.__ottoMap = map;   // tests click features through it
   map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
-  map.on('style.load', () => { styleReady = true; addSymbols(); addRelief(); addAll(); });
+  map.on('style.load', () => { styleReady = true; addSymbols(); addRelief(); addAll(); styleHooks.forEach(fn => fn()); });
   map.on('moveend', debounce(() => {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
@@ -219,6 +222,18 @@ export function fitKeys(keys) {
   for (const key of keys) for (const f of featuresOf(key) || []) eachCoord(f.geometry, c => { b.extend(c); any = true; });
   if (any) map.fitBounds(b, { padding: viewPadding(60), maxZoom: 16, duration: 700 });
   return any;
+}
+// From a module page: go to the map, turn the layer on, fit once its features have loaded (Samuel, Dec 21: the Map button did nothing)
+export function showLayer(key) {
+  if (document.body.dataset.view !== 'map') location.hash = '#/map/layers';
+  ensureLayers([key]);
+  const t0 = Date.now();
+  const tick = () => {
+    map?.resize();
+    if (featuresOf(key)?.length && fitKeys([key])) return;
+    if (Date.now() - t0 < 8000) setTimeout(tick, 150);
+  };
+  setTimeout(tick, 120);
 }
 export function fitAll() { return fitKeys([...enabled]); }
 export function fitGeometry(g) {
