@@ -19,7 +19,7 @@ export const SOURCES = {
   },
   tasks: {
     label: 'Tasks', group: 'Plan', entity: 'task', table: 'todos', title: 'title',
-    select: 'id,code,title,status,priority,due_date,category,scheduled_start,project:projects(title),asset:assets(item,location_lat,location_lng),activity:activities(name)',
+    select: 'id,code,title,status,priority,due_date,category,scheduled_start,project:projects!todos_project_id_fkey(title),asset:assets(item,location_lat,location_lng),activity:activities(name)',
     order: 'due_date.asc.nullslast,id.desc', lat: 'asset.location_lat', lng: 'asset.location_lng', sub: r => [r.status, r.due_date].filter(Boolean).join(' · '),
     fields: [F('title', 'Title'), F('status', 'Status', 'choice', { values: ['open', 'done', 'cancelled'] }),
       F('priority', 'Priority', 'choice', { values: ['high', 'medium', 'low'] }), F('due_date', 'Due', 'date'), F('category', 'Category', 'choice'),

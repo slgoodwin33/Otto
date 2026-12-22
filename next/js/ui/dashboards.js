@@ -115,7 +115,7 @@ export function renderToday() {
   const today = localToday();
   const weekStart = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); })();
   const { root, body } = shell('Today', date(today, { weekday: 'long', month: 'long', day: 'numeric' }));
-  const cols = 'id,code,title,priority,due_on:due_date,scheduled_start,project:projects(title)';
+  const cols = 'id,code,title,priority,due_on:due_date,scheduled_start,project:projects!todos_project_id_fkey(title)';
   Promise.all([
     select('todos', { select: cols, status: 'eq.open', due_date: `lte.${daysAgo(-7)}`, order: 'due_date.asc,id.asc', limit: 300 }),
     select('todos', { select: cols, status: 'eq.open', scheduled_start: `gte.${today}T00:00:00`, order: 'scheduled_start.asc', limit: 100 }),

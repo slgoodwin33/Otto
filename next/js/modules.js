@@ -9,7 +9,7 @@ const T = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...ext
 export const ENTITIES = {
   asset:       { table: 'v_asset_inventory', title: 'item', module: 'assets', page: 'all', source: 'assets', label: 'Asset' },
   task:        { table: 'todos',          title: 'title', module: 'plan',    page: 'tasks', source: 'tasks',
-                 select: '*,project:projects(title),asset:assets(item,location_lat,location_lng),activity:activities(name)' },
+                 select: '*,project:projects!todos_project_id_fkey(title),asset:assets(item,location_lat,location_lng),activity:activities(name)' },
   project:     { table: 'projects',       title: 'title', module: 'plan',    page: 'projects', source: 'projects' },
   event:       { table: 'calendar_events', title: 'title', module: 'plan',   page: 'calendar' },
   transaction: { table: 'transactions',   title: 'merchant', fallbackTitle: 'description', module: 'money', page: 'transactions', source: 'transactions',
@@ -75,7 +75,7 @@ export const MODULES = [
     pages: [
       { key: 'today', label: 'Today', kind: 'today' },
       { key: 'tasks', label: 'Tasks', kind: 'table', entity: 'task', table: 'todos',
-        select: 'id,code,title,status,priority,due_date,category,activity:activities(name),project:projects(title),asset:assets(item)',
+        select: 'id,code,title,status,priority,due_date,category,activity:activities(name),project:projects!todos_project_id_fkey(title),asset:assets(item)',
         order: 'status.desc,due_date.asc.nullslast,id.desc', search: ['title', 'code'],
         filterBy: { key: 'status', label: 'Status', plural: 'statuses', values: ['open', 'done', 'cancelled'] },
         columns: [T('code', 'Code'), T('title', 'Task'), T('status', 'Status', 'badge'), T('priority', 'Priority', 'badge'), T('due_date', 'Due', 'date'),

@@ -238,6 +238,9 @@ async function fakeSupabase(route) {
   }
   if (p.startsWith('/rest/v1/')) {
     if (!(table in fixtures)) return json({ message: `relation "public.${table}" does not exist` }, 404);
+    // Like the real database since Dec 21 (todo_projects, next_steps): todos → projects needs a named link.
+    if (table === 'todos' && /(^|[,:])projects\(/.test(query.select || ''))
+      return json({ code: 'PGRST201', message: "Could not embed because more than one relationship was found for 'todos' and 'projects'" }, 300);
     let rows = filterRows(fixtures[table], query);
     const total = rows.length;
     const off = Number(query.offset || 0), lim = Number(query.limit || 1000);
