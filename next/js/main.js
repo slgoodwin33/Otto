@@ -20,6 +20,7 @@ import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js
 import { toggleChat } from './ui/chat.js';
 import { openAR } from './ui/ar.js';
 import { toggleAccountCard } from './ui/account.js';
+import { mountVehicleMap } from './ui/vehicle-map.js';
 
 applyTheme();
 import { makeMovable } from './ui/panel.js';
@@ -241,6 +242,7 @@ async function boot() {
   try {
     if (typeof maplibregl === 'undefined') throw new Error('Map library did not load');
     await M.initMap('map');
+    mountVehicleMap(nav);   // a car's dot becomes its 3D model up close
   } catch (e) {
     clear($('#map'), h('p.map-error', `The map could not start: ${e.message}`));
   }
