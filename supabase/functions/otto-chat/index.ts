@@ -16,7 +16,7 @@ async function snapshot(): Promise<string> {
     q(admin.from("v_weekly_summary").select("*").lte("week_start", today).order("week_start", { ascending: false }).limit(1)),
     q(admin.from("accounts").select("name, institution, account_type, current_balance_cents, available_balance_cents, balance_updated_at").eq("status", "active")),
     q(admin.from("transactions").select("transaction_date, merchant, description, amount_cents, pending, exclude_from_budget, location_city, category:transaction_categories(name)").is("removed_at", null).gte("transaction_date", daysAgo(30)).order("transaction_date", { ascending: false }).limit(250)),
-    q(admin.from("todos").select("code, title, priority, due_date, status, someday, notes, project:projects(title)").eq("status", "open").order("due_date", { ascending: true, nullsFirst: false }).limit(60)),
+    q(admin.from("todos").select("code, title, priority, due_date, status, someday, notes, project:projects!todos_project_id_fkey(title)").eq("status", "open").order("due_date", { ascending: true, nullsFirst: false }).limit(60)),
     q(admin.from("meal_plans").select("id, week_start, budget_cents, notes, meal_plan_items(planned_date, meal_type, title, leftover_of, recipe:recipes(name))").order("week_start", { ascending: false }).limit(1)),
     q(admin.from("daily_activity").select("activity_date, steps, active_energy_kcal, distance_walking_running_qty").gte("activity_date", daysAgo(30)).order("activity_date", { ascending: false })),
     q(admin.from("workouts").select("activity_type, start_time, duration_seconds, active_energy_kcal, avg_heart_rate").order("start_time", { ascending: false }).limit(6)),
