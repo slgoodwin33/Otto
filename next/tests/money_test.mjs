@@ -87,6 +87,14 @@ try {
   ok(await page.$eval('tr:has-text("ZZ Shop 55") td.amt', e => e.getBoundingClientRect().right <= innerWidth), 'the amount is in view without scrolling sideways');
   await scan('transactions'); await shot('4-transactions');
 
+  // dark mode: still plainly red from the smallest charge up
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(300);
+  const dark = [];
+  for (const id of [51, 52, 53, 54, 55]) dark.push(await page.$eval(`tr:has-text("ZZ Shop ${id}") td.charge-${id - 50}`, e => getComputedStyle(e).color.match(/\d+/g).map(Number)));
+  ok(dark.every(([r, g, b], i) => r - Math.max(g, b) >= 70 && (!i || g < dark[i - 1][1])), `dark mode charges are red, deeper as they grow: ${dark.join(' | ')}`);
+  await scan('transactions dark'); await shot('4b-transactions-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+
   // ── the Map button
   await page.click('.toolbar button:has-text("Map")');
   await until(() => document.body.dataset.view === 'map');

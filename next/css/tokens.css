@@ -194,7 +194,7 @@
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
   --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
   --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --amount-charge-1: #FFD6D2; --amount-charge-2: #FFBDB7; --amount-charge-3: #FFA39C; --amount-charge-4: #FF8A81; --amount-charge-5: #FF7168;
+  --amount-charge-1: #FFB3AC; --amount-charge-2: #FFA097; --amount-charge-3: #FF8E85; --amount-charge-4: #FF7F76; --amount-charge-5: #FF7168;
   --map-halo: #0E1013;
   --map-hover: var(--grey-d-900);
   --map-select-halo: #0E1013;
@@ -230,7 +230,7 @@
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
     --shadow-2: 0 4px 10px -2px rgb(0 0 0 / 0.50), 0 0 0 1px rgb(255 255 255 / 0.03);
     --shadow-3: 0 16px 32px -8px rgb(0 0 0 / 0.60), 0 0 0 1px rgb(255 255 255 / 0.04);
-    --amount-charge-1: #FFD6D2; --amount-charge-2: #FFBDB7; --amount-charge-3: #FFA39C; --amount-charge-4: #FF8A81; --amount-charge-5: #FF7168;
+    --amount-charge-1: #FFB3AC; --amount-charge-2: #FFA097; --amount-charge-3: #FF8E85; --amount-charge-4: #FF7F76; --amount-charge-5: #FF7168;
     --map-halo: #0E1013;
     --map-hover: var(--grey-d-900);
     --map-select-halo: #0E1013;
