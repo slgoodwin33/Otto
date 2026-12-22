@@ -25,7 +25,8 @@ export const ENTITIES = {
   food:        { table: 'food_items',     title: 'name',  module: 'kitchen', page: 'foods' },
   meal:        { table: 'meal_log',       title: 'title', fallbackTitle: 'vendor', module: 'kitchen', page: 'meals' },
   pantry:      { table: 'pantry_items',   title: 'id',    module: 'kitchen', page: 'pantry', select: '*,food:food_items(name)', titleOf: r => r.food?.name || `Pantry #${r.id}`, label: 'Pantry item' },
-  vehicle_service: { table: 'vehicle_services', title: 'kind', module: 'assets', page: 'vehicle', select: '*,asset:assets(item)', source: 'vehicle_services', label: 'Vehicle service' },
+  vehicle_service: { table: 'vehicle_services', title: 'kind', module: 'vehicle', page: 'service', select: '*,asset:assets(item)', source: 'vehicle_services', label: 'Vehicle service' },
+  fuel_log:    { table: 'fuel_logs',      title: 'station', module: 'vehicle', page: 'fuel', select: '*,asset:assets(item)', titleOf: r => r.station || 'Fill-up', label: 'Fill-up' },
   person:      { table: 'people',         title: 'name',  module: 'people',  page: 'people', source: 'people', select: '*,location:locations(name,lat,lng)' },
   interaction: { table: 'interactions',   title: 'kind',  module: 'people',  page: 'interactions', select: '*,person:people(name)' },
   gift:        { table: 'gifts',          title: 'title', module: 'people',  page: 'gifts', select: '*,person:people(name)' },
@@ -107,6 +108,24 @@ export const MODULES = [
     ]
   },
   {
+    // Like Body: an Overview (the 3D car and key numbers), then a page per kind of record (Samuel, Dec 21). Every page is about
+    // the car picked at the top (js/ui/vehicle.js); the service log moved here from Assets.
+    key: 'vehicle', label: 'Vehicle',
+    pages: [
+      { key: 'overview', label: 'Overview', kind: 'vehicle' },
+      { key: 'trips', label: 'Trips', kind: 'vehicle' },
+      { key: 'fuel', label: 'Fuel', kind: 'vehicle', log: { entity: 'fuel_log', table: 'fuel_logs', label: 'Fill-ups',
+        select: 'id,filled_on,station,gallons,total_cents,odometer_miles,full_tank', order: 'filled_on.desc,id.desc', search: ['station'],
+        columns: [T('filled_on', 'Date', 'date'), T('station', 'Station'), T('gallons', 'Gallons', 'num'), T('total_cents', 'Cost', 'money'),
+          T('odometer_miles', 'Odometer', 'num'), T('full_tank', 'Full tank', 'bool')] } },
+      { key: 'tires', label: 'Tires', kind: 'vehicle' },
+      { key: 'service', label: 'Service', kind: 'vehicle', log: { entity: 'vehicle_service', table: 'vehicle_services', label: 'Services',
+        select: 'id,service_on,kind,description,odometer_miles,cost_cents,shop,next_due_on', order: 'service_on.desc,id.desc', search: ['shop', 'description'],
+        columns: [T('service_on', 'Date', 'date'), T('kind', 'Kind', 'badge'), T('description', 'What'), T('odometer_miles', 'Odometer', 'num'),
+          T('cost_cents', 'Cost', 'money'), T('shop', 'Shop'), T('next_due_on', 'Next due', 'date')] } }
+    ]
+  },
+  {
     key: 'kitchen', label: 'Kitchen',
     pages: [
       dash('kitchen'),
@@ -141,10 +160,6 @@ export const MODULES = [
         filterBy: { key: 'asset_class', label: 'Asset class', plural: 'asset classes', table: 'asset_classes', title: 'name', valueCol: 'name' },
         columns: [T('code', 'Code'), T('item', 'Asset'), T('asset_class', 'Class', 'badge'), T('asset_type', 'Type'), T('brand', 'Brand'), T('model', 'Model'),
           T('place', 'Where'), T('estimated_value', 'Value', 'dollars'), T('status', 'Status', 'badge')] },
-      { key: 'vehicle', label: 'Vehicle log', kind: 'table', entity: 'vehicle_service', table: 'vehicle_services',
-        select: 'id,service_on,kind,description,odometer_miles,cost_cents,shop,next_due_on,asset:assets(item)', order: 'service_on.desc', search: ['shop', 'description'],
-        columns: [T('service_on', 'Date', 'date'), T('asset.item', 'Vehicle', 'ref'), T('kind', 'Kind', 'badge'), T('description', 'What'),
-          T('odometer_miles', 'Odometer', 'num'), T('cost_cents', 'Cost', 'money'), T('shop', 'Shop'), T('next_due_on', 'Next due', 'date')] },
       { key: 'closet', label: 'Closet', kind: 'table', entity: 'asset', table: 'v_asset_inventory',
         select: 'id,code,item,asset_type,brand,color,condition,estimated_value', order: 'item.asc', filter: { asset_class: 'eq.Clothing' },
         search: ['item', 'brand', 'asset_type'],

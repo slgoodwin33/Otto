@@ -17,6 +17,7 @@ const shot = name => page.screenshot({ path: path.join(shots, `${tag}-car-${name
 const scan = async name => { const v = await axe(page); if (v) ok(v.length === 0, `axe ${name}: ${v.length ? JSON.stringify(v) : 'no violations'}`); };
 const JETTA = [-70.8800, 42.5584];
 
+const PICK = 'otto.next.vehicle';   // LS_PICK in js/ui/vehicle.js
 try {
   console.log(`Otto car + part 2 test (${tag})`);
   // the Jetta gets a model for this test (the harness serves a small .glb for any download)
@@ -37,11 +38,14 @@ try {
   const box = await page.$eval('#map canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   let p = await page.evaluate(c => window.__ottoMap.project(c), JETTA);
   await page.mouse.click(box.x + p.x, box.y + p.y);
-  await page.waitForSelector('.record-title:has-text("ZZ Jetta")');
-  ok(/asset:1$/.test(await page.evaluate(() => location.hash)), 'tapping the car opens the vehicle');
+  await page.waitForFunction(() => location.hash === '#/vehicle/overview');
+  ok(await page.evaluate(k => localStorage.getItem(k), PICK) === '1', 'tapping the car opens Vehicle › Overview with that car picked');
+  await page.goto('http://localhost:8765/index.html#/map/layers');
+  await page.waitForFunction(() => window.__ottoMap?.getSource('otto-cars')?.serialize().data.features?.length === 1);
+  await page.evaluate(c => window.__ottoMap.jumpTo({ center: c, zoom: 15 }), JETTA);
+  await page.waitForTimeout(500);
   await scan('car');
   await shot('1-icon');
-  await page.click('.record-head .rp-close');
   // up close: the model replaces the icon
   await page.evaluate(c => window.__ottoMap.jumpTo({ center: c, zoom: 19, pitch: 55 }), JETTA);
   await page.waitForFunction(() => JSON.stringify(window.__ottoMap.getFilter('otto-cars-icon') || null).includes('!='), null, { timeout: 15000 });
@@ -49,11 +53,10 @@ try {
   await page.waitForTimeout(600);
   await shot('2-model');
   p = await page.evaluate(c => window.__ottoMap.project(c), JETTA);
+  await page.evaluate(k => localStorage.removeItem(k), PICK);
   await page.mouse.click(box.x + p.x, box.y + p.y);
-  await page.waitForSelector('.record-title:has-text("ZZ Jetta")');
-  ok(true, 'tapping the model opens the vehicle too');
-  await page.click('.record-head .rp-close');
-  await page.evaluate(() => window.__ottoMap.jumpTo({ pitch: 0, zoom: 14 }));
+  await page.waitForFunction(() => location.hash === '#/vehicle/overview');
+  ok(await page.evaluate(k => localStorage.getItem(k), PICK) === '1', 'tapping the model opens the vehicle too');
 
   // Money › Transactions: charges are red, deeper the bigger; the Map button goes to the map
   fixtures.map_sets.push({ id: 900, code: 'MS-00900', kind: 'layer', name: 'ZZ Purchases', sort: 0, definition: { source: 'transactions', where: [], style: { color: '#1C9C8A', symbol: 'circle', size: 1 } } });

@@ -282,6 +282,8 @@
   --pulse-duration: 1s;
   /* the car on the map */
   --car-icon-bg: #1F2937; --car-icon-fg: #FFFFFF;
+  /* Vehicle › Tires: the car outline between the four tyres (rounder at the front) */
+  --tire-body-radius: 26px 26px 14px 14px;
   /* browser bar colour (meta theme-color) */
   --chrome-light: var(--grey-l-0); --chrome-dark: var(--grey-d-100);
 }

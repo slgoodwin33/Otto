@@ -1,12 +1,14 @@
 // The car on the map (Samuel, Dec 21): every vehicle with a location is a car icon; zoomed in close (17+) the icon
 // turns into the vehicle's own 3D model (its .glb in the `models` bucket) standing on the ground (on the terrain in 3D).
-// Tap the car (icon or model) to open it: the Vehicle page once that module exists, otherwise its asset record.
+// Tap the car (icon or model) to open it: Vehicle › Overview with that car picked (js/ui/vehicle.js), or its asset record
+// if there were no Vehicle module. The Vehicle page's "Show on map" comes back here through showVehicle().
 // The vehicle's spot is its asset location (v_asset_inventory lat / lng: pinned or from a source); a live GPS feed can
 // write there later without changing this file.
 // The car is drawn into the map canvas (not an HTML marker), so a click on a stack of points there still opens the popup.
 import { select, downloadBlob } from './api.js';
 import { MODULES } from './modules.js';
 import { token } from './tokens.js';
+import { pickVehicle } from './ui/vehicle.js';
 
 const SRC = 'otto-cars', ICON = 'otto-car-icon', LAYER = 'otto-cars-icon', MODEL_LAYER = 'otto-car-model';
 const MODEL_ZOOM = 17;
@@ -166,7 +168,16 @@ function onClick(e) {
 
 export function openVehicle(car) {
   const vehicle = MODULES.find(m => m.key === 'vehicle');
+  if (vehicle) pickVehicle(car.id);
   nav(vehicle ? `#/vehicle/${vehicle.pages[0].key}` : `#/map/layers/asset:${car.id}`);
+}
+
+// Vehicle page › Show on map: go to the map and fly in close enough (zoom 19) for the 3D model. Reloads the cars first,
+// so a location or model added a moment ago shows.
+export function showVehicle(v) {
+  location.hash = '#/map/layers';
+  loadCars();
+  setTimeout(() => { map?.resize(); map?.flyTo({ center: [Number(v.lng), Number(v.lat)], zoom: 19 }); }, 120);
 }
 
 // tests

@@ -63,9 +63,11 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Colour by a field (map + legend) | `--ramp-1…5` (green → red, low → high), `--ramp-other` |
 | Map relief, sky, labels (follow the basemap, not the theme) | `--map-relief-shadow/highlight/accent-dark/-light`, `--map-sky-dark/-light`, `--map-horizon-dark/-light`, `--map-label-dark/-light`, `--map-halo-dark/-light`, `--map-select-glow` |
 | Car on the map | `--car-icon-bg`, `--car-icon-fg` |
+| Vehicle › Tires | `--tire-body-radius` (the car outline between the tyres, rounder at the front) |
 | Ask Otto | `--pulse-duration` (the "thinking" dots) |
 | Browser bar | `--chrome-light`, `--chrome-dark` (meta theme-color) |
 | Run-time (set per element from JS) | `--c` (a layer's or accent's colour on its swatch) |
+| model-viewer's own settings | `--poster-color`, `--progress-bar-color` (set to `transparent` on `<model-viewer>`; not ours, so not in tokens.css) |
 
 Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`, `--accent-ink`, `--warn`, `--bad`, `--pos`,
 `--chart-1…3`, `--glass`, `--radius`, `--gap`) still work; new code uses the semantic names.

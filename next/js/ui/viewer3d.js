@@ -9,7 +9,7 @@ import { MODEL_VIEWER_URL } from '../config.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;   // the bucket's per-file limit
 let libReady = null;
-const loadLib = () => (libReady ||= import(MODEL_VIEWER_URL).then(() => customElements.whenDefined('model-viewer')));
+export const loadLib = () => (libReady ||= import(MODEL_VIEWER_URL).then(() => customElements.whenDefined('model-viewer')));
 
 const mb = n => n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 
@@ -27,6 +27,17 @@ export async function checkModelFile(file) {
     } catch { return 'This .gltf file could not be read.'; }
   }
   return null;
+}
+
+// A model's file as an object URL, downloaded once per session (the Vehicle page and the map show the same model).
+const urls = new Map();
+export function modelUrl(model) {
+  if (!urls.has(model.file_path)) {
+    const p = downloadBlob('models', model.file_path).then(b => URL.createObjectURL(b.type ? b : new Blob([b], { type: 'model/gltf-binary' })));
+    p.catch(() => urls.delete(model.file_path));   // try again next time
+    urls.set(model.file_path, p);
+  }
+  return urls.get(model.file_path);
 }
 
 // ───────────── Viewer ─────────────
@@ -74,8 +85,8 @@ export async function openViewer(model) {
 }
 
 // ───────────── Record block (assets and places) ─────────────
-// owner = { kind: 'asset', id, name }; slot = a spot by "Show on map" for a quick 3D button
-export function modelBlock(owner, slot) {
+// owner = { kind: 'asset', id, name }; slot = a spot by "Show on map" for a quick 3D button; onSaved(model) after an upload
+export function modelBlock(owner, slot, onSaved) {
   const box = h('section.block.model-block', h('h3', '3D model'), h('p.muted', 'Loading…'));
   const draw = model => {
     const inputId = `mdl-${owner.kind}-${owner.id}`;
@@ -106,6 +117,7 @@ export function modelBlock(owner, slot) {
       if (existing) removeFile('models', existing.file_path).catch(() => {});
       toast(existing ? 'Model replaced.' : '3D model added.');
       draw(saved);
+      onSaved?.(saved);
     } catch (e) { toast(`Upload failed: ${e.message}`, { error: true }); draw(existing); }
   }
   select('models', { select: 'id,code,name,file_path,file_bytes', [`${owner.kind}_id`]: `eq.${owner.id}`, limit: 1 })

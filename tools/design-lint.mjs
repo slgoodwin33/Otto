@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'n
 const tokensCss = fs.readFileSync(path.join(root, 'css', 'tokens.css'), 'utf8');
 const TOKENS = new Set([...tokensCss.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)].map(m => m[1]));
 // custom properties set per element at run time (a layer's colour on its swatch) or owned by a third-party element
-const RUNTIME = new Set(['--c', '--poster-color']);
+const RUNTIME = new Set(['--c', '--poster-color', '--progress-bar-color']);   // --c set from JS; the others are <model-viewer>'s own
 const NAMED = /(?<![\w-])(white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|brown|silver|navy|teal|maroon|olive|lime|aqua|fuchsia|gold|beige|tan|coral|crimson|indigo|violet)(?![\w-])/i;
 const problems = [];
 const say = (file, line, msg, text) => problems.push(`${path.relative(path.dirname(root), file)}:${line}  ${msg}  ${text.trim().slice(0, 120)}`);

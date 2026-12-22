@@ -93,6 +93,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/dashboards.js` | Overview dashboards (Money, Health, Kitchen, Assets), Plan › Today, visuals above tables (last 14 nights). |
 | `js/ui/charts.js` | Small SVG charts (bars, line, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
+| `js/ui/vehicle.js`, `js/vehicle-data.js` | Vehicle module: pages and forms; drive detection, mpg, service and tire status. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map: sort, column reorder, selection set, zoom to selected. |
 | `js/ui/banks.js` | Banks on Money › Accounts (Plaid): connect, reconnect, sync now, finishing an OAuth bank's return. |

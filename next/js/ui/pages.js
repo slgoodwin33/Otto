@@ -10,6 +10,7 @@ import { renderDashboard, renderToday, renderAbove, hm, miles } from './dashboar
 import { layerPanel } from './layerpanel.js';
 import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
 import { bankCard } from './banks.js';
+import { renderVehicle } from './vehicle.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
@@ -19,6 +20,7 @@ export function renderPage(mod, page, nav) {
     case 'today': return renderToday();
     case 'accounts': return accountsPage(mod, page, nav);
     case 'table': return tablePage(mod, page, nav);
+    case 'vehicle': return renderVehicle(mod, page, nav, tablePage);
     case 'layers': return h('div');   // the map: everything is in the Layers panel
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);

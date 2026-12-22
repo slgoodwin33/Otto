@@ -43,7 +43,7 @@ try {
   ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Map. Show all modules', 'the menu button names the module');
   await page.click('#ottoMenuBtn');
   const mods = await page.$$eval('#modMenu .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Kitchen,Assets,People,Docs,More,Admin', `module menu: ${mods.join(' · ')}`);
+  ok(mods.join(',') === 'Map,Money,Plan,Body,Vehicle,Kitchen,Assets,People,Docs,More,Admin', `module menu: ${mods.join(' · ')}`);
   ok(await page.getAttribute('#modMenu .modtab[data-mod=map]', 'aria-current') === 'page', 'Map is current');
   ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'map', 'opening the menu focuses the current module');
   await page.keyboard.press('ArrowDown');
