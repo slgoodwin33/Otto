@@ -6,6 +6,7 @@
 // The car is drawn into the map canvas (not an HTML marker), so a click on a stack of points there still opens the popup.
 import { select, downloadBlob } from './api.js';
 import { MODULES } from './modules.js';
+import { token } from './tokens.js';
 
 const SRC = 'otto-cars', ICON = 'otto-car-icon', LAYER = 'otto-cars-icon', MODEL_LAYER = 'otto-car-model';
 const MODEL_ZOOM = 17;
@@ -65,20 +66,20 @@ function swap() {
   map.triggerRepaint();
 }
 
-// A car in a dark disc with a white ring: reads on every basemap.
+// A car in a dark disc with a white ring (--car-icon-bg / -fg): reads on every basemap.
 function drawIcon() {
   const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
-  const g = c.getContext('2d');
-  g.beginPath(); g.arc(s / 2, s / 2, 28, 0, Math.PI * 2); g.fillStyle = '#1F2937'; g.fill();
-  g.lineWidth = 4; g.strokeStyle = '#FFFFFF'; g.stroke();
-  g.fillStyle = '#FFFFFF';
+  const g = c.getContext('2d'), bg = token('--car-icon-bg'), fg = token('--car-icon-fg');
+  g.beginPath(); g.arc(s / 2, s / 2, 28, 0, Math.PI * 2); g.fillStyle = bg; g.fill();
+  g.lineWidth = 4; g.strokeStyle = fg; g.stroke();
+  g.fillStyle = fg;
   g.beginPath();   // side view: body, cabin, wheels
   g.moveTo(14, 38); g.lineTo(14, 32); g.quadraticCurveTo(15, 29, 19, 28.5); g.lineTo(23, 22); g.quadraticCurveTo(25, 20, 28, 20);
   g.lineTo(39, 20); g.quadraticCurveTo(42, 20, 44, 22.5); g.lineTo(48, 28.5); g.quadraticCurveTo(51, 29.5, 51, 33); g.lineTo(51, 38); g.closePath(); g.fill();
-  g.fillStyle = '#1F2937';
+  g.fillStyle = bg;
   g.beginPath(); g.moveTo(25.5, 27.5); g.lineTo(28, 23); g.lineTo(32, 23); g.lineTo(32, 27.5); g.closePath(); g.fill();
   g.beginPath(); g.moveTo(34.5, 27.5); g.lineTo(34.5, 23); g.lineTo(39.5, 23); g.lineTo(42.5, 27.5); g.closePath(); g.fill();
-  for (const x of [22, 43]) { g.beginPath(); g.arc(x, 38.5, 5, 0, Math.PI * 2); g.fillStyle = '#1F2937'; g.fill(); g.beginPath(); g.arc(x, 38.5, 3, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill(); }
+  for (const x of [22, 43]) { g.beginPath(); g.arc(x, 38.5, 5, 0, Math.PI * 2); g.fillStyle = bg; g.fill(); g.beginPath(); g.arc(x, 38.5, 3, 0, Math.PI * 2); g.fillStyle = fg; g.fill(); }
   return g.getImageData(0, 0, s, s);
 }
 

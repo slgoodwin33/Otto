@@ -5,14 +5,14 @@ Frontend: **Otto is the app in `next/`** (Samuel, Dec 20: one version only; "Ott
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **next-2026-12-21.3** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
+Current build: **next-2026-12-21.4** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.
 - **Start every code session by reading the open tasks of project PR-00002 "Otto development"** (`todos` where `project_id = 2` and `status = 'open'`). Tasks titled "Code session: …" are specs written in chat; schema that still needs app code is tracked there too. When one ships, set it `done` with `completed_at` and append a dated note saying which build did it and anything left over.
 - **Files uploaded from another conversation:** check their `APP_BUILD` against `main` first. If older, port only their changes (diff against the commit they were based on) — never overwrite newer work.
 - **Don't rename the `todos` table** or the `TD-` prefix (the UI says "task" since .90; edge functions and SQL use `todos`).
-- **Several code sessions at once:** follow `docs/AGENTS.md`: claim tasks (`todos.claimed_by`, view `v_agent_board`), stay in your lane, `git pull --rebase` before building and before pushing, number builds with `tools/next-build.sh`.
+- **Several code sessions at once (Dec 22):** one **lead** session (map, shell, shared design, every database change, merging) and one session per module (`OTTO: Money`, …) on branches `otto/<module>`; follow `docs/AGENTS.md` (claims via `todos.claimed_by` / `v_agent_board`, hand-offs, `tools/next-build.sh`).
 - After pushing, check the "pages build and deployment" run for the last commit actually succeeded before saying it's live (GitHub's queue stalled .81–.85).
 
 ## How to work with Samuel
@@ -47,7 +47,7 @@ Secrets live in Supabase (Edge Function secrets and table `app_secrets`). `verif
 - **Attribute table** (`js/ui/attribute-table.js`): tabs Tasks (open), Projects, then one per layer that is on; drag the top bar (or arrow keys) to change its height. Sort (asc/desc/off), drag a header or Alt+←/→ to reorder, **Columns** to show / hide / reorder (`js/ui/columns.js`, saved per table in localStorage; also on every module table), select rows → yellow on the map, Zoom to selected, Selected only, Map extent; Open / double-click opens the record. Embeds from `todos` to `projects` must name `projects!todos_project_id_fkey` (the `todo_projects` junction makes it ambiguous, PGRST201; the test harness rejects the bare form).
 - **Money › Accounts** has the **Banks** card (`js/ui/banks.js`): Plaid connect / reconnect / sync now and the OAuth return (`?oauth_state_id=`), using the live `plaid-*` Edge Functions.
 - **Admin:** Import (new asset types by CSV/GeoJSON only), Activities matrix, Automations (scheduled + field calculation, `run_automations` daily via pg_cron), Import history with Undo, 3D models, Settings (Appearance: theme + accent).
-- **Design tokens:** `next/css/tokens.css` (Samuel's OTTO design tokens v0.1); `otto.css` uses only its semantic tokens. Light / dark / match device and 14 accents (blue default), map layer colours `--layer-1…8`, selection yellow.
+- **Design system (Samuel, Dec 22): every screen uses the shared tokens, never one-off values; a new token only for a specific component.** The rules, every token and the shared components are in **`docs/DESIGN.md`** (keep it current in the same commit). `next/css/tokens.css` holds all tokens (v0.1 + component tokens + aliases); JS reads them with `js/tokens.js`; `node tools/design-lint.mjs` (run first by `run.mjs`) fails on any one-off value. Light / dark / match device and 14 accents (blue default), map layer colours `--layer-1…8`, selection yellow.
 - **Sign-in:** Supabase password auth; "Forgot password?" emails a reset link that returns to the app to set a new one.
 
 ## Testing (required before shipping)
@@ -58,5 +58,6 @@ Secrets live in Supabase (Edge Function secrets and table `app_secrets`). `verif
 
 ## Docs
 - `docs/ROADMAP.md` — what's next, open items, what's waiting on Samuel (written for the old app; still lists his open asks).
-- `docs/AGENTS.md` — several code sessions at once.
+- `docs/DESIGN.md` — the design system: rules, every token, shared components (every session follows it).
+- `docs/AGENTS.md` — lead + module sessions: ownership, branches, merging, database changes.
 - `next/README.md` — the app's layout, files and tests.

@@ -6,6 +6,7 @@ import { BASEMAPS, DEFAULT_VIEW } from './config.js';
 import { select, insert, update, remove } from './api.js';
 import { SOURCES, buildQuery, toFeatures } from './sources.js';
 import { debounce } from './util.js';
+import { token, tokens } from './tokens.js';
 import { effectiveTheme, onThemeChange } from './theme.js';
 
 const LS_ON = 'otto.next.layersOn';
@@ -13,10 +14,10 @@ const LS_BASEMAP = 'otto.next.basemap';
 const LS_VIEW = 'otto.next.view';
 
 // The 8 map layer colours and the selection yellow from css/tokens.css (--layer-1…8, --map-select): readable on light and dark basemaps.
-export const PALETTE = ['#2F80ED', '#E5484D', '#0E9384', '#D95A0B', '#9A5BD3', '#D6409F', '#9C7A00', '#5B8C3A'];
+export const PALETTE = tokens(...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `--layer-${i}`));
 export const PALETTE_NAMES = ['Blue', 'Red', 'Teal', 'Orange', 'Purple', 'Magenta', 'Ochre', 'Olive'];
 export const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
-export const SELECT_COLOR = '#FFD43B';   // --map-select: selection is yellow, never a layer colour
+export const SELECT_COLOR = token('--map-select');   // selection is yellow, never a layer colour
 
 let map = null;
 let catalog = [];                 // layers (map_sets rows of kind layer / work_layer, read into objects)
@@ -191,13 +192,14 @@ function addRelief() {
     if (!map.getSource('terrain-shade')) map.addSource('terrain-shade', { ...TERRAIN, attribution: undefined });
     const shade = basemap === 'light' || basemap === 'dark';
     if (shade && !map.getLayer('relief')) {
-      const dark = basemap === 'dark';
+      const dark = basemap === 'dark', mode = dark ? 'dark' : 'light';
       map.addLayer({ id: 'relief', type: 'hillshade', source: 'terrain-shade', paint: {
-        'hillshade-exaggeration': dark ? 0.6 : 0.4, 'hillshade-shadow-color': dark ? '#000000' : '#7C838C',
-        'hillshade-highlight-color': dark ? '#3A4049' : '#FFFFFF', 'hillshade-accent-color': dark ? '#111418' : '#5E656E' } }, firstSymbolId());
+        'hillshade-exaggeration': dark ? 0.6 : 0.4, 'hillshade-shadow-color': token(`--map-relief-shadow-${mode}`),
+        'hillshade-highlight-color': token(`--map-relief-highlight-${mode}`), 'hillshade-accent-color': token(`--map-relief-accent-${mode}`) } }, firstSymbolId());
     }
     map.setTerrain(threeD ? { source: 'terrain', exaggeration: 1.4 } : null);
-    if (threeD && map.setSky) map.setSky({ 'sky-color': basemap === 'light' ? '#BFD7EE' : '#0E1A2B', 'horizon-color': basemap === 'light' ? '#E8EEF4' : '#1C2633', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-color': basemap === 'light' ? '#E8EEF4' : '#1C2633', 'fog-ground-blend': 0.2 });
+    const sky = basemap === 'light' ? 'light' : 'dark';
+    if (threeD && map.setSky) map.setSky({ 'sky-color': token(`--map-sky-${sky}`), 'horizon-color': token(`--map-horizon-${sky}`), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-color': token(`--map-horizon-${sky}`), 'fog-ground-blend': 0.2 });
   } catch (e) { console.warn('terrain', e); }
 }
 export function togglePitch(force) {
@@ -290,7 +292,7 @@ function eachCoord(g, fn) {
 // ───────────── symbols (SDF images, so one image takes any colour) ─────────────
 function drawSymbol(name, s = 48) {
   const c = document.createElement('canvas'); c.width = c.height = s;
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath();
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath();   // design-lint: allow (an SDF mask: white = shape; the colour comes from the layer's icon-color)
   const m = s / 2, r = s * 0.34;
   if (name === 'square') g.rect(m - r * 0.86, m - r * 0.86, r * 1.72, r * 1.72);
   else if (name === 'triangle') { g.moveTo(m, m - r); g.lineTo(m + r * 0.95, m + r * 0.7); g.lineTo(m - r * 0.95, m + r * 0.7); g.closePath(); }
@@ -321,8 +323,8 @@ export function symbolSwatch(name, color, size = 18) {
 // style.by = { mode: 'graduated', field, abs?, age?, breaks: [b1…bn], colors: [n+1], sizes?: [n+1] }
 //          | { mode: 'unique', field, values: { value: colour }, other }
 // graduated: classes by a number (amount, minutes, value; age = days since a date); unique: one colour per value.
-export const RAMP = ['#4FB286', '#A8C94F', '#F2B43C', '#EB6F35', '#C8323E'];   // low → high (green → red)
-export const OTHER_COLOR = '#8A9099';
+export const RAMP = tokens('--ramp-1', '--ramp-2', '--ramp-3', '--ramp-4', '--ramp-5');   // low → high (green → red)
+export const OTHER_COLOR = token('--ramp-other');
 const byValue = by => { let v = ['to-number', ['get', by.age ? `${by.field}~age` : by.field], 0]; return by.abs ? ['abs', v] : v; };
 const stepOf = (by, list) => ['step', byValue(by), list[0], ...by.breaks.flatMap((b, i) => [b, list[i + 1] ?? list[list.length - 1]])];
 function colorExpr(style) {
@@ -359,7 +361,7 @@ function addAll() {
     map.addLayer({ id: 'highlight-fill', type: 'fill', source: 'highlight', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': SELECT_COLOR, 'fill-opacity': 0.25 } });
     map.addLayer({ id: 'highlight-line', type: 'line', source: 'highlight', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': SELECT_COLOR, 'line-width': 4 } });
     map.addLayer({ id: 'highlight-point', type: 'circle', source: 'highlight', filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-radius': 14, 'circle-color': 'rgba(255,212,59,0.18)', 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
+      paint: { 'circle-radius': 14, 'circle-color': token('--map-select-glow'), 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
   }
   for (const key of enabled) if (!data.has(key)) loadLayer(key);
 }
@@ -372,7 +374,7 @@ function addMapLayer(l) {
   if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
   const vis = enabled.has(l.key) ? 'visible' : 'none';
   const dark = basemap !== 'light' && basemap !== 'streets';
-  const halo = dark ? '#0E1013' : '#FFFFFF';   // --map-halo for the basemap (tokens.css)
+  const halo = token(dark ? '--map-halo-dark' : '--map-halo-light');   // the halo follows the basemap
   const before = map.getLayer('highlight-fill') ? 'highlight-fill' : undefined;
   if (l.geometry_type === 'polygon') {
     map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': colorExpr(l.style), 'fill-opacity': 0.35 } }, before);
@@ -386,7 +388,7 @@ function addMapLayer(l) {
       paint: { 'icon-color': colorExpr(l.style), 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
     map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 15, layout: { visibility: vis,
       'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Regular'] },
-      paint: { 'text-color': dark ? '#E9EBEE' : '#16191E', 'text-halo-color': halo, 'text-halo-width': 1.4 } }, before);
+      paint: { 'text-color': token(dark ? '--map-label-dark' : '--map-label-light'), 'text-halo-color': halo, 'text-halo-width': 1.4 } }, before);
   }
   for (const s of ['fill', 'line', 'pt']) {
     const lid = `${id}-${s}`;

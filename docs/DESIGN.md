@@ -1,0 +1,113 @@
+# OTTO design system
+
+**The rule (Samuel, Dec 22):** every screen uses the shared design tokens, never one-off values. A new token is made only
+for a specific component. This file is the one written design system every OTTO session follows; keep it current in the
+same commit whenever you add a token or a component.
+
+- **Tokens:** `next/css/tokens.css` (all of them: the OTTO design tokens v0.1, then the component tokens and the older alias names).
+- **Components:** `next/css/otto.css` (styles) and the shared builders in `next/js/` listed below. Use these before writing new ones.
+- **JavaScript** never holds a colour: it reads tokens with `token('--name')` / `tokens(...)` from `next/js/tokens.js`
+  (the map, canvas drawings and three.js need real values).
+- **Checked:** `node tools/design-lint.mjs` fails on any raw colour, font size, weight, radius, spacing or duration, and on any
+  custom property that isn't in `tokens.css`. `node next/tests/run.mjs` runs it first, so CI and every pre-ship test run enforce it.
+  A line that truly must hold a literal ends with the comment `design-lint: allow (why)`; there is one today (an SDF mask in `js/map.js`).
+
+## 1. Tokens
+
+### Colour (semantic: always use these)
+| Use | Tokens |
+|---|---|
+| Backgrounds | `--bg-page` (behind everything), `--bg-surface` (panels, cards), `--bg-raised` (menus, table headers), `--bg-sunken` (wells), `--bg-hover`, `--bg-pressed`, `--bg-overlay` (dims behind dialogs) |
+| Text | `--text-primary`, `--text-secondary`, `--text-muted`, `--text-disabled` (all pass 4.5:1 except disabled) |
+| Borders | `--border-subtle` (dividers, hairlines), `--border-strong`, `--border-control` (inputs, checkboxes: 3:1) |
+| Accent (follows Settings) | `--accent`, `--accent-hover`, `--on-accent` (text on an accent fill), `--accent-soft` (tinted fill), `--focus-ring` |
+| Status | `--success`, `--warning`, `--danger`, `--info`, each with `-soft` for its tinted background |
+| Money out | `--charge-1…4`: a charge is red, deeper the bigger (under $25 / $100 / $500 / more). Use `moneyClass(cents)` from `util.js`; money in uses `--success` (`td.pos`) |
+| Elevation | `--shadow-1` (cards), `--shadow-2` (floating controls), `--shadow-3` (menus, dialogs, side panels) |
+| Map | `--layer-1…8` (layer colours, 3:1 on light and dark basemaps), `--map-select` (selection yellow, never a layer colour), `--map-halo`, `--map-hover`, `--map-select-halo`, and the basemap-matched sets in §1.6 |
+
+Light / dark / match device: `<html data-theme>`; 14 accents: `<html data-accent>` (blue default). Never test the theme in
+CSS to pick a colour yourself: the semantic tokens already switch.
+
+### Type
+- Sizes: `--text-xs` 12 (captions, table headers, map labels) · `--text-sm` 13 (table cells, dense lists, secondary lines) ·
+  `--text-md` 14 (default UI text; the app's base) · `--text-lg` 16 (body copy, inputs on touch) · `--text-xl` 18 (panel titles) ·
+  `--text-2xl` 22 (page titles) · `--text-3xl` 28 (overview figures) · `--text-4xl` 36 (hero numbers).
+- Weights: `--weight-regular` 400, `--weight-medium` 500 (names in lists), `--weight-semibold` 600 (titles, buttons, headings). There is no bold.
+- `--leading-tight` 1.2 (titles), `--leading-normal` 1.5 (text). Fonts: `--font-sans`, `--font-mono` (codes like TD-00012 may use it).
+- Numbers that line up (money, counts): `font-variant-numeric: tabular-nums`.
+
+### Spacing
+`--space-1` 2 · `--space-2` 4 · `--space-3` 8 · `--space-4` 12 · `--space-5` 16 · `--space-6` 20 · `--space-7` 24 · `--space-8` 32 ·
+`--space-9` 40 · `--space-10` 48 · `--space-11` 64 (px). Every `padding`, `margin` and `gap` uses them (a 1px nudge for a hairline is the only literal).
+Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; page sections 24–32.
+
+### Shape and motion
+- Radius: `--radius-xs` 3 (tags, map chips) · `--radius-sm` 5 (inputs, small buttons) · `--radius-md` 8 (cards, menus, rows, buttons) ·
+  `--radius-lg` 12 (side panels, dialogs, sheets, the button panel) · `--radius-full` (pills, badges, avatars). Circles: `50%`.
+- Motion: `--duration-fast` 120 ms (hover, toggles), `--duration-normal` 200 ms (panels sliding), easing `--ease`. Both drop to 0 with
+  reduced motion. Focus: one ring everywhere (`:focus-visible` in tokens.css); don't restyle it.
+
+### Sizes and touch
+`--control-height` 32 (desktop dense), `--control-height-touch` 44 (anything a thumb taps on iPhone: rows, buttons, menu items).
+
+### 1.6 Component tokens (each belongs to one component)
+| Component | Tokens |
+|---|---|
+| App layout | `--head-h` header · `--tabs-h` iPhone page tabs · `--panel-w` left panels · `--side-w` how much an open left panel covers (state) · `--record-w` record panel · `--chat-w` Ask Otto · `--table-w` attribute table beside a panel · `--safe-top` / `--safe-bottom` iPhone safe areas |
+| Button panel (map rail) | `--rail-w`, `--rail-gap` (distance from the map edge), `--rail-label-size` (10.5px labels) |
+| Left panel | `--lp-bar-h` title bar height (the workspace picker sticks under it) |
+| Basemap picker | `--bm-dark-1/2`, `--bm-light-1/2`, `--bm-streets-1…4`, `--bm-sat-1…4` (the thumbnails are little pictures of each basemap) |
+| Swatches | `--swatch-ring` (thin ring so a light colour shows on a light panel) |
+| AR view | `--ar-bg`, `--ar-ink`, `--ar-ink-2`, `--ar-ink-3`, `--ar-scrim`, `--ar-row`, `--ar-line`, `--ar-fade`, `--ar-fade-strong`, `--ar-nocam-1/2` (always over a camera picture, so one light-on-dark set in every theme) |
+| Colour by a field (map + legend) | `--ramp-1…5` (green → red, low → high), `--ramp-other` |
+| Map relief, sky, labels (follow the basemap, not the theme) | `--map-relief-shadow/highlight/accent-dark/-light`, `--map-sky-dark/-light`, `--map-horizon-dark/-light`, `--map-label-dark/-light`, `--map-halo-dark/-light`, `--map-select-glow` |
+| Car on the map | `--car-icon-bg`, `--car-icon-fg` |
+| Ask Otto | `--pulse-duration` (the "thinking" dots) |
+| Browser bar | `--chrome-light`, `--chrome-dark` (meta theme-color) |
+| Run-time (set per element from JS) | `--c` (a layer's or accent's colour on its swatch) |
+
+Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`, `--accent-ink`, `--warn`, `--bad`, `--pos`,
+`--chart-1…3`, `--glass`, `--radius`, `--gap`) still work; new code uses the semantic names.
+
+### Adding a token
+1. First try the semantic tokens. Most "I need a new colour" cases are `--text-secondary`, `--accent-soft` or a `-soft` status.
+2. Still needed? Add it to the **Component tokens** block of `tokens.css`, named `--<component>-<part>`, with a comment saying what it is for,
+   and add it to the §1.6 table here in the same commit. Colour tokens need light and dark values that pass contrast
+   (text 4.5:1, controls and map marks 3:1) on the surfaces they sit on.
+3. Never add a general-purpose value (a new spacing step, a new grey). Those belong to the token set itself and change only with Samuel.
+
+## 2. Components (use these; extend them, don't copy them)
+| Component | Where | Notes |
+|---|---|---|
+| DOM builder `h()`, `clear()`, `icon(name, size)`, `toast(msg)` | `js/util.js` | Icons are one 24-grid line set in `ICONS`; add new ones there. Toast = the one status message (`role=status`). |
+| Money / dates | `money(cents)`, `moneyClass(cents)`, `date()`, `dateTime()` in `js/util.js` | Money is integer cents; minus sign is "−". |
+| Buttons | `.btn` (primary: accent fill), `.btn.ghost`, `.btn.sm`, `.btn.danger`, `.icon-btn` (+ `aria-label`), `.chip`, `.seg` (segmented radiogroup) | 44px tall on iPhone. |
+| Forms | `.form-row`, `.form-field`, `.form-label`, `.form-hint`, `.form-msg`, `.check`, `.radio` | Inputs use `--border-control`; 16px text on touch (no iOS zoom). |
+| Badges | `.badge` | Status words in tables. |
+| Page | `.page`, `.page-title`, `.toolbar` (sticky), `.block` (a section card), `.empty` / `.empty-note` | Every module page is a full page (`js/ui/pages.js`). |
+| Data table | `tablePage()` in `js/ui/pages.js`; `table.data` (`.dense`), `td.num`, `td.pos`, `td.charge-N` | Sort on header press, drag headers to reorder (`dragHeader`), Alt+←/→, and the **Columns** menu (`columnsButton` in `js/ui/columns.js`) on every table. Declare tables in `js/modules.js`. |
+| Attribute table (map) | `js/ui/attribute-table.js` | Tabs (Tasks, Projects, each layer on), resize bar, selection set, Map extent. |
+| Record panel | `js/ui/record.js`, `js/ui/panel.js`; `.record-head`, `.record-hero` (asset photo), `.record-tabs`, `dl.fields` (hairlines), `.work-list` | Docked right / bottom sheet on iPhone; Details · Work · Attachments · History. |
+| Left panel | `js/ui/layerpanel.js`; `.lp`, `.lp-bar`, `.lp-pick`, `.layer-group`, `.layer-row`, `.layer-editor`, `.legend` | Layers + work layers; ⋯ menus. |
+| Menus | `.pop-menu` + `.pop-item` (⋯ menus, arrow keys, Escape returns focus), `.cols-menu` | |
+| Dialogs and full pages | `<dialog>` (radius-lg), `.add-page` (Add layers) | Full screen on iPhone. |
+| Cards and charts | `.dash-grid`, `.dash-card`, `.kpis`/`.kpi`, `bars()`, `line()`, `pairs()`, `hbars()` in `js/ui/charts.js` | Each chart has a screen-reader table. Chart colours: `--chart-1…3` / layer colours. |
+| Map popup | `js/ui/popup.js`; `.feat-pop`, `.pop-pager` | Stacked points page with arrows. |
+| Search | `mountSearch()` in `js/ui/search.js` | Header search; on the map, the floating map search. |
+| Ask Otto | `js/ui/chat.js`; `.chat-panel`, `.msg` | |
+| Account card | `js/ui/account.js`; `.account-card`, `.ac-dot` (accent swatches use `data-accent`) | |
+| 3D viewer | `js/ui/viewer3d.js` | `<model-viewer>`; models in the `models` bucket. |
+| Map helpers | `js/map.js` (`showLayer`, `fitGeometry`, `highlight`, `onStyle`), `js/car.js` | Map colours come from tokens (§1, §1.6). |
+
+## 3. Layout and behaviour rules
+- The header (OTTO menu · page tabs · search · Ask Otto · account) is the same everywhere. Every module but Map is a full page.
+- Panels, the attribute table and the record panel sit flush to the screen edge they come from. The map's button panel floats.
+- iPhone first: test at 390×844 and look at every changed screen; touch targets ≥ 44px; side panels become bottom sheets.
+- Accessibility: WCAG 2.2 AA, zero axe violations on every screen a test touches; keyboard for everything (arrows in menus and tabs, Escape closes).
+- Words: plain and short; sentence case; "task" in the UI (the table is `todos`).
+
+## 4. Working with the lead session
+The lead session owns this file, `tokens.css`, the shared components above, the map and every database change (see `docs/AGENTS.md`).
+A module session that needs a new shared component or a new token for its component adds it with this file in the same commit;
+the lead reviews it when merging.

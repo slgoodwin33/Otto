@@ -240,9 +240,9 @@ function settingsPage() {
     h('div.swatches', { role: 'radiogroup', 'aria-labelledby': 'apTheme' }, THEMES.map(([k, l]) =>
       h('button.size-opt', { type: 'button', role: 'radio', 'aria-checked': String(getTheme() === k), onClick: () => { setTheme(k); drawLook(); } }, l))),
     h('p.form-label#apAccent', 'Accent colour'),
-    h('div.swatches', { role: 'radiogroup', 'aria-labelledby': 'apAccent' }, ACCENTS.map(([k, l, lightHex, darkHex]) =>
+    h('div.swatches', { role: 'radiogroup', 'aria-labelledby': 'apAccent' }, ACCENTS.map(([k, l]) =>
       h('button.size-opt.accent-opt', { type: 'button', role: 'radio', 'aria-checked': String(getAccent() === k), onClick: () => { setAccent(k); drawLook(); } },
-        h('span.accent-dot', { 'aria-hidden': 'true', style: { background: effectiveTheme() === 'dark' ? darkHex : lightHex } }), l))));
+        h('span.accent-dot', { 'aria-hidden': 'true', 'data-accent': k }), l))));
   drawLook();
   return h('div.page',
     h('h2.page-title', 'Settings'),

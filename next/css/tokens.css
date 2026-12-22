@@ -1,5 +1,5 @@
 /* OTTO design tokens  v0.1 draft, 2026-12-19
- * Not wired into the app yet; the build picks this up once Samuel approves.
+ * Wired into the app since next-2026-12-20.3. Every screen uses these; the rules are in docs/DESIGN.md.
  *
  * How to use
  *   <html data-theme="light|dark" data-accent="blue|teal|green|amber|violet|rose|indigo|sky|red|orange|fuchsia|lime|brown|slate">
@@ -235,6 +235,75 @@
     --map-hover: var(--grey-d-900);
     --map-select-halo: #0E1013;
   }
+}
+
+/* ---- Component tokens ----
+ * A token here belongs to one component (named --<component>-<part>). Add one only when a component needs a value
+ * the semantic tokens above don't give, and list it in docs/DESIGN.md in the same commit. */
+:root {
+  /* app layout */
+  --head-h: 52px;              /* the header */
+  --tabs-h: 42px;              /* iPhone: the module's page tabs under the header */
+  --panel-w: 400px;            /* Layers panel and other left panels */
+  --side-w: 0px;               /* how much of the map's left side an open panel covers (set by state: var(--panel-w) or 0) */
+  --record-w: 380px;           /* record panel, docked right */
+  --chat-w: 400px;             /* Ask Otto panel */
+  --table-w: min(680px, 58vw); /* attribute table when it sits beside a panel */
+  --rail-w: 64px;              /* the floating button panel */
+  --lp-bar-h: 52px;            /* a left panel's title bar (the picker sticks right under it) */
+  --rail-gap: var(--space-4);  /* the button panel's distance from the map edge */
+  --rail-label-size: 0.65625rem; /* 10.5px: button panel labels ("Ask Otto" fits on one line) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* basemap picker thumbnails (pictures of each basemap) */
+  --bm-dark-1: #1B1E1A; --bm-dark-2: #2A2F27;
+  --bm-light-1: #E9EAE6; --bm-light-2: #CFD2CB;
+  --bm-streets-1: #F4EFE6; --bm-streets-2: #F8D27A; --bm-streets-3: #E8F0DC; --bm-streets-4: #A9CBE9;
+  --bm-sat-1: #3A4A2C; --bm-sat-2: #6B6A45; --bm-sat-3: #2D3A2A; --bm-sat-4: #4F5F45;
+  /* swatches: a thin ring so a light colour shows on a light panel */
+  --swatch-ring: rgb(0 0 0 / 0.16);
+  /* AR view: always over a camera picture, so its own light-on-dark set in every theme */
+  --ar-bg: #000000; --ar-ink: #FFFFFF; --ar-ink-2: #DDE1E6; --ar-ink-3: #C9CED6;
+  --ar-scrim: rgb(12 14 18 / 0.75); --ar-row: rgb(255 255 255 / 0.10); --ar-line: rgb(255 255 255 / 0.27);
+  --ar-fade: rgb(0 0 0 / 0.67); --ar-fade-strong: rgb(0 0 0 / 0.80);
+  --ar-nocam-1: #1D2733; --ar-nocam-2: #07090C;
+  /* map: colour by a field (green → red, low → high) and "other" */
+  --ramp-1: #4FB286; --ramp-2: #A8C94F; --ramp-3: #F2B43C; --ramp-4: #EB6F35; --ramp-5: #C8323E; --ramp-other: #8A9099;
+  /* map: relief, sky and labels follow the basemap (not the app theme), so both sets are here */
+  --map-relief-shadow-dark: #000000;    --map-relief-shadow-light: #7C838C;
+  --map-relief-highlight-dark: #3A4049; --map-relief-highlight-light: #FFFFFF;
+  --map-relief-accent-dark: #111418;    --map-relief-accent-light: #5E656E;
+  --map-sky-dark: #0E1A2B;     --map-sky-light: #BFD7EE;
+  --map-horizon-dark: #1C2633; --map-horizon-light: #E8EEF4;
+  --map-label-dark: var(--grey-d-900); --map-label-light: var(--grey-l-900);
+  --map-halo-dark: var(--grey-d-50);   --map-halo-light: var(--grey-l-0);
+  --map-select-glow: rgb(255 212 59 / 0.18);   /* the soft ring around a selected point */
+  /* Ask Otto's "thinking" dots */
+  --pulse-duration: 1s;
+  /* the car on the map */
+  --car-icon-bg: #1F2937; --car-icon-fg: #FFFFFF;
+  /* browser bar colour (meta theme-color) */
+  --chrome-light: var(--grey-l-0); --chrome-dark: var(--grey-d-100);
+}
+
+/* ---- Older names (aliases). New code uses the semantic names above. ---- */
+:root {
+  --bg: var(--bg-page);
+  --surface: var(--bg-surface);
+  --raised: var(--bg-raised);
+  --line: var(--border-subtle);
+  --ink: var(--text-primary);
+  --muted: var(--text-muted);
+  --accent-ink: var(--on-accent);
+  --warn: var(--warning);
+  --bad: var(--danger);
+  --pos: var(--success);
+  --chart-1: var(--layer-1);
+  --chart-2: var(--layer-4);
+  --chart-3: var(--layer-5);
+  --glass: color-mix(in srgb, var(--bg-surface) 95%, transparent);
+  --radius: var(--radius-lg);
+  --gap: var(--space-4);
 }
 
 /* ---- Map halo follows the basemap, not the app theme ----

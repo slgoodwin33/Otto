@@ -26,9 +26,9 @@ export function toggleAccountCard(btn, nav) {
     h('div.seg', { role: 'radiogroup', 'aria-labelledby': 'acTheme' }, THEMES.map(([k, l]) =>
       h('button.seg-opt', { type: 'button', role: 'radio', 'aria-checked': String(getTheme() === k), onClick: () => { setTheme(k); draw(); } }, l))),
     h('p.form-label#acAccent', 'Accent colour'),
-    h('div.ac-accents', { role: 'radiogroup', 'aria-labelledby': 'acAccent' }, ACCENTS.map(([k, l, lightHex, darkHex]) =>
+    h('div.ac-accents', { role: 'radiogroup', 'aria-labelledby': 'acAccent' }, ACCENTS.map(([k, l]) =>
       h('button.ac-dot', { type: 'button', role: 'radio', 'aria-checked': String(getAccent() === k), 'aria-label': l, title: l,
-        style: { '--c': effectiveTheme() === 'dark' ? darkHex : lightHex }, onClick: () => { setAccent(k); draw(); } }))),
+        'data-accent': k, onClick: () => { setAccent(k); draw(); } }))),
     h('div.ac-links',
       h('a.ac-link', { href: '#/admin/settings', onClick: () => close() }, icon('settings', 18), 'All settings', icon('right', 16)),
       h('button.ac-link', { type: 'button', onClick: () => { close(); signOut(); toast('Signed out'); } }, icon('left', 18), 'Sign out')),

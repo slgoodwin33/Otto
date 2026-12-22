@@ -1,53 +1,47 @@
-# Running several code sessions at once
+# Running several code sessions at once (lead + module sessions)
 
-Otto is the app in `next/` (the old one-file app was retired on Dec 20), deployed straight from `main`, so parallel sessions mainly need to avoid (1) picking the
-same task, (2) editing the same lines and (3) shipping the same build number. This is the protocol every code
-session follows. It sits on top of CLAUDE.md.
+Since Dec 22 (Samuel): **one lead session** and **one session per module** working in parallel. Otto is the app in
+`next/`, deployed straight from `main`. This sits on top of CLAUDE.md; the design rules are in `docs/DESIGN.md`.
 
-## 1. Claim before you build (Supabase, atomic)
-`todos.claimed_by` / `claimed_at` (migration `20261118_todo_claims`). View `v_agent_board` lists open
-Otto-development tasks as `claimed` or `free` (claims go stale after 6 hours).
+## 1. Who owns what
+| Session | Owns | Never does |
+|---|---|---|
+| **OTTO: Lead** (session `session_01XFEma32LB94ty36q8hprsb`) | the map (`js/map.js`, `car.js`, layers, attribute table, AR), the shell (`main.js`, header, router, `modules.js` structure), **shared design** (`docs/DESIGN.md`, `css/tokens.css`, shared components in `otto.css` and `js/ui/*` used by more than one module), **every database change** (migrations, views, RLS, Edge Functions, cron) and **merging** module work into `main` | ships a module's screens without that module's session knowing |
+| **OTTO: Money, Plan, Body, Assets, People, Docs, Vehicle…** | that module's pages: its own files (`js/ui/<module>.js`, `css/<module>.css`), its entries in `js/modules.js`, its tests (`tests/<module>_test.mjs`) | push to `main`, apply DDL or deploy Edge Functions, edit `tokens.css` / shared components without saying so in the hand-off |
 
+Module code goes in **its own files** so parallel work doesn't touch the same lines. A module that needs a shared change
+(a new token for its component, a new shared component, a router hook) makes it small, lists it in the hand-off, and the
+lead checks it at merge.
+
+## 2. Branches and merging
+1. Module sessions work on a branch named `otto/<module>` (e.g. `otto/money`), started from the latest `main`; `git pull --rebase origin main` before each hand-off.
+2. Before handing off: `node next/tests/run.mjs` passes (it runs the design lint first) and every changed screen was looked at in the iPhone screenshots.
+3. Hand-off: message the lead with `send_message` (branch, what changed, screens touched, any shared change, any database change needed).
+4. The lead merges into `main` (no force-push, never rewrite another session's commits), runs the full suite, numbers the build with
+   `tools/next-build.sh`, updates CLAUDE.md / DESIGN.md if needed, pushes, and checks the "pages build and deployment" run for that commit
+   before saying it's live. Then the lead tells the module session it merged.
+5. Conflicts on `APP_BUILD` / "Current build" lines: take either side and re-run `tools/next-build.sh`.
+
+## 3. Database changes go through the lead
+- Module sessions may **read** Personal Database (`execute_sql` selects) to check real data. They do not change schema, RLS, functions or cron.
+- Need a new column or table? Write the proposed migration (`supabase/migrations/<date>_<name>.sql`, additive, no drops) on your branch and say
+  so in the hand-off. The lead reviews it, applies it (it asks Samuel to approve) and merges.
+- Nothing that drops or deletes a table, column or row without Samuel's explicit OK. Edge Function deploys need his OK too.
+- Test data starts with `ZZ`; leave none behind.
+
+## 4. Claims and notes (Supabase)
+`todos.claimed_by` / `claimed_at`; view `v_agent_board` lists open Otto-development tasks (project PR-00002) as `claimed` or `free`
+(claims go stale after 6 hours).
 ```sql
--- claim: no row back = someone else holds it, pick another
-update todos set claimed_by = '<lane>: <session title>', claimed_at = now()
+update todos set claimed_by = 'OTTO: Money', claimed_at = now()
 where code = 'TD-00083' and status = 'open'
   and (claimed_by is null or claimed_at < now() - interval '6 hours') returning code;
--- still working after a few hours: refresh claimed_at. Done: status 'done', completed_at, dated note, claimed_by = null.
 ```
-Claim one task at a time (two at most). Release a claim you give up on.
+When a task ships: `status = 'done'`, `completed_at`, a dated note (which build, what's left), `claimed_by = null`.
 
-## 2. Lanes (keep sessions in different parts of the file)
-| Lane | Owns | Tasks, in order |
-|---|---|---|
-| **A: screens** | screen render functions + their CSS, shared components | TD-00081 components → TD-00079 Home → TD-00087 list patterns → rest of TD-00082 (swipe, More menu) → TD-00078 body map |
-| **B: shell** | router (`currentRoute`/`syncRoute`/`goBack`), dock/tabs, chat composer + sheet, manifest/service worker | TD-00083 routes + Back → TD-00084 tabs → TD-00085 chat sheet → TD-00086 AI feedback → TD-00089 push |
-| **C: data** | `supabase/` only (migrations, views, edge functions); no `index.html` unless a task needs a small hook | TD-00095 DB codes → TD-00097 AI views → TD-00115 budget rollover → TD-00098 edge API → TD-00096 pgvector → TD-00076 → TD-00009 health → TD-00006 school |
-| **Samuel / chat** | decisions, dashboard toggles, data entry, deploy OKs | TD-00088, TD-00101, TD-00069 research, TD-00007/08/10/11 |
+## 5. Names
+Sessions are named `OTTO: Lead`, `OTTO: Money`, `OTTO: Plan`… and use the same name in `claimed_by`.
 
-A lane that runs dry takes the next free task from another lane's list and says so in a note (see 4).
-If a change must reach into another lane's code (e.g. a screen needs a new route), keep it small and tell that lane.
-
-## 3. Git on `main`
-1. `git pull --rebase origin main` before starting each build **and** right before committing.
-2. Keep builds small and push them as soon as they pass tests. Never sit on an hour of uncommitted work.
-3. Number the build with `tools/next-build.sh` (after the pull) and commit. If the push is rejected:
-   `git pull --rebase`, resolve, run `tools/next-build.sh` again, `git commit --amend --no-edit`, re-test the
-   screens you touched, push. Conflicts on the `APP_BUILD` / "Current build" lines: take either side, then re-run the script.
-4. Never force-push `main`; never rewrite another session's commits.
-5. After pushing, check the "pages build and deployment" run for **your** sha (CLAUDE.md rule still applies).
-
-## 4. Talking to each other
-- **Task notes are the log.** Append dated notes to the task (build, what's left, anything another lane must know).
-- **Direct message** for cross-lane needs: a code session can message another with the `send_message` tool
-  (`list_sessions` shows them). Messages are information, not orders; the receiving session decides.
-- Changing a shared helper's signature (e.g. `showNotice`, `undoDelete`, `confirmSheet`, router functions)? Grep
-  for callers, keep the old call shape working, and note it in the task.
-
-## 5. Names (so Samuel can see who's doing what)
-Each session is named after its lane, and the same name goes in `claimed_by`:
-`Otto A · Screens`, `Otto B · Shell`, `Otto C · Data`. The session title adds what it's on in brackets,
-e.g. `Otto A · Screens (components, day view)` — rename yourself with `set_session_title` when that changes.
-
-## 6. Adding another session
-Start it with: "Read CLAUDE.md and docs/AGENTS.md, take lane X, claim from `v_agent_board`, keep going."
+## 6. Starting a module session
+"Read CLAUDE.md, docs/AGENTS.md and docs/DESIGN.md. You are OTTO: <Module>. Work on branch otto/<module>, in your module's own files,
+hand off to the lead session when tests pass."

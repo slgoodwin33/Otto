@@ -7,6 +7,7 @@ import { select, signedIn } from '../api.js';
 import { SOURCES, titleOf, valueOf } from '../sources.js';
 import { routeFor } from '../modules.js';
 import * as M from '../map.js';
+import { token } from '../tokens.js';
 
 let addressMarker = null;
 
@@ -88,7 +89,7 @@ export function mountSearch(host, nav, { id = 'globalSearch', onMap = false } = 
       places.map(p => opt(p.display_name.split(',').slice(0, 2).join(','), p.display_name.split(',').slice(2, 4).join(',').trim(), () => {
         const lng = Number(p.lon), lat = Number(p.lat);
         if (!addressMarker) {
-          addressMarker = new maplibregl.Marker({ color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563EB' });
+          addressMarker = new maplibregl.Marker({ color: token('--accent') });
           const el = addressMarker.getElement();   // not clickable: don't announce it as a button
           el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Searched address'); el.removeAttribute('tabindex');
         }
