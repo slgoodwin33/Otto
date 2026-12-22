@@ -622,6 +622,29 @@ table.data input[type=checkbox] { width: 20px; height: 20px; vertical-align: mid
 .bank-bad { color: var(--danger); }
 .bank-status { font-size: 13px; color: var(--muted); }
 
+/* Money: transaction amounts (red by size), overview rows, month stepper */
+.amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt.pos, table.data td.amt.pos { color: var(--pos); }
+.amt.charge-1 { color: var(--amount-charge-1); }
+.amt.charge-2 { color: var(--amount-charge-2); }
+.amt.charge-3 { color: var(--amount-charge-3); }
+.amt.charge-4 { color: var(--amount-charge-4); }
+.amt.charge-5 { color: var(--amount-charge-5); }
+.mini-list .mini-end { margin-left: auto; }
+.mini-list .amt { min-width: 74px; text-align: right; }
+.mini-sub.late, .hbar-val.over { color: var(--danger); }
+.month-step { display: flex; align-items: center; gap: 4px; margin: 16px 0 6px; min-height: 36px; }
+.month-step h3 { margin: 0; }
+.month-step .icon-btn:disabled { opacity: .4; cursor: default; }
+.dash-sec .dash-card h3 { margin: 0 0 8px; }
+/* on a full page: the table bar is the page's colour, the page makes room for a docked record, and a table inside Accounts lines up with it */
+body[data-view="page"] .toolbar { background: var(--bg-page); }
+@media (min-width: 900px) { body[data-view="page"].record-open:not(.record-floating) #pagePanel { right: var(--record-w); } }
+body[data-view="page"] #pageBody .page-accounts > .page-table { padding: 0; max-width: none; }
+@media (max-width: 899px) { .page-table[data-entity="transaction"] td:nth-child(2) { max-width: 40vw; } }   /* the amount stays in view */
+.acct-owed { font-size: 12px; font-weight: 400; color: var(--muted); }
+.acct-details .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
 /* start-up guard (index.html): shown only if Otto could not start even after fetching fresh copies */
 .boot-fail { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--bg-page); color: var(--ink); }
 .boot-fail h2 { margin: 0; }

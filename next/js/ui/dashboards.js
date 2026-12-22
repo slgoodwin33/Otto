@@ -1,25 +1,25 @@
-// Overview dashboards (charts and key numbers) for the data-heavy modules, Plan's Today page,
+// Overview dashboards (charts and key numbers) for the data-heavy modules (Money's is in money.js), Plan's Today page,
 // and the visuals that sit above a table (Sleep: last 14 nights).
 // Everything is read with the user's own session (RLS), aggregated here in the browser.
 import { h, clear, money, date, localToday } from '../util.js';
 import { select, countRows } from '../api.js';
-import { bars, line, hbars, pairs, kpis, lastDays, dayTick } from './charts.js';
+import { bars, line, hbars, kpis, lastDays, dayTick } from './charts.js';
 
 export const hm = min => (min == null || min === '' ? '' : `${Math.floor(Number(min) / 60)}h ${String(Math.round(Number(min) % 60)).padStart(2, '0')}m`);
 export const miles = m => (m == null || m === '' ? '' : (Number(m) / 1609.344).toFixed(Number(m) < 16093 ? 2 : 1));
 const avg = a => { const v = a.filter(x => x != null && !isNaN(x)).map(Number); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
-const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+export const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
 const n0 = v => (v == null ? '–' : Math.round(v).toLocaleString());
 const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-const cents0 = v => (v == null ? '–' : (Number(v) < 0 ? '−' : '') + usd0.format(Math.abs(Number(v)) / 100));
+export const cents0 = v => (v == null ? '–' : (Number(v) < 0 ? '−' : '') + usd0.format(Math.abs(Number(v)) / 100));
 
-function shell(title, sub) {
+export function shell(title, sub) {
   const body = h('div.dash-body', h('p.muted', 'Loading…'));
   return { root: h('div.page.page-dash', h('h2.page-title', title), sub ? h('p.muted.dash-sub', sub) : null, body), body };
 }
-const card = (title, ...kids) => h('section.dash-card', title ? h('h3', title) : null, ...kids);
-function fail(body, e) { clear(body, h('p.error', 'Could not load this overview.'), h('p.muted', e.message)); }
-function emptyNote(body, what) {
+export const card = (title, ...kids) => h('section.dash-card', title ? h('h3', title) : null, ...kids);
+export function fail(body, e) { clear(body, h('p.error', 'Could not load this overview.'), h('p.muted', e.message)); }
+export function emptyNote(body, what) {
   body.append(h('p.empty-note', `No ${what} yet.`));
 }
 function recentList(rows, label, href, sub) {
@@ -28,95 +28,8 @@ function recentList(rows, label, href, sub) {
 }
 
 export function renderDashboard(name, nav) {
-  const fn = { money: moneyDash, health: healthDash, kitchen: kitchenDash, assets: assetsDash }[name];
+  const fn = { health: healthDash, kitchen: kitchenDash, assets: assetsDash }[name];
   return fn ? fn(nav) : h('p.muted', 'No dashboard.');
-}
-
-// ───────────── Money ─────────────
-// Three charts (Samuel, Dec 18): cash flow by month, spending by category, net worth over time.
-const DEBT_TYPES = ['credit card', 'credit', 'loan'];   // accounts.account_type; everything else is something he has
-// Net worth counts what's in asset accounts minus what's owed; owed balances count as debt whatever their sign.
-const worth = (type, cents) => (DEBT_TYPES.includes(type) ? -Math.abs(cents || 0) : (cents || 0));
-const monthKey = d => d.toLocaleDateString('en-CA').slice(0, 7);
-function lastMonths(n) {
-  const out = [], d = new Date(); d.setDate(1);
-  for (let i = n - 1; i >= 0; i--) { const m = new Date(d); m.setMonth(d.getMonth() - i); out.push(monthKey(m)); }
-  return out;
-}
-const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).toLocaleDateString('en-CA'); };
-const monthTick = (ym, opts = { month: 'short' }) => new Date(ym + '-15T12:00:00').toLocaleDateString('en-US', opts);
-
-function moneyDash() {
-  const { root, body } = shell('Money');
-  const months = lastMonths(12);
-  const since = months[0] + '-01';
-  Promise.all([
-    select('accounts', { select: 'id,name,type:account_type,balance_cents:current_balance_cents,status', status: 'neq.closed' }),
-    select('transactions', { select: 'id,posted_on:transaction_date,amount_cents,merchant,description,exclude_from_budget,category:transaction_categories(name,kind:category_type)',
-      removed_at: 'is.null', transaction_date: `gte.${since}`, order: 'transaction_date.desc,id.desc', limit: 10000 }),
-    select('balance_snapshots', { select: 'account_id,captured_on,balance_cents', captured_on: `gte.${daysAgo(400)}`, order: 'captured_on.asc', limit: 20000 }),
-    select('v_bill_status', { select: 'id,name,amount_cents,next_due_on,status,autopay', next_due_on: `lte.${daysAgo(-30)}`, order: 'next_due_on.asc' }).catch(() => ({ data: [] })),
-    select('subscriptions', { select: 'id,name,amount_cents,next_charge_on,status', status: 'eq.active', next_charge_on: `lte.${daysAgo(-30)}`, order: 'next_charge_on.asc' }).catch(() => ({ data: [] }))
-  ]).then(([{ data: accts }, { data: tx }, { data: snaps }, { data: bills }, { data: subs }]) => {
-    const month = localToday().slice(0, 7);
-    const cash = accts.filter(a => ['checking', 'savings', 'cash'].includes(a.type)).reduce((s, a) => s + (a.balance_cents || 0), 0);
-    const owed = accts.filter(a => DEBT_TYPES.includes(a.type)).reduce((s, a) => s + Math.abs(a.balance_cents || 0), 0);
-    const netNow = accts.reduce((s, a) => s + worth(a.type, a.balance_cents), 0);
-    // Transfers between his own accounts are neither in nor out.
-    const counted = tx.filter(t => !t.exclude_from_budget && t.category?.kind !== 'transfer');
-    // Upcoming bills & subscriptions, next 30 days (Recurring tab retired, Dec 19): bills not yet paid, then active subscriptions.
-    const upcoming = [
-      ...bills.filter(b => b.status !== 'paid').map(b => ({ kind: 'Bill', name: b.name, on: b.next_due_on, cents: b.amount_cents, href: `#/money/overview/bill:${b.id}`, auto: b.autopay })),
-      ...subs.map(x => ({ kind: 'Subscription', name: x.name, on: x.next_charge_on, cents: x.amount_cents, href: `#/money/overview/subscription:${x.id}` }))
-    ].filter(u => u.on).sort((a, b) => a.on.localeCompare(b.on));
-    const upTotal = upcoming.reduce((s, u) => s + Math.abs(u.cents || 0), 0);
-    const thisMonth = counted.filter(t => t.posted_on?.startsWith(month));
-
-    // 1. Cash flow: money in vs money out, month by month.
-    const flow = new Map(months.map(m => [m, { a: 0, b: 0 }]));
-    for (const t of counted) { const f = flow.get(t.posted_on?.slice(0, 7)); if (!f) continue; if (t.amount_cents > 0) f.a += t.amount_cents; else f.b -= t.amount_cents; }
-    const cur = flow.get(month);
-
-    // 2. Spending by category this month.
-    const byCat = new Map();
-    for (const t of thisMonth) if (t.amount_cents < 0) { const k = t.category?.name || 'Uncategorized'; byCat.set(k, (byCat.get(k) || 0) - t.amount_cents); }
-
-    // 3. Net worth at each month end: every open account's latest balance on or before that day.
-    const typeOf = new Map(accts.map(a => [a.id, a.type]));
-    const byAcct = new Map();
-    for (const sn of snaps) if (typeOf.has(sn.account_id)) (byAcct.get(sn.account_id) || byAcct.set(sn.account_id, []).get(sn.account_id)).push(sn);
-    const net = months.map(m => {
-      const end = m === month ? localToday() : monthEnd(m);
-      let total = 0, any = false;
-      for (const [id, list] of byAcct) {
-        let last = null;
-        for (const sn of list) { if (sn.captured_on <= end) last = sn; else break; }
-        if (last) { any = true; total += worth(typeOf.get(id), last.balance_cents); }
-      }
-      if (m === month && !any && accts.length) return netNow;   // no history yet: today's balances
-      return any ? total : null;
-    });
-
-    clear(body,
-      kpis([{ label: 'Net worth', value: cents0(netNow), sub: 'all accounts − owed', tone: netNow >= 0 ? 'pos' : null },
-        { label: 'Cash', value: cents0(cash), sub: 'checking + savings' }, { label: 'Owed', value: cents0(owed), sub: 'cards + loans' },
-        { label: 'Net this month', value: cents0((cur?.a || 0) - (cur?.b || 0)), sub: `in ${cents0(cur?.a || 0)} · out ${cents0(cur?.b || 0)}` }]),
-      h('div.dash-grid',
-        card(null, pairs('Cash flow, last 12 months', months.map((m, i) => ({ label: monthTick(m, { month: 'long', year: 'numeric' }), a: flow.get(m).a, b: flow.get(m).b,
-          tick: i % 2 === (months.length - 1) % 2 ? monthTick(m) : '' })),
-          [{ name: 'Money in', color: 'var(--pos)' }, { name: 'Money out', color: 'var(--chart-2)' }], { fmt: cents0 })),
-        card(null, hbars('Spending by category this month', [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value), { fmt: cents0 })),
-        card(null, line('Net worth, month end', months.map((m, i) => ({ label: monthTick(m, { month: 'long', year: 'numeric' }), value: net[i],
-          tick: i % 2 === (months.length - 1) % 2 ? monthTick(m) : '' })), { fmt: cents0, color: 'var(--chart-1)' })),
-        card(`Upcoming bills & subscriptions · ${cents0(upTotal)}`, upcoming.length
-          ? h('ul.mini-list', upcoming.slice(0, 10).map(u => h('li', h('a', { href: u.href }, h('span.mini-title', u.name),
-              h('span.mini-sub', `${date(u.on, { month: 'short', day: 'numeric' })} · ${money(-Math.abs(u.cents || 0))} · ${u.kind}${u.auto ? ' · autopay' : ''}`)))))
-          : h('p.muted', 'Nothing due in the next 30 days.')),
-        card('Latest transactions', recentList(tx.slice(0, 6), t => t.merchant || t.description || 'Transaction',
-          t => `#/money/transactions/transaction:${t.id}`, t => `${date(t.posted_on, { month: 'short', day: 'numeric' })} · ${money(t.amount_cents)}`))));
-    if (!accts.length && !tx.length) emptyNote(body, 'accounts or transactions');
-  }).catch(e => fail(body, e));
-  return root;
 }
 
 // ───────────── Health ─────────────

@@ -77,6 +77,34 @@ export function pairs(title, points, series, { fmt = v => String(v), height = 13
   return h('figure.chart', { role: 'img', 'aria-label': summary || title }, h('figcaption.chart-title', title), legend, svg, ticks, table);
 }
 
+// Running totals, this month against last: two arrays of values by day (null = not there yet). Move over it to read a day.
+export function pace(title, cur, prev, names, { fmt = v => String(v), height = 130, color = 'var(--chart-1)' } = {}) {
+  const n = Math.max(cur.length, prev.length), W = 300, H = height, padB = 6, padT = 8;
+  const max = Math.max(1, ...cur, ...prev);
+  const x = i => (i / Math.max(1, n - 1)) * (W - 4) + 2, y = v => H - padB - (v / max) * (H - padB - padT);
+  const path = v => v.map((p, i) => (p == null ? '' : `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`)).join('');
+  const rule = s('line', { y1: 0, y2: H - padB, class: 'chart-goal', visibility: 'hidden' });
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'chart-svg', 'aria-hidden': 'true' },
+    s('line', { x1: 0, x2: W, y1: H - padB, y2: H - padB, class: 'chart-axis' }), rule,
+    s('path', { d: path(prev), fill: 'none', stroke: 'var(--border-control)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }),
+    s('path', { d: path(cur), fill: 'none', stroke: color, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+  const now = Math.max(0, cur.filter(v => v != null).length - 1);
+  const vals = [h('span'), h('span')];
+  const read = i => { vals[0].textContent = `${names[0]} ${cur[i] == null ? '–' : fmt(cur[i])}`; vals[1].textContent = `${names[1]} ${prev[i] == null ? '–' : fmt(prev[i])}`; day.textContent = `by day ${i + 1}`; };
+  const day = h('span');
+  read(now);
+  const at = e => { const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
+    rule.setAttribute('x1', x(i)); rule.setAttribute('x2', x(i)); rule.setAttribute('visibility', 'visible'); read(i); };
+  svg.addEventListener('pointermove', at); svg.addEventListener('pointerdown', at);
+  svg.addEventListener('pointerleave', () => { rule.setAttribute('visibility', 'hidden'); read(now); });
+  const ticks = h('div.chart-ticks', Array.from({ length: n }, (_, i) => h('span', i % 7 === 0 ? String(i + 1) : '')));
+  return h('figure.chart', { role: 'img', 'aria-label': `${title}: ${names[0]} ${fmt(cur[now] || 0)}, ${names[1]} ${fmt(prev[now] || 0)} by day ${now + 1}` },
+    h('figcaption.chart-title', title),
+    h('div.chart-legend', { 'aria-hidden': 'true' }, h('span', h('i', { style: { background: color } }), vals[0]), h('span', h('i', { style: { background: 'var(--border-control)' } }), vals[1]), day),
+    svg, ticks, h('table.sr-only', h('caption', title), h('thead', h('tr', ['Day', ...names].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', Array.from({ length: n }, (_, i) => h('tr', h('th', { scope: 'row' }, String(i + 1)), h('td', cur[i] == null ? '' : fmt(cur[i])), h('td', prev[i] == null ? '' : fmt(prev[i])))))));
+}
+
 // Horizontal bars for categories: rows = [{ label, value }], biggest first. Clickable when onPick is given.
 export function hbars(title, rows, { fmt = v => String(v), color = 'var(--chart-1)', onPick, max: n = 8 } = {}) {
   const list = rows.slice(0, n);

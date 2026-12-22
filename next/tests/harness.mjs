@@ -67,12 +67,12 @@ export const fixtures = {
       project_id: null, asset_id: null, activity_id: null, automation_id: null, created_at: '2026-12-12T00:00:00Z', project: null, asset: null, activity: null }],
   projects: [{ id: 2, code: 'PR-00002', title: 'ZZ Otto development', kind: 'project', status: 'active', target_date: null, parent: null }],
   transactions: [
-    { id: 11, code: 'TX-00011', transaction_date: ago(3), merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, account_id: 1,
+    { id: 11, code: 'TX-00011', transaction_date: ago(3), merchant: 'ZZ Market Basket', description: 'groceries', amount_cents: -4250, pending: false, account_id: 1, category_id: 1,
       location_lat: 42.57, location_lon: -70.895, location_city: 'Beverly', exclude_from_budget: false, removed_at: null,
       category: { name: 'Groceries', kind: 'expense' }, account: { name: 'ZZ Checking' } },
-    { id: 12, code: 'TX-00012', transaction_date: ago(4), merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, account_id: 2,
+    { id: 12, code: 'TX-00012', transaction_date: ago(4), merchant: 'ZZ Coffee', description: 'coffee', amount_cents: -575, pending: true, account_id: 2, category_id: 2,
       location_lat: null, location_lon: null, exclude_from_budget: false, removed_at: null, category: { name: 'Dining', kind: 'expense' }, account: { name: 'ZZ Card' } },
-    { id: 13, code: 'TX-00013', transaction_date: ago(5), merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, account_id: 1,
+    { id: 13, code: 'TX-00013', transaction_date: ago(5), merchant: null, description: 'ZZ Paycheck', amount_cents: 82525, pending: false, account_id: 1, category_id: 3,
       location_lat: null, location_lon: null, exclude_from_budget: false, removed_at: null, category: { name: 'Income', kind: 'income' }, account: { name: 'ZZ Checking' } }],
   accounts: [
     { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', account_type: 'checking', type: 'checking', mask: '1234', current_balance_cents: 123456, balance_cents: 123456, balance_updated_at: '2026-12-15T12:00:00Z', status: 'active' },
@@ -83,6 +83,9 @@ export const fixtures = {
     { account_id: 1, captured_on: ago(3), balance_cents: 123456 }, { account_id: 2, captured_on: ago(3), balance_cents: -64577 }],
   v_bill_status: [{ id: 1, code: 'RB-00001', name: 'ZZ Rent', amount_cents: 150000, frequency: 'monthly', due_day: 1, autopay: false, status: 'due', next_due_on: ago(-10), paid_on: null },
     { id: 2, code: 'RB-00002', name: 'ZZ Electric', amount_cents: 8400, frequency: 'monthly', due_day: 12, autopay: true, status: 'scheduled', next_due_on: ago(-21), paid_on: null }],
+  v_weekly_budget: [['Groceries', 5000, 0, 4250], ['Dining', 500, 0, 575], ['Health', 1500, 6590, 0]].map(([category, planned_cents, carried_in_cents, spent_cents]) => ({
+    week_start: ago(3), week_end: ago(-3), category, category_type: 'expense', planned_cents, carried_in_cents, spent_cents })),
+  financial_goals: [{ id: 1, name: 'ZZ Rainy day', target_amount_cents: 400000, saved_amount_cents: 100000, target_date: ago(-200), status: 'active' }],
   subscriptions: [{ id: 1, name: 'ZZ Music', amount_cents: 1199, cadence: 'monthly', next_charge_on: ago(-5), last_charge_on: ago(25), status: 'active' }],
   locations: [{ id: 1, code: 'LO-00001', name: 'ZZ Home', address: '1 Test St', lat: 42.5584, lng: -70.88, radius_m: 100 }],
   v_visits: [{ id: 21, code: 'VS-00021', place: 'ZZ Work', arrived_at: '2026-12-15T13:00:00Z', left_at: '2026-12-15T21:00:00Z', minutes: 480, status: 'confirmed', source: 'owntracks', lat: 42.549, lon: -70.877 }],
@@ -93,7 +96,7 @@ export const fixtures = {
   vehicle_services: [{ id: 1, service_on: ago(40), kind: 'oil_change', description: 'ZZ oil', odometer_miles: 135000, cost_cents: 6500, shop: 'ZZ Shop', next_due_on: null, asset_id: 1, asset: { item: 'ZZ Jetta' } }],
   change_log: [{ id: 1, table_name: 'assets', row_id: 1, action: 'update', changes: { condition: ['fair', 'good'] }, changed_at: '2026-12-20T10:00:00Z' }],
   automations: [], automation_runs: [], import_batches: [],
-  v_bank_connections: [{ id: 2, item_id: 'zz-item-1', institution_name: 'ZZ Mascoma', status: 'good', last_error: null, last_synced_at: new Date(Date.now() - 3 * 3600e3).toISOString(), created_at: '2026-11-01T00:00:00Z' },
+  v_bank_connections: [{ id: 2, item_id: 'zz-item-1', institution_name: 'ZZ Mascoma', status: 'good', last_error: null, last_synced_at: new Date(Date.now() - 5 * 60e3).toISOString(), created_at: '2026-11-01T00:00:00Z' },
     { id: 3, item_id: 'zz-item-2', institution_name: 'ZZ Discover', status: 'login_required', last_error: null, last_synced_at: '2026-12-18T12:00:00Z', created_at: '2026-11-02T00:00:00Z' }],
   sleep_nights: [0, 1, 2].map(n => ({ id: 30 + n, sleep_date: ago(n + 1), night_of: ago(n + 1), bedtime: `${ago(n + 1)}T03:30:00Z`, wake_time: `${ago(n)}T11:00:00Z`,
     in_bed_min: 450, asleep_min: 420 - n * 20, deep_min: 60, rem_min: 90, core_min: 240, awake_min: 30 })),
@@ -139,6 +142,7 @@ function filterRows(rows, query) {
       if (val === undefined && !k.includes('.') && !(k in r)) continue;   // a column the fixture doesn't have
       if (!test(val, String(v))) return false;
     }
+    if (query.and && !query.and.replace(/^\(|\)$/g, '').split(',').every(p => { const m = /^([\w.]+?)\.((?:not\.)?(?:eq|neq|ilike|gt|lt|gte|lte|is)\..*)$/.exec(p); return m && test(dig(r, m[1]), m[2]); })) return false;
     if (query.or) {
       const parts = query.or.replace(/^\(|\)$/g, '').split(/,(?![^(]*\))/);
       if (!parts.some(p => { const m = /^([\w.]+?)\.((?:not\.)?(?:eq|neq|ilike|gt|lt|gte|lte|is|in)\..*)$/.exec(p); return m && test(dig(r, m[1]), m[2]); })) return false;

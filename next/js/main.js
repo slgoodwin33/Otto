@@ -14,7 +14,7 @@ import { openRecord, closeRecord } from './ui/record.js';
 import { showPopup, closePopup } from './ui/popup.js';
 import { mountSearch } from './ui/search.js';
 import { showSignIn, hideSignIn } from './ui/signin.js';
-import { resumeBankLink } from './ui/banks.js';
+import { resumeBankLink, autoSync } from './ui/banks.js';
 import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js';
 
 applyTheme();
@@ -242,7 +242,7 @@ async function boot() {
     const isIn = signedIn();
     if (isIn !== wasIn) {
       wasIn = isIn;
-      if (isIn) { await M.loadCatalog(); toast(`Signed in as ${currentUser()?.email || 'you'}`); }
+      if (isIn) { await M.loadCatalog(); toast(`Signed in as ${currentUser()?.email || 'you'}`); autoSync({ login: true }); }
       else M.clearData();
       current = { mod: null, page: null, rec: null };
       route();
@@ -256,7 +256,10 @@ async function boot() {
     clear($('#map'), h('p.map-error', `The map could not start: ${e.message}`));
   }
   route();
-  if (signedIn()) resumeBankLink(() => route());   // back from a bank's own sign-in page (Plaid OAuth)
+  const resumed = signedIn() && await resumeBankLink(() => route());   // back from a bank's own sign-in page (Plaid OAuth)
+  window.addEventListener('otto:synced', e => { if (e.detail.changed) M.refresh(); });   // new purchases reach the map
+  if (!resumed) autoSync();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) autoSync(); });   // the iPhone app coming back
 }
 
 boot();

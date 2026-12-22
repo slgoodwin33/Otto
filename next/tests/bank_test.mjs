@@ -25,7 +25,7 @@ const toastHas = (page, t) => page.waitForFunction(t => document.getElementById(
     await page.goto('http://localhost:8765/index.html#/money/accounts');
     await page.waitForSelector('.bank-row');
     const rows = await page.$$eval('.bank-row', r => r.map(x => x.textContent));
-    ok(rows.length === 2 && /ZZ Mascoma.*Synced 3 h ago/.test(rows[0]) && /ZZ Discover.*Needs you to log in again/.test(rows[1]), `banks listed with their state: ${rows.join(' | ')}`);
+    ok(rows.length === 2 && /ZZ Mascoma.*Synced 5 min ago/.test(rows[0]) && /ZZ Discover.*Needs you to log in again/.test(rows[1]), `banks listed with their state: ${rows.join(' | ')}`);
     ok(await page.isVisible('.bank-card button:has-text("Sync now")'), 'Sync now shows when a bank is linked');
     await scan('accounts with banks');
     await shot('1-accounts');
