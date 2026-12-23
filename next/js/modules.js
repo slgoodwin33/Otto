@@ -16,6 +16,7 @@ export const ENTITIES = {
                  select: 'id,code,transaction_date,authorized_date,merchant,description,amount_cents,pending,notes,source,payment_channel,exclude_from_budget,location_address,location_city,location_region,location_lat,location_lon,created_at,category:transaction_categories(name),account:accounts(name)' },
   account:     { table: 'accounts',       title: 'name',  module: 'money',   page: 'accounts',
                  select: 'id,code,name,account_type,subtype,institution,mask,current_balance_cents,available_balance_cents,credit_limit_cents,status,balance_updated_at,statement_date,payment_due_date,notes' },
+  card:        { table: 'cards',          title: 'name',  module: 'money',   page: 'cards', select: 'id,code,name,last4,kind,status,account_id,account:accounts(name)' },
   bill:        { table: 'v_bill_status',  title: 'name',  module: 'money',   page: 'overview', source: 'bills', label: 'Bill' },
   subscription: { table: 'subscriptions', title: 'name',  module: 'money',   page: 'overview', source: 'subscriptions' },
   workout:     { table: 'workouts',       title: 'activity_type', module: 'body', page: 'workouts', source: 'workouts' },
@@ -71,7 +72,8 @@ export const MODULES = [
   {
     // Recurring is gone (Samuel, Dec 19): bills and subscriptions are a card on the Overview.
     key: 'money', label: 'Money',
-    pages: [dash('money'), TX, { key: 'accounts', label: 'Accounts', kind: 'accounts', tx: TX }]
+    pages: [dash('money'), TX, { key: 'accounts', label: 'Accounts', kind: 'accounts', tx: TX },
+      { key: 'cards', label: 'Cards', kind: 'cards' }, { key: 'credit', label: 'Credit', kind: 'credit' }]
   },
   {
     key: 'plan', label: 'Plan',

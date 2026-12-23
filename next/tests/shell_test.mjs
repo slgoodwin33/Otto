@@ -91,7 +91,7 @@ try {
   const kp = await page.$$eval('.kpi', t => t.map(x => x.textContent));
   ok(kp.some(t => t.startsWith('Cash') && t.includes('$1,235')), `Money key numbers: ${kp.join(' | ')}`);
   ok(kp.some(t => t.startsWith('Net worth') && t.includes('$589')), 'Net worth = accounts minus the credit card');
-  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Transactions,Accounts', 'Money tabs: Overview, Transactions, Accounts (no Recurring)');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Overview,Transactions,Accounts,Cards,Credit', 'Money tabs: Overview, Transactions, Accounts, Cards, Credit (no Recurring)');
   await page.waitForSelector('.dash-card:has-text("Upcoming bills & subscriptions")');
   const up = await text('.dash-card:has-text("Upcoming bills & subscriptions")');
   ok(up.includes('ZZ Rent') && up.includes('ZZ Music') && up.indexOf('ZZ Music') < up.indexOf('ZZ Rent'), 'upcoming bills & subscriptions, soonest first');

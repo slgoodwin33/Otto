@@ -11,6 +11,7 @@ import { layerPanel } from './layerpanel.js';
 import { visible as visibleCols, moveKey, dragHeader, columnsButton } from './columns.js';
 import { onSynced } from './banks.js';
 import { moneyDash, accountsPage, takePreset } from './money.js';
+import { cardsPage, creditPage } from './cards.js';
 import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
 import { renderBody, sleepAbove } from './body.js';
@@ -22,6 +23,8 @@ export function renderPage(mod, page, nav) {
     case 'dashboard': return page.dash === 'money' ? moneyDash(nav) : renderDashboard(page.dash, nav);
     case 'today': return renderToday();
     case 'accounts': return accountsPage(mod, page, nav, tablePage);
+    case 'cards': return cardsPage(nav);
+    case 'credit': return creditPage();
     case 'table': return tablePage(mod, page, nav, { preset: page.entity === 'transaction' ? takePreset() : null });
     case 'vehicle': return renderVehicle(mod, page, nav, tablePage);
     case 'body': return renderBody();

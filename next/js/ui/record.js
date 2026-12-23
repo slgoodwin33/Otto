@@ -13,6 +13,7 @@ import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
 import { amount } from './amount.js';
 import { accountDetails } from './money.js';
+import { cardDetails } from './cards.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -237,7 +238,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const quick3d = h('span.quick3d');
   const n = ++tabSeq;
   const tabs = [
-    { key: 'details', label: 'Details', load: async () => [
+    { key: 'details', label: 'Details', load: async () => entity === 'card' ? [cardDetails(row)] : [
       entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
       h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),
