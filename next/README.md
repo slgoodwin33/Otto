@@ -101,6 +101,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/amount.js` | Transaction amounts: charges red, darker as they grow ($10 / $20 / $40 / $80 steps, `--amount-charge-1…5`), money in green. |
 | `js/ui/charts.js` | Small SVG charts (bars, line, month-against-month pace, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
+| `js/ui/vehicle-live.js`, `js/vehicle-live.js`, `js/vehicle-sim.js` | Vehicle › Live: the car reader's readings and the driving screen; freshness, warnings and drives; the made-up drive for tests and the preview. |
 | `js/ui/vehicle.js`, `js/vehicle-data.js` | Vehicle module: pages and forms; drive detection, mpg, service and tire status. |
 | `js/ui/record.js` | Record side panel (Details · Work · Attachments · History from `change_log`) — drag, resize, dock. |
 | `js/ui/attribute-table.js` | ArcGIS-style attribute table under the map: sort, column reorder, selection set, zoom to selected. |

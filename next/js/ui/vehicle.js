@@ -9,6 +9,7 @@ import { TIME_ZONE } from '../config.js';
 import { bars, line, kpis, lastDays, dayTick } from './charts.js';
 import { loadLib, modelUrl, modelBlock, openViewer } from './viewer3d.js';
 import { showVehicle } from '../car.js';
+import { livePage } from './vehicle-live.js';
 import { MI, SERVICE_KINDS, TIRES, detectDrives, fuelEconomy, latestOdometer, serviceStatus, tireState } from '../vehicle-data.js';
 
 const LS_PICK = 'otto.next.vehicle';
@@ -77,7 +78,7 @@ export function renderVehicle(mod, page, nav, tablePage) {
       adding, body);
     if (!v) { clear(body, h('p.empty-note', 'No vehicles yet. Add one to track its trips, fuel, tires and service.')); if (page.key !== 'overview') root.querySelector('.vehicle-head').append(addBtn); return; }
     const log = page.log && tablePage(mod, { ...page.log, key: page.key }, nav, { fixed: { asset_id: `eq.${v.id}` }, noTitle: true });
-    ({ overview: overviewPage, trips: tripsPage, fuel: fuelPage, tires: tiresPage, service: servicePage })[page.key](body, v, { nav, log });
+    ({ overview: overviewPage, live: livePage, trips: tripsPage, fuel: fuelPage, tires: tiresPage, service: servicePage })[page.key](body, v, { nav, log });
   }).catch(failed(root, 'your vehicles'));
   load();
   return root;
