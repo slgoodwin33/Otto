@@ -86,6 +86,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/ar.js` | AR view: camera, compass, GPS, nearby feature labels. |
 | `js/car.js` | The car on the map: icon, its 3D model from zoom 17 (three.js custom layer), tap → the vehicle. |
 | `js/flights.js` | Live flights: while the Live flights layer is on, asks the `flights-live` Edge Function to pull OpenSky for the view (15 s close in, 90 s wide), reloads the layer, shows the status line. |
+| `tests/photo_test.mjs` | Asset photos: whole photo for tall and wide, full screen on tap, History "Photo changed" (also `IPAD=1`). |
 | `js/ui/account.js` | Account card: theme, accent, All settings, Sign out. |
 | `js/ui/popup.js` | Map popup with the pager for stacked points. |
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |

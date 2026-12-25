@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -167,6 +168,20 @@ function filterRows(rows, query) {
   });
 }
 
+// A test photo (PNG): sky on top, a dark "subject" band at the bottom, so a crop that loses the bottom shows.
+export function makePNG([w, h]) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    const c = y > h * 0.8 ? [200, 40, 40] : [120, 170, 230];   // red subject band at the bottom 20%, sky above
+    for (let x = 0; x < w; x++) raw.set(c, y * (w * 3 + 1) + 1 + x * 3);
+  }
+  const crc = b => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const cr = Buffer.alloc(4); cr.writeUInt32BE(crc(td)); return Buffer.concat([len, td, cr]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 // A tiny valid GLB (a coloured box), for the 3D viewer tests.
 export function makeGLB() {
   const P = [-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1].map(v => v * 0.5);
@@ -229,6 +244,7 @@ async function fakeSupabase(route) {
   }
   if (p.startsWith('/storage/v1/object/')) {
     const cors = { 'access-control-allow-origin': '*' };
+    if (req.method() === 'GET' && /\.(jpe?g|png)$/i.test(p)) return route.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: makePNG(fixtures.photoSize || [600, 900]) });
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'model/gltf-binary', headers: cors, body: makeGLB() });
     return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ Key: p.slice('/storage/v1/object/'.length) }) });
   }

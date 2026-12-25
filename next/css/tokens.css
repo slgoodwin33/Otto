@@ -288,6 +288,8 @@
   --car-icon-bg: #1F2937; --car-icon-fg: #FFFFFF;
   /* Vehicle › Tires: the car outline between the four tyres (rounder at the front) */
   --tire-body-radius: 26px 26px 14px 14px;
+  /* component: the asset photo at the top of the record panel (js/ui/record.js): shown whole, up to this tall */
+  --record-hero-max-h: min(45vh, 440px); --record-hero-empty-h: 96px;
   /* browser bar colour (meta theme-color) */
   --chrome-light: var(--grey-l-0); --chrome-dark: var(--grey-d-100);
 }

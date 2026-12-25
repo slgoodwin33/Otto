@@ -96,6 +96,13 @@ async function shrink(file, max = 1600) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.85));
 }
+function fullPhoto(url, title) {
+  const close = () => dlg.close();
+  const dlg = h('dialog.photo-full', { 'aria-label': `Photo of ${title}`, onClose: () => dlg.remove(), onClick: e => { if (e.target === dlg) close(); } },
+    h('img', { src: url, alt: `Photo of ${title}` }),
+    h('button.btn.sm.photo-close', { type: 'button', onClick: close }, icon('close', 16), h('span', 'Close')));
+  document.body.append(dlg); dlg.showModal();
+}
 function photoHero(id, row, title) {
   const hero = h('div.record-hero');
   let path = row.attributes?.photo_path || null;
@@ -118,8 +125,10 @@ function photoHero(id, row, title) {
     hero.classList.toggle('has-photo', !!path);
     if (!path) { hero.prepend(h('div.hero-empty', { 'aria-hidden': 'true' }, icon('image', 28))); return; }
     try {
-      const b = await downloadBlob('closet', path);
-      hero.prepend(h('img', { src: URL.createObjectURL(b), alt: `Photo of ${title}` }));
+      const b = await downloadBlob('closet', path), url = URL.createObjectURL(b);
+      // the whole photo, tall or wide (Samuel, Dec 25: a fixed banner cropped the car out); tap to see it full size
+      hero.prepend(h('button.hero-photo', { type: 'button', 'aria-label': `Photo of ${title}, open full size`, onClick: () => fullPhoto(url, title) },
+        h('img', { src: url, alt: '' })));
     } catch { hero.prepend(h('div.hero-empty', h('span.muted.small', 'Photo unavailable'))); }
   };
   show();
@@ -173,13 +182,22 @@ async function attachmentsTab(entity, id, row, quick3d, title) {
   return parts;
 }
 
+// change_log rows → [key, old, new]; an `attributes` change is split into the attribute keys that changed
+function changeRows(changes = {}) {
+  return Object.entries(changes || {}).flatMap(([k, [a, b] = []]) => {
+    if (k !== 'attributes' || typeof (a ?? b) !== 'object') return [[k, a, b]];
+    const A = a || {}, B = b || {};
+    return [...new Set([...Object.keys(A), ...Object.keys(B)])].filter(x => JSON.stringify(A[x]) !== JSON.stringify(B[x])).map(x => [x, A[x], B[x]]);
+  });
+}
 async function historyTab(entity, id, row) {
   const table = BASE[entity] || ENTITIES[entity]?.table;
   const rows = await safe(select('change_log', { select: 'id,action,changes,changed_at', table_name: `eq.${table}`, row_id: `eq.${id}`, order: 'changed_at.desc', limit: 100 }));
   const items = (rows || []).map(c => h('li.hist',
     h('span.hist-when', dateTime(c.changed_at)),
-    c.action === 'insert' ? h('span', 'Created') : h('dl.hist-changes', Object.entries(c.changes || {}).flatMap(([k, [a, b]]) =>
-      [h('dt', label(k)), h('dd', h('span.old', value(k, a) ?? '—'), ' → ', h('span.new', value(k, b) ?? '—'))]))));
+    c.action === 'insert' ? h('span', 'Created') : h('dl.hist-changes', changeRows(c.changes).flatMap(([k, a, b]) =>
+      k === 'photo_path' ? [h('dt', 'Photo'), h('dd', a ? 'Photo changed' : 'Photo added')]
+        : [h('dt', label(k)), h('dd', h('span.old', value(k, a) ?? '—'), ' → ', h('span.new', value(k, b) ?? '—'))]))));
   if (row.created_at && !(rows || []).some(c => c.action === 'insert')) items.push(h('li.hist', h('span.hist-when', dateTime(row.created_at)), h('span', 'Created')));
   return [rows == null ? h('p.muted', 'History unavailable.') : null,
     items.length ? h('ul.history', items) : h('p.muted', 'No changes recorded yet. Changes are kept from Dec 20 on.')];

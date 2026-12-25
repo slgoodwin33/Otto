@@ -830,11 +830,19 @@ th.col-drop { box-shadow: inset 3px 0 0 var(--accent); }
 .record-panel dl.fields > dd { padding-left: var(--space-4) !important; }
 .record-panel dl.fields > dt, .record-panel dl.fields > dd { padding: var(--space-3) 0; margin: 0; border-bottom: 1px solid var(--border-subtle); }
 .record-panel dl.fields > dt:last-of-type, .record-panel dl.fields > dd:last-of-type { border-bottom: 0; }
-.record-hero { position: relative; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-5)) var(--space-4); height: 190px; background: var(--bg-sunken); display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); }
-.record-hero:not(.has-photo) { height: 96px; }
-.record-hero img { width: 100%; height: 100%; object-fit: cover; }
+.record-hero { position: relative; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-5)) var(--space-4); background: var(--bg-sunken); display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); }
+.record-hero:not(.has-photo) { height: var(--record-hero-empty-h); }
+/* the whole photo (never cropped): as tall as its shape needs, up to --record-hero-max-h, letterboxed on the sunken background */
+.hero-photo { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hero-photo img { display: block; width: 100%; height: auto; max-height: var(--record-hero-max-h); object-fit: contain; }
+.hero-photo:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .hero-empty { color: var(--text-muted); }
-.hero-btn { position: absolute; right: 10px; bottom: 10px; background: var(--surface); box-shadow: var(--shadow-1); }
+.hero-btn { position: absolute; right: var(--space-4); bottom: var(--space-4); background: var(--surface); box-shadow: var(--shadow-1); }
+/* tap the photo: full screen */
+dialog.photo-full { max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; padding: 0; border: 0; border-radius: 0; background: var(--grey-d-0); display: grid; place-items: center; }
+dialog.photo-full:not([open]) { display: none; }
+dialog.photo-full img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.photo-close { position: absolute; top: calc(var(--space-5) + env(safe-area-inset-top)); right: var(--space-5); background: var(--surface); box-shadow: var(--shadow-2); }
 .block h3 .head-n { margin-left: var(--space-3); font-weight: var(--weight-medium); color: var(--text-muted); }
 .work-list { list-style: none; margin: 0; padding: 0; }
 .work-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
