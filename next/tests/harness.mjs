@@ -114,6 +114,11 @@ export const fixtures = {
   daily_activity: [0, 1, 2].map(n => ({ id: 40 + n, activity_date: ago(n), on_date: ago(n), steps: 8000 + n * 900, active_energy_kcal: 420, resting_hr_bpm: 58 + n, hrv_ms: 50 })),
   workouts: [], workout_sets: [], body_measurements: [], pantry_items: [], meal_log: [], recipes: [], grocery_list_items: [], food_items: [], apartment_listings: [], trips: [], drone_flights: [],
   // live flights: two planes over Beverly, one over London (outside the view, so the map must not ask for it)
+  // the Jetta's vehicle row: columns + specs (grouped JSON, lists), as asset_vehicles holds them
+  asset_vehicles: [{ id: 1, asset_id: 1, make: 'ZZ Volkswagen', model: 'ZZ Jetta', year: 2014, vin: 'ZZVIN0000000000001', plate: null, mileage: 120000, odometer_on: '2026-12-01',
+    purchased_on: null, tire_psi_front: 32, tire_psi_rear: 32,
+    specs: { engine: { name: 'ZZ 2.0L inline-4', horsepower: 115, displacement_l: 2.0 }, fuel: { tank_gal: 14.5 }, equipment: ['ZZ Sunroof', 'ZZ Cruise control'],
+      recalls_to_check: [{ campaign: 'ZZ-001', issue: 'ZZ seat bolts', applies_if: 'ZZ built 2014' }], oddities: { cup_holders: 4 }, source: 'ZZ test specs' } }],
   aircraft_states: [
     { id: 1, icao24: 'zz0001', callsign: 'ZZ123', origin_country: 'United States', altitude_ft: 12000, speed_kt: 310, climb_fpm: 1500, track_deg: 45, on_ground: false, squawk: '1200', contact_at: new Date().toISOString(), lat: 42.60, lon: -70.80 },
     { id: 2, icao24: 'zz0002', callsign: 'ZZ456', origin_country: 'Canada', altitude_ft: 36000, speed_kt: 460, climb_fpm: 0, track_deg: 250, on_ground: false, squawk: null, contact_at: new Date().toISOString(), lat: 42.45, lon: -71.05 },

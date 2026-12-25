@@ -102,6 +102,7 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Search | `mountSearch()` in `js/ui/search.js` | Header search; on the map, the floating map search. |
 | Ask Otto | `js/ui/chat.js`; `.chat-panel`, `.msg` | |
 | Account card | `js/ui/account.js`; `.account-card`, `.ac-dot` (accent swatches use `data-accent`) | |
+| Record layout | `js/ui/layout-view.js` (`layoutView(layout, ctx)`), layouts in `js/layouts.js`; `.lv-section`, `.lv-head`, `.lv-empty`, `.lv-form` | Every kind of record with a layout looks the same: sections with Edit, empty fields as "—". Use the shared form styles (`.form-grid`, `.form-field`). |
 | 3D viewer | `js/ui/viewer3d.js` | `<model-viewer>`; models in the `models` bucket, or shipped with the app (`app:models/…`). `openViewer(model, { onLoad })` lets a module finish the model (Body colours it). |
 | Map helpers | `js/map.js` (`ensureLayers`, `fitGeometry`, `fitGeometries`, `highlight`, `onStyle`), `js/car.js` | Map colours come from tokens (§1, §1.6). |
 

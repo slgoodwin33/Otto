@@ -14,6 +14,8 @@ import * as M from '../map.js';
 import { amount } from './amount.js';
 import { accountDetails } from './money.js';
 import { cardDetails } from './cards.js';
+import { layoutForAsset } from '../layouts.js';
+import { layoutView } from './layout-view.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -250,7 +252,16 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const geom = geometryOf(entity, id, row);
   M.highlight(geom);
 
-  const fields = recordFields(entity, row).filter(([k]) => entity !== 'asset' || !['Type def', 'Asset class', 'Asset group', 'Asset type'].includes(k));
+  // an asset class with a layout (Vehicle): its fields come from the layout, read from one place each (make / model / year from asset_vehicles)
+  const layout = entity === 'asset' ? layoutForAsset(row) : null;
+  const LAYOUT_OWNS = layout ? ['Brand', 'Model', 'Color', 'Make', 'Year', 'Vin', 'Mileage', 'Plate'] : [];
+  const fields = recordFields(entity, row).filter(([k]) => entity !== 'asset' || !['Type def', 'Asset class', 'Asset group', 'Asset type', ...LAYOUT_OWNS].includes(k));
+  const layoutBlock = async () => {
+    if (!layout) return null;
+    const VCOLS = 'id,asset_id,make,model,year,vin,plate,mileage,odometer_on,purchased_on,tire_psi_front,tire_psi_rear,specs';
+    const vehicle = await select('asset_vehicles', { select: VCOLS, asset_id: `eq.${id}`, limit: 1 }).then(r => r.data?.[0] || null).catch(() => null);
+    return layoutView(layout, { asset: { id: Number(id), color: row.color ?? null }, vehicle });
+  };
   const own = (row.type_def?.field_defs || []).map(f => [f.label || humanize(f.key), row.attributes?.[f.key]]);
   const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => k !== 'photo_path' && !(row.type_def?.field_defs || []).some(f => f.key === k));
   const quick3d = h('span.quick3d');
@@ -259,6 +270,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     { key: 'details', label: 'Details', load: async () => entity === 'card' ? [cardDetails(row)] : [
       entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
       h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
+      await layoutBlock(),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),
         h('dl.fields', [...own, ...extraAttrs.map(([k, v]) => [humanize(k), v])].flatMap(([k, v]) =>
           [h('dt', k), h('dd', v == null || v === '' ? h('span.muted', '—') : String(v))]))) : null,

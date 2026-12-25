@@ -881,3 +881,13 @@ a.wi-title:hover { text-decoration: underline; }
 [data-theme="dark"] .ac-dot, [data-theme="dark"] .accent-dot { --c: var(--_acc-d); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ac-dot, :root:not([data-theme="light"]) .accent-dot { --c: var(--_acc-d); } }
 .accent-dot { background: var(--c); }
+/* Record layouts (js/ui/layout-view.js): one section per group of fields, each with Edit; empty fields show a dash so gaps are visible */
+.lv-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.lv-head h3 { margin: 0; }
+.lv-section dl.fields { margin-top: var(--space-2); }
+.lv-empty { color: var(--text-muted); }
+.lv-list, .lv-records { margin: 0; padding-left: var(--space-5); }
+.lv-records li { margin-bottom: var(--space-2); }
+.lv-records .lv-sub { display: block; color: var(--text-muted); font-size: var(--text-xs); }
+.lv-form .form-field.wide { grid-column: 1 / -1; }
+.lv-form textarea { width: 100%; font: inherit; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
