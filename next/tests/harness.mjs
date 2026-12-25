@@ -77,6 +77,16 @@ export const fixtures = {
   accounts: [
     { id: 1, code: 'AC-00001', name: 'ZZ Checking', institution: 'ZZ Bank', account_type: 'checking', type: 'checking', mask: '1234', current_balance_cents: 123456, balance_cents: 123456, balance_updated_at: '2026-12-15T12:00:00Z', status: 'active' },
     { id: 2, code: 'AC-00002', name: 'ZZ Card', institution: 'ZZ Bank', account_type: 'credit card', type: 'credit card', mask: '9876', current_balance_cents: -64577, balance_cents: -64577, balance_updated_at: '2026-12-15T12:00:00Z', status: 'active' }],
+  cards: [{ id: 1, code: 'CD-00001', name: 'ZZ Rewards card', last4: '9876', kind: 'credit', account_id: 2, status: 'active', account: { name: 'ZZ Card' } }],
+  card_rewards: [
+    { id: 1, code: 'CR-00001', card_id: 1, account_id: 2, category_name: 'ZZ Groceries', cashback_rate: 5, spending_cap_cents: 150000, period_start: ago(20), period_end: ago(-20), activated: true, notes: null },
+    { id: 2, code: 'CR-00002', card_id: null, account_id: 2, category_name: 'ZZ Everything', cashback_rate: 1, spending_cap_cents: null, period_start: null, period_end: null, activated: true, notes: null },
+    { id: 3, code: 'CR-00003', card_id: 1, account_id: 2, category_name: 'ZZ Gas', cashback_rate: 5, spending_cap_cents: 150000, period_start: ago(110), period_end: ago(21), activated: true, notes: 'ZZ shared cap' },
+    { id: 4, code: 'CR-00004', card_id: 1, account_id: 2, category_name: 'ZZ Travel', cashback_rate: 5, spending_cap_cents: 150000, period_start: ago(-21), period_end: ago(-110), activated: false, notes: null }],
+  credit_snapshots: [
+    { id: 1, code: 'CS-00001', captured_on: ago(100), source: 'Credit Karma', score_band: 'GOOD', score_value: null, notes: null },
+    { id: 2, code: 'CS-00002', captured_on: ago(70), source: 'Discover', score_band: null, score_value: 701, notes: null },
+    { id: 3, code: 'CS-00003', captured_on: ago(35), source: 'Discover', score_band: null, score_value: 712, notes: null }],
   transaction_categories: [{ id: 1, name: 'Groceries' }, { id: 2, name: 'Dining' }, { id: 3, name: 'Income' }],
   balance_snapshots: [
     { account_id: 1, captured_on: ago(64), balance_cents: 100000 }, { account_id: 2, captured_on: ago(64), balance_cents: -45000 },

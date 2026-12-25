@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/otto.css">
 <link rel="stylesheet" href="css/body.css">
+<link rel="stylesheet" href="css/money.css">
 <script>/* theme + accent before first paint (js/theme.js keeps them in step) */
 try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getItem('otto.next.accent');
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
@@ -40,6 +41,7 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
     grab(new URL('css/tokens.css', location.href).href, false);
     grab(new URL('css/otto.css', location.href).href, false);
     grab(new URL('css/body.css', location.href).href, false);
+    grab(new URL('css/money.css', location.href).href, false);
     grab(new URL('js/main.js', location.href).href, true);
     var settle = function () { var n = jobs.length; return Promise.all(jobs).then(function () { return jobs.length > n ? settle() : null; }); };
     return settle();

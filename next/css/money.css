@@ -1,0 +1,13 @@
+/* Money module: cards and credit score (js/ui/cards.js). Tokens only: docs/DESIGN.md */
+.card-now { margin-top: var(--space-2); font-size: var(--text-sm); }
+.reward-list { list-style: none; margin: 0; padding: 0; }
+.reward { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-touch); padding: var(--space-2) 0; border-bottom: 1px solid var(--border-subtle); }
+.reward:last-child { border-bottom: 0; }
+.reward-rate { min-width: 48px; font-size: var(--text-lg); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.reward-main { flex: 1; min-width: 0; display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.reward-name { font-weight: var(--weight-semibold); }
+.reward-off { font-size: var(--text-sm); color: var(--danger); }
+.reward .icon-btn { flex: none; width: var(--control-height-touch); height: var(--control-height-touch); }
+.reward-past summary { display: flex; align-items: center; min-height: var(--control-height-touch); cursor: pointer; color: var(--text-secondary); }
+.page-credit .kpis { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.page-cards .acct-card { align-content: start; }

@@ -95,6 +95,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/body.js`, `js/body-data.js`, `css/body.css` | Body › Overview: the 3D body (muscles coloured by logged sets, fading over 7 / 30 / 90 days; tap one for its details), the latest Apple Watch / Health numbers with their dates, trends; the chart above the Sleep table. |
 | `models/body-male.glb` | The 3D body: 13 muscle groups + other, tendon, bone, one material each. Built by `tools/build-body-model.mjs`; CC BY-SA 4.0, credits in `models/body-male.LICENSE.md` (keep the credit line on the page). |
 | `js/ui/money.js` | Money: Overview (accounts, this week's budget spent vs planned, bills, a month's spending by category, trends, goals), Accounts page, an account's details in the record panel. |
+| `js/ui/cards.js`, `css/money.css` | Money › Cards (name, last four digits, rewards; a card opens on what it earns today) and Money › Credit score (typed in monthly from the Discover app, in `credit_snapshots`). Never holds a full card number or security code. |
 | `js/ui/amount.js` | Transaction amounts: charges red, darker as they grow ($10 / $20 / $40 / $80 steps, `--amount-charge-1…5`), money in green. |
 | `js/ui/charts.js` | Small SVG charts (bars, line, month-against-month pace, horizontal bars, KPI tiles), each with a screen-reader table. |
 | `js/ui/panel.js` | Record panel on wide screens: docked flush right (edge drag sets the width), or drag by its header to float, resize from the corner, dock back; remembered. |
@@ -119,6 +120,7 @@ WIDE=1 node next/tests/shell_test.mjs   # desktop 1440×900
 node next/tests/rail_test.mjs       # button panel, map search, Add layers page, Ask Otto, AR, account card, module menu, full-page modules (WIDE=1 too)
 node next/tests/gis_test.mjs        # layers, style, workspaces, stacked popup, record swap, work layers, table tabs / Columns / resize (WIDE=1 too)
 node next/tests/car_test.mjs        # the car on the map (icon → model, tap), sync on open, charge reds, Map button, account details (WIDE=1 too)
+node next/tests/cards_test.mjs      # Money: cards, rewards, refusing full numbers, credit score log (WIDE=1 too)
 node next/tests/admin_test.mjs      # Admin: import as a new asset type, activity matrix, automations, history + undo (WIDE=1 too)
 node next/tests/theme_test.mjs      # Settings › Appearance; axe on every accent in light and dark (WIDE=1 too)
 node next/tests/bank_test.mjs       # Money › Accounts banks: connect, reconnect, sync, OAuth return; forgot password (WIDE=1 too)
