@@ -1,0 +1,43 @@
+/* Vehicle › Live (js/ui/vehicle-live.js): the car's readings now, and the full-screen driving screen. Tokens: docs/DESIGN.md. */
+.live-screen { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5); margin-bottom: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.live-screen dl, .live-screen dd { margin: 0; }
+.live-screen dt { font-size: var(--text-md); color: var(--text-secondary); }
+.live-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); }
+[data-state="live"] .live-dot { background: var(--success); }
+[data-state="late"] .live-dot, [data-state="held"] .live-dot { background: var(--warning); }
+[data-state="offline"] .live-dot { background: var(--danger); }
+.live-when { font-weight: var(--weight-regular); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.live-fake { padding: var(--space-1) var(--space-3); border-radius: var(--radius-full); font-size: var(--text-sm); color: var(--warning); background: var(--warning-soft); }
+.live-fake[hidden] { display: none; }
+.live-big { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-4); }
+.live-num dd { font-size: var(--text-live); font-weight: var(--weight-semibold); line-height: var(--leading-tight); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.live-num .live-unit { display: block; }
+.live-unit { font-size: var(--text-lg); font-weight: var(--weight-regular); color: var(--text-secondary); }
+.live-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.live-tile { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-sunken); }
+.live-tile dd { font-size: var(--text-3xl); font-weight: var(--weight-semibold); line-height: var(--leading-tight); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.live-tile dd.old { color: var(--text-secondary); font-weight: var(--weight-regular); }
+.live-warn { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font-size: var(--text-lg); font-weight: var(--weight-medium); color: var(--text-secondary); background: var(--bg-sunken); }
+.live-warn.ok { color: var(--success); background: var(--success-soft); }
+.live-warn.warn { color: var(--warning); background: var(--warning-soft); }
+.live-warn.bad { color: var(--danger); background: var(--danger-soft); }
+@container (min-width: 640px) { .live-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.live-copy { display: flex; gap: var(--space-3); }
+.live-copy input { flex: 1; min-width: 0; min-height: var(--control-height-touch); font-family: var(--font-mono); font-size: var(--text-lg); border-color: var(--border-control); }
+.live-setup .form-field { margin: var(--space-4) 0; }
+.page-vehicle summary { display: flex; align-items: center; min-height: var(--control-height-touch); font-weight: var(--weight-semibold); cursor: pointer; }
+.live-steps { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding-left: var(--space-6); color: var(--text-secondary); }
+
+/* the driving screen: fills the iPad, turns with it */
+dialog.live-full { width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; padding: var(--safe-top) 0 var(--safe-bottom); border: 0; border-radius: 0; background: var(--bg-surface); }
+.live-full .live-screen { height: 100%; margin: 0; border: 0; border-radius: 0; grid-template-rows: auto 1fr auto auto; }
+.live-full .live-state { padding-right: var(--space-11); min-height: var(--control-height-touch); }
+.live-full .live-close { position: absolute; top: calc(var(--safe-top) + var(--space-5)); right: var(--space-5); z-index: 1; width: var(--control-height-touch); height: var(--control-height-touch); }
+.live-full .live-big { align-content: center; }
+.live-full .live-num dd { font-size: var(--text-live-full); }
+.live-full .live-num .live-unit { font-size: var(--text-2xl); }
+.live-full .live-tile dd { font-size: var(--text-live-tile-full); }
+.live-full .live-state, .live-full .live-warn, .live-full dt { font-size: var(--text-xl); }
+@media (orientation: portrait) { .live-full .live-big { grid-template-columns: minmax(0, 1fr); } .live-full .live-num dd { font-size: var(--text-live-full-tall); } }

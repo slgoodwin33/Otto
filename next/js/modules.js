@@ -119,6 +119,7 @@ export const MODULES = [
     key: 'vehicle', label: 'Vehicle',
     pages: [
       { key: 'overview', label: 'Overview', kind: 'vehicle' },
+      { key: 'live', label: 'Live', kind: 'vehicle' },   // the car's reader (js/ui/vehicle-live.js)
       { key: 'trips', label: 'Trips', kind: 'vehicle' },
       { key: 'fuel', label: 'Fuel', kind: 'vehicle', log: { entity: 'fuel_log', table: 'fuel_logs', label: 'Fill-ups',
         select: 'id,filled_on,station,gallons,total_cents,odometer_miles,full_tank', order: 'filled_on.desc,id.desc', search: ['station'],

@@ -67,6 +67,7 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Body › Overview (3D body) | `--muscle-0…4` (muscle colour by recent work, none → most; 0 is also every untracked muscle), `--muscle-tendon`, `--muscle-bone`; the picked muscle is `--map-select` |
 | Record panel › asset photo | `--record-hero-max-h` (the whole photo, never cropped, up to this tall), `--record-hero-empty-h` (no photo yet); tap → full screen (`dialog.photo-full`) |
 | Vehicle › Tires | `--tire-body-radius` (the car outline between the tyres, rounder at the front) |
+| Vehicle › Live (`css/vehicle-live.css`) | `--text-live` (speed and engine speed), `--text-live-full`, `--text-live-full-tall` (upright) and `--text-live-tile-full` (the driving screen, sized to be read from the driver's seat) |
 | Ask Otto | `--pulse-duration` (the "thinking" dots) |
 | Browser bar | `--chrome-light`, `--chrome-dark` (meta theme-color) |
 | Run-time (set per element from JS) | `--c` (a layer's or accent's colour on its swatch) |
