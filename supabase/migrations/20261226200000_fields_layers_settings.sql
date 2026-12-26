@@ -4,8 +4,8 @@
 -- K  fields: one row per field, keyed by where its value is stored (the layout path, e.g. vehicle.specs.engine.horsepower).
 --    Its type, unit, digits and choices live only here. Layouts keep the path, plus a label only where they caption the
 --    field differently in context ("Spent" for task.details.cost_cents in a Repair). Seeded from the stored layouts.
--- L  layer_sources: what a layer is (Otto table, imported file, outside service), seeded from next/js/sources.js by the app's
---    Admin › Layers (the code copy stays as the fallback, like layouts.js). Stored here: everything but the code functions.
+-- L  layer_sources: what a layer is (Otto table, imported file, outside service), seeded from next/js/sources.js
+--    (tools/layer-sources-sql.mjs; the code copy stays as the fallback, like layouts.js). Stored: everything but the code functions.
 -- M  map_sets.source_key → layer_sources.key (map_sets.sort already exists).
 -- N  gis_features (an imported GIS file's features) + private Storage bucket "gis" for the original files.
 -- O  app_settings (key → jsonb), owner-only: settings that follow Samuel between devices (first: the Google Maps browser key).
@@ -150,8 +150,8 @@ with uses as (
     from public.asset_classes c, jsonb_array_elements(c.layout -> 'sections') with ordinality s(sec, i), jsonb_array_elements(s.sec -> 'fields') with ordinality f(fd, i)
    where c.layout is not null
   union all
-  select 2, 0, t.name, s.i, f.i, f.fd, t.asset_class_id, t.id, null
-    from public.asset_types t, jsonb_array_elements(t.layout -> 'sections') with ordinality s(sec, i), jsonb_array_elements(s.sec -> 'fields') with ordinality f(fd, i)
+  select 2, 0, t.name, s.i, f.i, f.fd, g.class_id, t.id, null
+    from public.asset_types t join public.asset_groups g on g.id = t.group_id, jsonb_array_elements(t.layout -> 'sections') with ordinality s(sec, i), jsonb_array_elements(s.sec -> 'fields') with ordinality f(fd, i)
    where t.layout is not null
   union all
   select 3, a.sort, a.name, s.i, f.i, f.fd, null, null, a.id
