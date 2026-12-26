@@ -158,6 +158,12 @@ try {
   const saved = fixtures.asset_classes.find(c => c.name === shown);
   const call = calls.filter(c => c.method === 'PATCH' && c.path === '/rest/v1/asset_classes').at(-1);
   ok(saved?.layout?.sections?.length === 14 && call?.body?.layout?.title === 'Vehicle', `the starter is saved into ${shown}: ${call?.body?.layout?.title}`);
+  const hpField = fixtures.fields.find(f => f.key === 'vehicle.specs.engine.horsepower');
+  ok(hpField?.type === 'int' && hpField.unit === 'hp' && hpField.scope === 'asset_class' && hpField.asset_class_id === saved?.id,
+    `a field new to the fields table is added there once, with its type and unit (${JSON.stringify(hpField)?.slice(0, 120)})`);
+  const hpUse = saved?.layout?.sections.flatMap(s => s.fields).find(f => f.path === 'vehicle.specs.engine.horsepower');
+  ok(JSON.stringify(hpUse) === '{"path":"vehicle.specs.engine.horsepower"}', `the layout then only points at it: ${JSON.stringify(hpUse)}`);
+  ok(fixtures.fields.filter(f => f.key === 'asset.brand').length === 1, 'a field already in the table is not added again');
   await scan('admin-layouts');
   await shot('4-admin');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);

@@ -159,6 +159,43 @@ export const ACTIVITIES = [
 export const slimLayout = l => JSON.parse(JSON.stringify(l, (k, v) => (k === 'unit' && v == null) || (k === 'type' && v === 'text') ? undefined : v));
 export const activityLayout = (name, stored) => stored || ACTIVITIES.find(a => a.name === name)?.layout || null;
 
+// ───── Fields (Dec 26, table `fields`): each field is defined once, keyed by where its value is stored (its path).
+// A stored layout names fields by path, plus a label only where it captions one differently in context. resolveLayout()
+// fills in label, type, unit, digits and choices: from `fields` (setFieldDefs), else from these code layouts, else the path.
+const FIELD_PROPS = ['type', 'unit', 'digits', 'values', 'cols'];
+const CODE_FIELDS = new Map();
+for (const l of [...new Set(Object.values(CLASS_LAYOUTS)), ...ACTIVITIES.map(a => a.layout)])
+  for (const s of l.sections) for (const f of s.fields) if (!CODE_FIELDS.has(f.path)) CODE_FIELDS.set(f.path, f);
+let FIELD_DEFS = new Map();
+// rows of `fields` (key, label, type, unit, digits, options) → the registry
+export function setFieldDefs(rows) {
+  FIELD_DEFS = new Map((rows || []).map(r => [r.key, { path: r.key, label: r.label, type: r.type || 'text', unit: r.unit ?? undefined,
+    digits: r.digits ?? undefined, values: r.options?.values, cols: r.options?.cols, hidden: !!r.hidden }]));
+}
+export const storedFieldDef = path => FIELD_DEFS.get(path) || null;   // in the `fields` table
+export const fieldDef = path => FIELD_DEFS.get(path) || CODE_FIELDS.get(path) || null;
+const lastWord = path => String(path).split('.').pop().replace(/_(cents|on|at)$/, '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+export function resolveField(f) {
+  const def = FIELD_DEFS.get(f.path), code = CODE_FIELDS.get(f.path);
+  const base = def || { ...code, ...Object.fromEntries(FIELD_PROPS.filter(k => f[k] !== undefined).map(k => [k, f[k]])) };   // the table wins over a layout's copy
+  const out = { ...base, path: f.path, label: f.label || def?.label || code?.label || lastWord(f.path) };
+  for (const k of FIELD_PROPS) if (out[k] === undefined || out[k] === null) delete out[k];
+  return out;
+}
+export function resolveLayout(l) {
+  if (!l?.sections) return l;
+  return { ...l, sections: l.sections.map(s => ({ ...s, fields: (s.fields || []).map(resolveField).filter(f => !f.hidden) })) };
+}
+// A layout as it is stored once fields exist: a known field keeps its path (and its label where it differs); an unknown one keeps
+// its whole definition (Admin › Layouts adds it to `fields` on save).
+export function pointAtFields(l, known = p => FIELD_DEFS.get(p)) {
+  return { ...l, sections: l.sections.map(s => ({ ...s, fields: s.fields.map(f => {
+    const def = known(f.path);
+    if (!def) return f;
+    return f.label && f.label !== def.label ? { path: f.path, label: f.label } : { path: f.path };
+  }) })) };
+}
+
 // A type's layout adds to its class's: a section with the same title replaces the class's, others are added at the end.
 export function mergeLayouts(base, own) {
   if (!own?.sections?.length) return base || own || null;
@@ -176,7 +213,8 @@ export function layoutProblem(l, sources = Object.keys(TABLES)) {
     if (!s?.title) return 'Every section needs a "title"';
     if (!Array.isArray(s.fields)) return `Section "${s.title}" needs "fields": a list`;
     for (const f of s.fields) {
-      if (!f?.path || !f.label) return `In "${s.title}", every field needs a "path" and a "label"`;
+      if (!f?.path) return `In "${s.title}", every field needs a "path"`;
+      if (!f.label && !fieldDef(f.path)) return `"${f.path}" isn't a field yet: give it a "label" (and a "type") to add it`;
       const src = String(f.path).split('.')[0];
       if (!sources.includes(src) || String(f.path).split('.').length < 2) return `"${f.path}": a path starts with ${sources.join(', ')}, then a column`;
       if (f.type && !TYPES.includes(f.type)) return `"${f.label}": type must be one of ${TYPES.join(', ')}`;

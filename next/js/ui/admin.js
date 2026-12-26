@@ -12,7 +12,20 @@ import { SOURCES } from '../sources.js';
 import { routeFor } from '../modules.js';
 import { conditionEditor } from './layerpanel.js';
 import * as M from '../map.js';
-import { CLASS_LAYOUTS, ACTIVITIES, layoutProblem, slimLayout } from '../layouts.js';
+import { CLASS_LAYOUTS, ACTIVITIES, layoutProblem, slimLayout, pointAtFields, storedFieldDef } from '../layouts.js';
+import { loadFieldDefs } from './layout-view.js';
+
+// A field typed in full in a layout that isn't in `fields` yet: the row to add (scope from where its value is stored)
+export function newFieldRow(f, owner, sort) {
+  const src = f.path.split('.')[0];
+  const where = /^asset\.attributes\./.test(f.path) ? (owner.table === 'asset_types' ? 'asset_type' : 'asset_class')
+    : src === 'asset' || (src === 'task' && !/^task\.details\./.test(f.path)) ? 'record'
+    : src === 'task' ? 'activity' : owner.table === 'asset_types' ? 'asset_type' : owner.table === 'asset_classes' ? 'asset_class' : 'record';
+  return { key: f.path, label: f.label, type: f.type || 'text', unit: f.unit ?? null, digits: f.digits ?? null,
+    options: Object.fromEntries([['values', f.values], ['cols', f.cols]].filter(([, v]) => v !== undefined)), scope: where,
+    entity: where === 'record' ? src : null, asset_class_id: where === 'asset_class' ? owner.id : null,
+    asset_type_id: where === 'asset_type' ? owner.id : null, activity_id: where === 'activity' ? owner.id : null, sort };
+}
 
 const BATCH = 400;
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -519,7 +532,17 @@ function layoutsPage() {
             const bad = layoutProblem(l, it.table === 'activities' ? ['task', 'asset', 'vehicle'] : undefined);
             if (bad) { msg.textContent = bad; return; }
           }
-          try { await update(it.table, it.id, { layout: l }); it.layout = l; toast(`${it.name} layout saved`); relabel(); open(it); }
+          try {
+            // one place per field: a new field is added to `fields`, then the layout keeps only paths (and labels where they differ)
+            if (l) {
+              await loadFieldDefs();
+              const fresh = l.sections.flatMap(s => s.fields).filter(f => !storedFieldDef(f.path) && f.label);
+              const seen = new Set(), rows = fresh.filter(f => !seen.has(f.path) && seen.add(f.path)).map((f, i) => newFieldRow(f, it, 20000 + i));
+              if (rows.length) { await insertMany('fields', rows); await loadFieldDefs(true); }
+              l = pointAtFields(l);
+            }
+            await update(it.table, it.id, { layout: l }); it.layout = l; toast(`${it.name} layout saved`); relabel(); open(it);
+          }
           catch (e) { msg.textContent = `Not saved: ${e.message}`; }
         } }, 'Save'),
         it.starter ? h('button.btn.ghost', { type: 'button', onClick: () => { text.value = JSON.stringify(slimLayout(it.starter), null, 2); } }, 'Copy in the starter') : null));

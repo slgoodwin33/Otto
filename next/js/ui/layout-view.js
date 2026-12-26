@@ -2,8 +2,16 @@
 // ctx = { asset, vehicle, electronics, instrument, clothing, task }: the rows the paths read from (null = no row yet).
 // Save writes only what changed, to the row each field lives in; a side-table row that doesn't exist yet is created then.
 import { h, clear, humanize, toast, icon, money } from '../util.js';
-import { update, insert } from '../api.js';
-import { TABLES } from '../layouts.js';
+import { update, insert, select } from '../api.js';
+import { TABLES, resolveLayout, setFieldDefs } from '../layouts.js';
+
+// The field definitions (table `fields`), read once; without it (offline, or before the table existed) the code layouts stand in.
+let fieldsLoad = null;
+export function loadFieldDefs(force = false) {
+  if (!fieldsLoad || force) fieldsLoad = select('fields', { select: 'key,label,type,unit,digits,options,hidden', order: 'sort.asc' })
+    .then(({ data }) => { setFieldDefs(data); return data || []; }).catch(e => { console.warn('fields', e.message); fieldsLoad = null; return []; });
+  return fieldsLoad;
+}
 
 const dig = (o, parts) => parts.reduce((a, k) => (a == null ? a : a[k]), o);
 const split = path => { const [src, col, ...rest] = path.split('.'); return { src, col, rest }; };
@@ -167,7 +175,8 @@ export function editableValue(f, ctx, opts = {}) {
 const JSON_COLS = [['vehicle', 'specs', 'Other specs'], ['electronics', 'specs', 'Other specs'], ['task', 'details', 'Other details']];
 const used = layout => new Set(layout.sections.flatMap(s => s.fields.map(f => f.path.split('.')[0])));
 let seq = 0;
-export function layoutView(layout, ctx, { onSaved } = {}) {
+export function layoutView(stored, ctx, { onSaved } = {}) {
+  const layout = resolveLayout(stored);
   const srcs = used(layout);
   const extra = JSON_COLS.filter(([src]) => (srcs.has(src) || src === 'task') && ctx[src]).map(([src, col, title]) => ({ title, fields: others(ctx, layout, src, col) })).filter(s => s.fields.length);
   // a read-only section about a row that isn't there (no car on this task) is left out

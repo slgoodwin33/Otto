@@ -55,8 +55,13 @@ export const fixtures = {
   // layout null = the starter layout in js/layouts.js; Furniture has one saved in the database (it wins)
   asset_classes: [{ id: 1, name: 'Vehicle', sort: 1, side_table: 'asset_vehicles', layout: null },
     { id: 2, name: 'Furniture', sort: 2, side_table: null, layout: { title: 'ZZ Furniture', sections: [{ title: 'ZZ Stored section', fields: [{ path: 'asset.brand', label: 'Maker' },
-      { path: 'asset.purchase_price', label: 'Paid', type: 'usd' }, { path: 'asset.condition', label: 'Condition', type: 'choice', values: ['excellent', 'good', 'fair', 'poor'] }] }] } },
+      { path: 'asset.purchase_price', label: 'Paid' }, { path: 'asset.condition' }] }] } },   // stored as it is since Dec 26: paths; type and choices come from fields
     { id: 3, name: 'Musical Instrument', sort: 3, side_table: 'asset_instruments', layout: null }, { id: 4, name: 'Clothing', sort: 4, side_table: 'asset_clothing', layout: null }],
+  // one row per field (Dec 26): what a stored layout's paths mean. Fields not here fall back to js/layouts.js
+  fields: [{ id: 1, key: 'asset.brand', label: 'Brand', type: 'text', unit: null, digits: null, options: {}, hidden: false, sort: 1 },
+    { id: 2, key: 'asset.purchase_price', label: 'Price paid', type: 'usd', unit: null, digits: null, options: {}, hidden: false, sort: 2 },
+    { id: 3, key: 'asset.condition', label: 'Condition', type: 'choice', unit: null, digits: null, options: { values: ['excellent', 'good', 'fair', 'poor'] }, hidden: false, sort: 3 }],
+  layer_sources: [], app_settings: [], gis_features: [],
   asset_groups: [{ id: 1, name: 'Car', class_id: 1 }, { id: 2, name: 'Seating', class_id: 2 }, { id: 3, name: 'Strings', class_id: 3 }, { id: 4, name: 'Tops', class_id: 4 }],
   asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [],
     group: { name: inventory[id - 1].asset_group, class: { name: inventory[id - 1].asset_class } } })),

@@ -15,7 +15,7 @@ import { amount } from './amount.js';
 import { accountDetails } from './money.js';
 import { cardDetails } from './cards.js';
 import { layoutForAsset, activityLayout, SIDE } from '../layouts.js';
-import { layoutView, editableValue } from './layout-view.js';
+import { layoutView, editableValue, loadFieldDefs } from './layout-view.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'details', 'layout', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -286,7 +286,8 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
 
   let row;
   try {
-    const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 });
+    const [{ data }] = await Promise.all([select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 }),
+      entity === 'asset' || entity === 'task' ? loadFieldDefs() : null]);
     row = data?.[0];
     if (row && entity === 'asset') {   // the asset's own type fields (from an import) and its notes
       const { data: extra } = await select('assets', { select: `notes,location_note,attributes,${ASSET_COLS},asset_type:asset_types(name,field_defs,layout)`, id: `eq.${id}`, limit: 1 }).catch(() => ({ data: [] }));
