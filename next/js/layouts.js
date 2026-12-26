@@ -1,16 +1,25 @@
 // Record layouts (Samuel, Dec 25): the record panel's Details are drawn from a layout, so every record of a kind looks the same
-// ("every vehicle has the same layout"). One format for assets (by asset class, later per asset type) and, once approved,
-// for tasks (by activity). One renderer reads it (js/ui/layout-view.js): a new layout is data, not code.
+// ("every vehicle has the same layout", "every oil change has the same layout"). One format for assets (by asset class, an asset
+// type can add to its class's) and for tasks (by activity). One renderer reads it (js/ui/layout-view.js): a new layout is data.
 //
-// A layout = { title, sections: [{ title, fields: [field] }] }
-// A field  = { path, label, type?, unit?, cols? }
+// A layout = { title, sections: [{ title, readonly?, fields: [field] }] }
+// A field  = { path, label, type?, unit?, digits?, values?, cols? }
 //   path:  where the value lives: '<source>.<column>' or '<source>.<column>.<key>…' for JSON (e.g. 'vehicle.specs.engine.horsepower')
-//          sources: asset = the assets row, vehicle = its asset_vehicles row
-//   type:  text (default) · int · num · year (no thousands comma) · date · bool · list (strings, one per line) · records (rows of `cols`)
+//          sources: asset = the assets row; vehicle / electronics / instrument / clothing = its class's side table (SIDE below);
+//          task = the todos row (an activity's own fields live in todos.details)
+//   type:  text (default) · int · num · year (no thousands comma) · date · bool · choice (`values`) · usd (dollars, numeric)
+//          · cents (integer cents, typed in dollars) · list (strings, one per line) · records (rows of `cols`)
 //   unit:  shown after the value ("hp", "in", "gal"); digits: decimals always shown (2.0 L)
-// Every field shows even when it is empty, so gaps are visible. Anything stored that no field names shows under "Other specs".
+//   readonly section: shown, never edited here (an oil change's "From the car")
+// Every field shows even when it is empty, so gaps are visible. Stored JSON keys no field names show under "Other …".
 //
-// For now the layouts live here; the plan (docs/proposals/record-layouts.md) moves them into the database once Samuel approves.
+// Where layouts live (Dec 26, Samuel's OK): asset_classes.layout, asset_types.layout (adds to / replaces its class's sections by
+// title) and activities.layout, seeded from this file (tools/layouts-sql.mjs) and edited in Admin › Layouts. The copies here are
+// the fallback when a row has none.
+
+export const SIDE = { asset_vehicles: 'vehicle', asset_electronics: 'electronics', asset_instruments: 'instrument', asset_clothing: 'clothing' };
+export const TABLES = { asset: 'assets', task: 'todos', ...Object.fromEntries(Object.entries(SIDE).map(([t, k]) => [k, t])) };
+export const TYPES = ['text', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'list', 'records'];
 
 const F = (path, label, type = 'text', unit = null, extra = {}) => ({ path, label, type, unit, ...extra });
 const S = (k) => `vehicle.specs.${k}`;
@@ -63,6 +72,115 @@ export const VEHICLE_LAYOUT = {
   ]
 };
 
-// The layout for an asset class (later: an asset type's own layout, falling back to its class).
-export const CLASS_LAYOUTS = { Vehicle: VEHICLE_LAYOUT };
-export const layoutForAsset = row => CLASS_LAYOUTS[row?.asset_class] || null;
+const PURCHASE = { title: 'Purchase and value', fields: [
+  F('asset.acquired_date', 'Bought', 'date'), F('asset.purchase_price', 'Price paid', 'usd'), F('asset.estimated_value', 'Estimated value', 'usd'),
+  F('asset.condition', 'Condition', 'choice', null, { values: ['excellent', 'good', 'fair', 'poor'] })] };
+const WHERE = { title: 'Where it is', fields: [F('asset.location_note', 'Where it is kept')] };
+
+export const GENERAL_LAYOUT = { title: 'General', sections: [
+  { title: 'Identity', fields: [F('asset.brand', 'Brand'), F('asset.model', 'Model'), F('asset.color', 'Color')] }, PURCHASE, WHERE] };
+
+export const ELECTRONICS_LAYOUT = { title: 'Electronics', sections: [
+  { title: 'Identity', fields: [F('asset.brand', 'Brand'), F('asset.model', 'Model'), F('electronics.model_number', 'Model number'),
+    F('asset.color', 'Color'), F('electronics.manufactured_year', 'Made in', 'year')] },
+  { title: 'Serial and service', fields: [F('electronics.serial_number', 'Serial number'), F('electronics.express_service_code', 'Express service code'),
+    F('electronics.warranty_expiration', 'Warranty ends', 'date')] },
+  { title: 'Specs', fields: [F('electronics.storage_capacity', 'Storage'), F('electronics.specs.form_factor', 'Form factor')] },
+  PURCHASE, WHERE] };
+
+export const INSTRUMENT_LAYOUT = { title: 'Musical instrument', sections: [
+  { title: 'Identity', fields: [F('asset.brand', 'Brand'), F('asset.model', 'Model'), F('asset.color', 'Finish'), F('instrument.body_wood_type', 'Body wood')] },
+  { title: 'Serial', fields: [F('instrument.serial_number', 'Serial number')] },
+  { title: 'Setup', fields: [F('asset.attributes.string_gauge', 'Strings'), F('asset.attributes.tuning', 'Tuning'), F('asset.attributes.last_setup_on', 'Last setup', 'date')] },
+  PURCHASE, WHERE] };
+
+const C = (k, l, t = 'text', u = null, x = {}) => F(`clothing.${k}`, l, t, u, x);
+export const CLOTHING_LAYOUT = { title: 'Clothing', sections: [
+  { title: 'Identity', fields: [F('asset.brand', 'Brand'), C('product_title', 'Product'), F('asset.color', 'Color'), C('secondary_color', 'Second color'),
+    C('pattern', 'Pattern', 'choice', null, { values: ['solid', 'graphic', 'logo', 'striped', 'plaid', 'check', 'camo', 'floral', 'colorblock', 'heathered', 'print', 'other'] })] },
+  { title: 'Fit', fields: [C('size', 'Size'), C('fit', 'Fit', 'choice', null, { values: ['slim', 'regular', 'relaxed', 'oversized'] }),
+    C('sleeve_length', 'Sleeves', 'choice', null, { values: ['sleeveless', 'short', 'three_quarter', 'long'] }),
+    C('neckline', 'Neckline', 'choice', null, { values: ['crew', 'v_neck', 'collared', 'button_down_collar', 'hooded', 'mock', 'henley', 'quarter_zip', 'full_zip', 'scoop', 'other'] }),
+    C('material', 'Material')] },
+  { title: 'Wear', fields: [C('seasons', 'Seasons', 'list'), C('warmth', 'Warmth (1–5)', 'int'),
+    C('formality', 'Formality', 'choice', null, { values: ['athletic', 'casual', 'smart_casual', 'business', 'formal'] }), C('favorite', 'Favorite', 'bool')] },
+  { title: 'Care', fields: [C('care', 'Care'), C('laundry_status', 'Laundry', 'choice', null, { values: ['clean', 'worn', 'washing', 'drying'] }),
+    C('wears_before_wash', 'Wears before a wash', 'int'), C('wears_since_wash', 'Wears since a wash', 'int'), C('last_worn_on', 'Last worn', 'date')] },
+  { title: 'Value', fields: [C('store', 'Store'), C('retail_price_cents', 'Retail price', 'cents'), F('asset.estimated_value', 'Estimated value', 'usd'),
+    C('value_basis', 'Value based on'), C('product_url', 'Product page')] }] };
+
+// The layout of each asset class (the starter set seeded into asset_classes.layout)
+export const CLASS_LAYOUTS = { Vehicle: VEHICLE_LAYOUT, Electronics: ELECTRONICS_LAYOUT, 'Musical Instrument': INSTRUMENT_LAYOUT, Clothing: CLOTHING_LAYOUT,
+  Accessory: GENERAL_LAYOUT, Jewelry: GENERAL_LAYOUT, Furniture: GENERAL_LAYOUT, 'Sporting Goods': GENERAL_LAYOUT };
+
+// ── Activities: every task has one; its layout is the task's own fields (todos.details), plus what it needs from the car.
+const D = (k, l, t = 'text', u = null, x = {}) => F(`task.details.${k}`, l, t, u, x);
+const DONE = (more = []) => [D('date', 'Done on', 'date'), ...more];
+const FROM_CAR = fields => ({ title: 'From the car', readonly: true, fields });
+const COST = [D('cost_cents', 'Cost', 'cents'), D('shop', 'Shop')];
+export const ACTIVITIES = [
+  { name: 'General', description: 'Any task. Its due date and notes are all it needs.', layout: { title: 'General', sections: [] } },
+  { name: 'Oil change', service_kind: 'oil', default_every_months: 12, description: 'Engine oil and filter. Finishing it adds it to the car’s service history.',
+    layout: { title: 'Oil change', sections: [
+      { title: 'Oil change', fields: DONE([D('odometer', 'Odometer', 'int', 'mi'), D('oil', 'Oil used'), D('quarts', 'Quarts', 'num', 'qt'), D('filter', 'Filter'), ...COST]) },
+      FROM_CAR([F(S('fluids.engine_oil'), 'Oil spec'), F(S('fluids.engine_oil_qt_with_filter'), 'Capacity with filter', 'num', 'qt'),
+        F(S('service_intervals.oil_and_filter'), 'Interval'), F('vehicle.mileage', 'Odometer last read', 'int', 'mi')])] } },
+  { name: 'Tire rotation', service_kind: 'rotation', default_every_months: 6, description: 'Rotate the tires and set the pressures.',
+    layout: { title: 'Tire rotation', sections: [
+      { title: 'Tire rotation', fields: DONE([D('odometer', 'Odometer', 'int', 'mi'), D('psi_front', 'Front set to', 'num', 'psi'), D('psi_rear', 'Rear set to', 'num', 'psi'), ...COST]) },
+      FROM_CAR([F(S('tires_wheels.tire_size'), 'Tire size'), F('vehicle.tire_psi_front', 'Front pressure', 'num', 'psi'), F('vehicle.tire_psi_rear', 'Rear pressure', 'num', 'psi'),
+        F(S('tires_wheels.wheel_bolt_torque_lb_ft'), 'Wheel bolt torque', 'num', 'lb-ft'), F(S('service_intervals.tire_rotation'), 'Interval')])] } },
+  { name: 'Tire pressure check', default_every_months: 1, description: 'Check all four tires.',
+    layout: { title: 'Tire pressure check', sections: [
+      { title: 'Pressures', fields: DONE([D('psi_fl', 'Front left', 'num', 'psi'), D('psi_fr', 'Front right', 'num', 'psi'), D('psi_rl', 'Rear left', 'num', 'psi'), D('psi_rr', 'Rear right', 'num', 'psi')]) },
+      FROM_CAR([F('vehicle.tire_psi_front', 'Front should be', 'num', 'psi'), F('vehicle.tire_psi_rear', 'Rear should be', 'num', 'psi')])] } },
+  { name: 'State inspection', service_kind: 'inspection', default_every_months: 12, description: 'The yearly state safety and emissions inspection.',
+    layout: { title: 'State inspection', sections: [
+      { title: 'Inspection', fields: DONE([D('state', 'State'), D('passed', 'Passed', 'bool'), D('expires_on', 'Sticker expires', 'date'), D('odometer', 'Odometer', 'int', 'mi'), ...COST]) },
+      FROM_CAR([F(S('inspection.expires_on'), 'Current sticker expires', 'date'), F(S('inspection.state'), 'State')])] } },
+  { name: 'Registration renewal', service_kind: 'registration', default_every_months: 24, description: 'Renew the registration.',
+    layout: { title: 'Registration renewal', sections: [
+      { title: 'Registration', fields: DONE([D('state', 'State'), D('expires_on', 'New expiry', 'date'), D('cost_cents', 'Cost', 'cents')]) },
+      FROM_CAR([F('vehicle.plate', 'Plate'), F('vehicle.vin', 'VIN')])] } },
+  { name: 'Repair', service_kind: 'repair', description: 'Fix something. On a car, finishing it adds it to the service history.',
+    layout: { title: 'Repair', sections: [
+      { title: 'Repair', fields: DONE([D('what', 'What was done'), D('odometer', 'Odometer', 'int', 'mi'), D('parts', 'Parts', 'list'), ...COST, D('warranty', 'Warranty')]) }] } },
+  { name: 'Errand', description: 'Go somewhere and get something done.',
+    layout: { title: 'Errand', sections: [{ title: 'Errand', fields: [D('place', 'Where'), D('list', 'To get', 'list'), D('cost_cents', 'Spent', 'cents')] }] } },
+  { name: 'Appointment', description: 'A time and a place to be.',
+    layout: { title: 'Appointment', sections: [{ title: 'Appointment', fields: [D('place', 'Where'), D('with', 'With'), D('starts', 'Starts'), D('outcome', 'What came of it')] }] } },
+  { name: 'School assignment', description: 'Coursework with a due date.',
+    layout: { title: 'School assignment', sections: [{ title: 'Assignment', fields: [D('course', 'Course'), D('submitted_on', 'Submitted', 'date'), D('grade', 'Grade')] }] } },
+  { name: 'Bill payment', description: 'Pay a bill.',
+    layout: { title: 'Bill payment', sections: [{ title: 'Payment', fields: [D('amount_cents', 'Amount', 'cents'), D('paid_on', 'Paid on', 'date'), D('account', 'Paid from')] }] } }
+];
+// defaults left out (type text, no unit): how layouts are stored
+export const slimLayout = l => JSON.parse(JSON.stringify(l, (k, v) => (k === 'unit' && v == null) || (k === 'type' && v === 'text') ? undefined : v));
+export const activityLayout = (name, stored) => stored || ACTIVITIES.find(a => a.name === name)?.layout || null;
+
+// A type's layout adds to its class's: a section with the same title replaces the class's, others are added at the end.
+export function mergeLayouts(base, own) {
+  if (!own?.sections?.length) return base || own || null;
+  if (!base) return own;
+  const mine = new Map(own.sections.map(s => [s.title, s]));
+  return { ...base, title: own.title || base.title, sections: [...base.sections.map(s => mine.get(s.title) || s), ...own.sections.filter(s => !base.sections.some(b => b.title === s.title))] };
+}
+export const layoutForAsset = (row, stored = {}) => mergeLayouts(stored.classLayout || CLASS_LAYOUTS[row?.asset_class] || null, stored.typeLayout);
+
+// What is wrong with a layout typed in Admin › Layouts (null = fine)
+export function layoutProblem(l, sources = Object.keys(TABLES)) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return 'A layout is an object: { "title": …, "sections": [ … ] }';
+  if (!Array.isArray(l.sections)) return 'It needs "sections": a list';
+  for (const s of l.sections) {
+    if (!s?.title) return 'Every section needs a "title"';
+    if (!Array.isArray(s.fields)) return `Section "${s.title}" needs "fields": a list`;
+    for (const f of s.fields) {
+      if (!f?.path || !f.label) return `In "${s.title}", every field needs a "path" and a "label"`;
+      const src = String(f.path).split('.')[0];
+      if (!sources.includes(src) || String(f.path).split('.').length < 2) return `"${f.path}": a path starts with ${sources.join(', ')}, then a column`;
+      if (f.type && !TYPES.includes(f.type)) return `"${f.label}": type must be one of ${TYPES.join(', ')}`;
+      if (f.type === 'choice' && !Array.isArray(f.values)) return `"${f.label}": a choice needs "values"`;
+    }
+  }
+  return null;
+}

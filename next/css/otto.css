@@ -891,3 +891,7 @@ a.wi-title:hover { text-decoration: underline; }
 .lv-records .lv-sub { display: block; color: var(--text-muted); font-size: var(--text-xs); }
 .lv-form .form-field.wide { grid-column: 1 / -1; }
 .lv-form textarea { width: 100%; font: inherit; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.lv-note { color: var(--text-muted); font-size: var(--text-xs); }
+.activity-block .lv-head select { max-width: 60%; }
+.layout-editor textarea.code { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); padding: var(--space-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }

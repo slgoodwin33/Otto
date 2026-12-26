@@ -14,11 +14,11 @@ import * as M from '../map.js';
 import { amount } from './amount.js';
 import { accountDetails } from './money.js';
 import { cardDetails } from './cards.js';
-import { layoutForAsset } from '../layouts.js';
+import { layoutForAsset, activityLayout, SIDE } from '../layouts.js';
 import { layoutView } from './layout-view.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
-const HIDDEN = new Set(['id', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
+const HIDDEN = new Set(['id', 'details', 'layout', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
   'plaid_account_id', 'external_id', 'external_uid', 'file_url', 'import_key', 'claimed_by', 'claimed_at']);
 // Base table of a record (for change_log), when the entity reads a view.
 const BASE = { asset: 'assets', visit: 'visits', bill: 'recurring_bills' };
@@ -42,6 +42,33 @@ function value(k, v) {
   if (Array.isArray(v)) return v.every(x => typeof x !== 'object') ? v.join(', ') : `${v.length} items`;
   if (typeof v === 'object') return v.name || v.title || v.item || null;   // embedded relation
   return String(v);
+}
+
+const ASSET_COLS = 'brand,model,color,condition,acquired_date,purchase_price,estimated_value';
+const VCOLS = 'id,asset_id,make,model,year,vin,plate,mileage,odometer_on,purchased_on,tire_psi_front,tire_psi_rear,specs';
+
+// A task's activity (every task has one; General by default) and its layout: the activity's own fields in todos.details,
+// and, on a car, what it needs from the car (an oil change shows the oil spec and capacity).
+async function activityBlock(task) {
+  const box = h('div.activity-block');
+  const [acts, vehicle] = await Promise.all([
+    select('activities', { select: 'id,name,layout,service_kind', active: 'is.true', order: 'sort.asc,name.asc' }).then(r => r.data || []).catch(() => []),
+    task.asset_id ? select('asset_vehicles', { select: VCOLS, asset_id: `eq.${task.asset_id}`, limit: 1 }).then(r => r.data?.[0] || null).catch(() => null) : null]);
+  const ctx = { task: { id: task.id, details: task.details || {} }, vehicle };
+  const draw = () => {
+    const a = acts.find(x => x.id === task.activity_id);
+    const pick = h('select#task-activity', { onChange: async e => {
+      const next = e.target.value ? Number(e.target.value) : null;
+      try { await update('todos', task.id, { activity_id: next }); task.activity_id = next; toast('Activity changed'); draw(); }
+      catch (err) { toast(`Not changed: ${err.message}`, { error: true }); e.target.value = task.activity_id ?? ''; }
+    } }, h('option', { value: '' }, 'None'), acts.map(x => h('option', { value: x.id, selected: x.id === task.activity_id }, x.name)));
+    const lay = a ? activityLayout(a.name, a.layout) : null;
+    const note = a?.service_kind && vehicle ? h('p.muted.small', 'Finishing this task adds it to the car’s service history.') : null;
+    clear(box, h('section.block.lv-section', h('div.form-field', h('label.form-label', { for: 'task-activity' }, 'Activity'), pick), note),
+      lay ? layoutView(lay, ctx) : null);
+  };
+  draw();
+  return box;
 }
 
 // The filled fields of a record as [label, value] pairs. Used by the map popup and the Details tab.
@@ -238,7 +265,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 });
     row = data?.[0];
     if (row && entity === 'asset') {   // the asset's own type fields (from an import) and its notes
-      const { data: extra } = await select('assets', { select: 'notes,location_note,attributes,asset_type:asset_types(name,field_defs)', id: `eq.${id}`, limit: 1 }).catch(() => ({ data: [] }));
+      const { data: extra } = await select('assets', { select: `notes,location_note,attributes,${ASSET_COLS},asset_type:asset_types(name,field_defs,layout)`, id: `eq.${id}`, limit: 1 }).catch(() => ({ data: [] }));
       if (extra?.[0]) { const { asset_type: typeDef, ...rest } = extra[0]; row = { ...row, ...rest, type_def: typeDef }; }
     }
   } catch (e) {
@@ -252,16 +279,24 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const geom = geometryOf(entity, id, row);
   M.highlight(geom);
 
-  // an asset class with a layout (Vehicle): its fields come from the layout, read from one place each (make / model / year from asset_vehicles)
-  const layout = entity === 'asset' ? layoutForAsset(row) : null;
-  const LAYOUT_OWNS = layout ? ['Brand', 'Model', 'Color', 'Make', 'Year', 'Vin', 'Mileage', 'Plate'] : [];
-  const fields = recordFields(entity, row).filter(([k]) => entity !== 'asset' || !['Type def', 'Asset class', 'Asset group', 'Asset type', ...LAYOUT_OWNS].includes(k));
+  // Layouts (Dec 26): an asset's Details follow its class's layout (plus its type's), a task's its activity's. Each value is read
+  // from one place (a car's make / model / year from asset_vehicles), and a field a layout shows isn't listed again above it.
+  const cls = entity === 'asset' && row.asset_class
+    ? await select('asset_classes', { select: 'name,side_table,layout', name: `eq.${row.asset_class}`, limit: 1 }).then(r => r.data?.[0] || null).catch(() => null) : null;
+  const layout = entity === 'asset' ? layoutForAsset(row, { classLayout: cls?.layout, typeLayout: row.type_def?.layout }) : null;
+  const owned = new Set(layout ? layout.sections.flatMap(s => s.fields.map(f => label(f.path.split('.')[1]))) : []);
+  if (owned.has('Make')) owned.add('Brand');
+  const fields = recordFields(entity, row).filter(([k]) => !(entity === 'asset' && ['Type def', 'Asset class', 'Asset group', 'Asset type', ...owned].includes(k))
+    && !(entity === 'task' && k === 'Activity'));
   const layoutBlock = async () => {
     if (!layout) return null;
-    const VCOLS = 'id,asset_id,make,model,year,vin,plate,mileage,odometer_on,purchased_on,tire_psi_front,tire_psi_rear,specs';
-    const vehicle = await select('asset_vehicles', { select: VCOLS, asset_id: `eq.${id}`, limit: 1 }).then(r => r.data?.[0] || null).catch(() => null);
-    return layoutView(layout, { asset: { id: Number(id), color: row.color ?? null }, vehicle });
+    const key = SIDE[cls?.side_table] || (row.asset_class === 'Vehicle' ? 'vehicle' : null);
+    const side = key ? await select(key === 'vehicle' ? 'asset_vehicles' : cls.side_table, { select: key === 'vehicle' ? VCOLS : '*', asset_id: `eq.${id}`, limit: 1 })
+      .then(r => r.data?.[0] || null).catch(() => null) : null;
+    const asset = Object.fromEntries(['id', 'attributes', ...ASSET_COLS.split(',')].map(k => [k, row[k] ?? null]));
+    return layoutView(layout, { asset: { ...asset, id: Number(id) }, ...(key ? { [key]: side } : {}) });
   };
+  const taskBlock = () => entity === 'task' ? activityBlock(row) : null;
   const own = (row.type_def?.field_defs || []).map(f => [f.label || humanize(f.key), row.attributes?.[f.key]]);
   const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => k !== 'photo_path' && !(row.type_def?.field_defs || []).some(f => f.key === k));
   const quick3d = h('span.quick3d');
@@ -271,6 +306,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
       entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
       h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
       await layoutBlock(),
+      await taskBlock(),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),
         h('dl.fields', [...own, ...extraAttrs.map(([k, v]) => [humanize(k), v])].flatMap(([k, v]) =>
           [h('dt', k), h('dd', v == null || v === '' ? h('span.muted', '—') : String(v))]))) : null,

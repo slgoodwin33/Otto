@@ -2,7 +2,7 @@
 
 Samuel, Dec 25: "every asset should have an asset type, and its asset type should be tied to the layout, so every vehicle has the same layout. Same idea for tasks: an activity for each task, and the layout tied to the activity, so every oil change has the same layout." And: the Jetta showing "2.0L" as its model "makes me trust things less".
 
-**Status:** part 1 is live (build next-2026-12-25.3). The rest **waits for Samuel's OK**: nothing below has changed the database.
+**Status:** part 1 live in next-2026-12-25.3. **A–G approved by Samuel (Dec 26) and done in next-2026-12-26.2** (migration `20261226100000_record_layouts`; E set 187 tasks to General, logged in change_log). Admin › Layouts edits them. Still waiting on him: H (a type for AS-00052), I (the `block_writes` trigger), J (the old `vehicles` table). Not built yet: Tire pressure check writing `vehicle_tire_readings`, and the Vehicle layout's Service section.
 
 Borrowed:
 - Snipe-IT: custom fieldsets attached to an asset model / category, so every asset of a kind has the same fields.

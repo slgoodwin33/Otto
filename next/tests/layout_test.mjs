@@ -64,6 +64,65 @@ try {
   await page.click('form.lv-form button[type=submit]');
   await page.waitForFunction(() => !document.querySelector('form.lv-form'));
   ok(fixtures.asset_vehicles[0].mileage === 121500, 'a column field saves to its column');
+
+  // ── a layout saved in the database wins over the starter (Furniture), and the general list doesn't repeat its fields
+  await page.goto('http://localhost:8765/index.html#/assets/all/asset:2');
+  await page.waitForSelector(sec('ZZ Stored section'));
+  const stored = await page.textContent(sec('ZZ Stored section'));
+  ok(stored.includes('Maker') && stored.includes('$450.00') && stored.includes('Good'), `the class's saved layout is used, with money and choices: ${stored.replace(/\s+/g, ' ').slice(0, 90)}`);
+  const gen2 = await page.$eval('.record-panel section.block:not(.lv-section) dl.fields', d => [...d.querySelectorAll('dt')].map(x => x.textContent));
+  ok(!gen2.includes('Condition') && !gen2.includes('Purchase price'), `fields the layout shows aren't listed twice: ${gen2.join(', ')}`);
+
+  // ── a class's side table row is made on the first save (the guitar has no asset_instruments row)
+  await page.goto('http://localhost:8765/index.html#/assets/all/asset:3');
+  await page.waitForSelector(sec('Serial'));
+  ok((await page.textContent(sec('Identity'))).includes('Body wood'), 'the instrument layout shows (starter, from js/layouts.js)');
+  await page.click(`${sec('Serial')} button:has-text("Edit")`);
+  await page.fill('form.lv-form input', 'ZZSN123');
+  await page.click('form.lv-form button[type=submit]');
+  await page.waitForFunction(() => !document.querySelector('form.lv-form'));
+  const made = (fixtures.asset_instruments || []).find(r => r.asset_id === 3);
+  ok(made?.serial_number === 'ZZSN123', `saving makes the asset_instruments row: ${JSON.stringify(made)}`);
+
+  // ── a task: its activity, the activity's fields, what it needs from the car
+  await page.goto('http://localhost:8765/index.html#/plan/tasks/task:5');
+  await page.waitForSelector('#task-activity');
+  ok(await page.$eval('#task-activity', s => s.selectedOptions[0].textContent) === 'Repair', 'the task shows its activity');
+  ok(await page.isVisible(sec('Repair')), 'the Repair layout shows');
+  await page.click(`${sec('Repair')} button:has-text("Edit")`);
+  await page.fill('form.lv-form input[id$="details-what"]', 'ZZ New door handle');
+  await page.fill('form.lv-form input[id$="details-cost_cents"]', '64.99');
+  await page.click('form.lv-form button[type=submit]');
+  await page.waitForFunction(() => !document.querySelector('form.lv-form'));
+  const t5 = fixtures.todos.find(t => t.id === 5);
+  ok(t5.details.what === 'ZZ New door handle' && t5.details.cost_cents === 6499, `the activity's fields save into todos.details (cost in cents): ${JSON.stringify(t5.details)}`);
+  ok((await page.textContent(sec('Repair'))).includes('$64.99'), 'cost shows as money');
+  await page.selectOption('#task-activity', { label: 'Oil change' });
+  await page.waitForSelector(sec('From the car'));
+  ok(t5.activity_id === 2, 'changing the activity saves it');
+  const fromCar = await page.textContent(sec('From the car'));
+  ok(fromCar.includes('ZZ 5W-30') && !(await page.$(`${sec('From the car')} button`)), `an oil change shows the car's oil spec, read-only: ${fromCar.replace(/\s+/g, ' ').slice(0, 80)}`);
+  ok((await page.textContent('.activity-block')).includes('service history'), 'it says finishing adds it to the service history');
+  ok((await page.textContent(sec('Other details'))).includes('ZZ New door handle'), 'details the new activity has no field for still show (Other details)');
+  await page.waitForTimeout(300);
+  await scan('task-activity');
+  await shot('3-task');
+
+  // ── Admin › Layouts: edit a layout as JSON, checked before it saves
+  await page.goto('http://localhost:8765/index.html#/admin/layouts');
+  await page.waitForSelector('#layout-json');
+  await page.fill('#layout-json', '{"sections": [{"title": "X", "fields": [{"path": "nowhere.x", "label": "X"}]}]}');
+  await page.click('.layout-editor button:has-text("Save")');
+  ok((await page.textContent('.layout-editor .form-msg')).includes('a path starts with'), 'a wrong path is refused before saving');
+  await page.click('.layout-editor button:has-text("Copy in the starter")');
+  await page.click('.layout-editor button:has-text("Save")');
+  await page.waitForFunction(() => document.querySelector('.layout-editor .muted')?.textContent.includes('Saved in the database'));
+  const shown = await page.$eval('#layout-pick', s => s.selectedOptions[0].textContent.replace(' (starter)', ''));
+  const saved = fixtures.asset_classes.find(c => c.name === shown);
+  const call = calls.filter(c => c.method === 'PATCH' && c.path === '/rest/v1/asset_classes').at(-1);
+  ok(saved?.layout?.sections?.length === 14 && call?.body?.layout?.title === 'Vehicle', `the starter is saved into ${shown}: ${call?.body?.layout?.title}`);
+  await scan('admin-layouts');
+  await shot('4-admin');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) {
   ok(false, 'crashed: ' + e.message.split('\n')[0]);

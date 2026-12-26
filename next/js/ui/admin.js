@@ -3,6 +3,7 @@
 //   Import        new asset types come in by import only: drop a CSV or GeoJSON, Otto guesses each column's type,
 //                 he maps name / value / location and picks the asset class; the other columns become the type's fields
 //   Activities    the activity library: activities down, asset classes across, tick at class level, default schedule
+//   Layouts       the record panel layout of each asset class, asset type and activity (js/layouts.js format), as JSON
 //   Automations   trigger · conditions · action; on/off, last/next run, run history linking what each run made
 //   Import history  every import, with Undo for the whole batch
 import { h, clear, date, dateTime, toast, icon } from '../util.js';
@@ -11,6 +12,7 @@ import { SOURCES } from '../sources.js';
 import { routeFor } from '../modules.js';
 import { conditionEditor } from './layerpanel.js';
 import * as M from '../map.js';
+import { CLASS_LAYOUTS, ACTIVITIES, layoutProblem, slimLayout } from '../layouts.js';
 
 const BATCH = 400;
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -26,6 +28,7 @@ export function renderAdmin(mod, page, nav) {
     case 'overview': return overview(nav);
     case 'import': return importPage(nav);
     case 'activities': return activitiesPage();
+    case 'layouts': return layoutsPage();
     case 'automations': return automationsPage(nav);
     case 'history': return historyPage();
     default: return h('p.muted', 'Nothing here yet.');
@@ -474,4 +477,54 @@ function historyPage() {
   };
   load();
   return h('div.page', h('h2.page-title', 'Import history'), body);
+}
+
+// ───────────── Layouts: one per asset class, an asset type's additions, one per activity ─────────────
+// Edited as JSON (the format in js/layouts.js), checked before saving. Empty = the starter layout from js/layouts.js.
+function layoutsPage() {
+  const body = h('div', h('p.muted', 'Loading…'));
+  const ed = h('div.layout-editor');
+  let items = [], relabel = () => {};
+  const load = async () => {
+    try {
+      const [classes, types, acts] = await Promise.all([
+        select('asset_classes', { select: 'id,name,layout', order: 'name.asc' }),
+        select('asset_types', { select: 'id,name,layout', order: 'name.asc' }),
+        select('activities', { select: 'id,name,layout', order: 'sort.asc,name.asc' })]);
+      items = [
+        ...(classes.data || []).map(r => ({ ...r, table: 'asset_classes', group: 'Asset classes', starter: CLASS_LAYOUTS[r.name] })),
+        ...(types.data || []).map(r => ({ ...r, table: 'asset_types', group: 'Asset types (adds to its class)', starter: null })),
+        ...(acts.data || []).map(r => ({ ...r, table: 'activities', group: 'Activities', starter: ACTIVITIES.find(a => a.name === r.name)?.layout }))];
+      relabel = () => [...pick.options].forEach(o => { const x = items[Number(o.value)]; o.textContent = `${x.name}${x.layout ? '' : ' (starter)'}`; });
+      const pick = h('select#layout-pick', { onChange: e => open(items[Number(e.target.value)]) },
+        [...new Set(items.map(i => i.group))].map(g => h('optgroup', { label: g },
+          items.map((it, i) => it.group === g ? h('option', { value: i }, `${it.name}${it.layout ? '' : ' (starter)'}`) : null))));
+      clear(body, field('Layout of', pick), ed);
+      open(items[0]);
+    } catch (e) { clear(body, h('p.error', 'Could not load the layouts.'), h('p.muted', e.message)); }
+  };
+  const open = it => {
+    if (!it) return clear(ed);
+    const text = h('textarea#layout-json.code', { rows: 18, spellcheck: false }, it.layout ? JSON.stringify(it.layout, null, 2) : '');
+    const msg = h('p.form-msg', { role: 'alert' });
+    clear(ed,
+      h('p.muted', it.layout ? 'Saved in the database.' : it.starter ? 'Empty: it uses the starter layout. Copy it in to change it.' : 'Empty: it uses its class’s layout as is.'),
+      field('Layout (JSON)', text, 'Sections of fields: { "title": …, "sections": [ { "title": …, "fields": [ { "path": "asset.brand", "label": "Brand" } ] } ] }'),
+      msg,
+      h('div.row-actions',
+        h('button.btn.primary', { type: 'button', onClick: async () => {
+          let l = null;
+          if (text.value.trim()) {
+            try { l = JSON.parse(text.value); } catch (e) { msg.textContent = `Not valid JSON: ${e.message}`; return; }
+            const bad = layoutProblem(l, it.table === 'activities' ? ['task', 'asset', 'vehicle'] : undefined);
+            if (bad) { msg.textContent = bad; return; }
+          }
+          try { await update(it.table, it.id, { layout: l }); it.layout = l; toast(`${it.name} layout saved`); relabel(); open(it); }
+          catch (e) { msg.textContent = `Not saved: ${e.message}`; }
+        } }, 'Save'),
+        it.starter ? h('button.btn.ghost', { type: 'button', onClick: () => { text.value = JSON.stringify(slimLayout(it.starter), null, 2); } }, 'Copy in the starter') : null));
+  };
+  load();
+  return h('div.page', h('h2.page-title', 'Layouts'),
+    h('p.muted', 'Every record of a kind shows the same Details: an asset its class’s layout (and its type’s additions), a task its activity’s.'), body);
 }
