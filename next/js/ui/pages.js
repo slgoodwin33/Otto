@@ -15,6 +15,7 @@ import { cardsPage, creditPage } from './cards.js';
 import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
 import { renderBody, sleepAbove } from './body.js';
+import { getSetting, setSetting } from '../settings.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
@@ -263,6 +264,31 @@ export function renderLayersPanel(nav) {
 }
 
 // ───────────── Settings ─────────────
+// The Google Maps key (for the photorealistic 3D trial): typed here, kept in app_settings (owner-only), never in the repo or a chat
+function mapKeySection() {
+  const box = h('section.block', { 'aria-labelledby': 'gmHead' });
+  const draw = async () => {
+    const key = await getSetting('google_maps_key');
+    const input = h('input#gm-key', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: key ? 'Paste a new key to replace it' : 'Paste the key from Google Cloud' });
+    const msg = h('p.form-msg', { role: 'alert' });
+    clear(box, h('h3#gmHead', 'Google Maps key'),
+      h('p.muted', 'For the photorealistic 3D map (a trial). Use a browser key that Google limits to Otto\'s web address and the Map Tiles API. It stays in your database, never in the app\'s code.'),
+      h('p', key ? `Saved: ends in ${String(key).slice(-4)}` : 'Not set.'),
+      h('form.form-row.inline', { onSubmit: async e => {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (!/^AIza[\w-]{30,}$/.test(v)) { msg.textContent = 'That doesn\'t look like a Google API key (they start with AIza).'; return input.focus(); }
+        try { await setSetting('google_maps_key', v); toast('Google Maps key saved'); draw(); } catch (err) { msg.textContent = `Not saved: ${err.message}`; }
+      } }, h('label.sr-only', { for: 'gm-key' }, 'Google Maps key'), input, h('button.btn.sm', { type: 'submit' }, 'Save')),
+      key ? h('button.btn.ghost.sm', { type: 'button', onClick: async () => {
+        if (!confirm('Clear the saved Google Maps key? The 3D trial stops working until a key is saved again.')) return;
+        try { await setSetting('google_maps_key', null); toast('Key cleared'); draw(); } catch (err) { toast(err.message, { error: true }); }
+      } }, 'Clear the key') : null, msg);
+  };
+  draw();
+  return box;
+}
+
 function settingsPage() {
   const u = currentUser();
   const host = new URL(SUPABASE_URL).host.split('.')[0];
@@ -279,6 +305,7 @@ function settingsPage() {
   return h('div.page',
     h('h2.page-title', 'Settings'),
     look,
+    mapKeySection(),
     h('dl.fields',
       h('dt', 'Signed in as'), h('dd', u?.email || '—'),
       h('dt', 'Database'), h('dd', `Personal Database (${host})`),

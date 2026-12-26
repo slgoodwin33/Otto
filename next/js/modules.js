@@ -47,6 +47,7 @@ export const ENTITIES = {
   automation:  { table: 'automations',    title: 'name',  module: 'admin',   page: 'automations' },
   asset_type:  { table: 'asset_types',    title: 'name',  module: 'admin',   page: 'asset-types', label: 'Asset type', select: '*,group:asset_groups(name,class:asset_classes(name))' },
   model:       { table: 'models',         title: 'name',  module: 'admin',   page: 'models', select: '*,asset:assets(item)', label: '3D model' },
+  gis_feature: { table: 'gis_features', title: 'title', fallbackTitle: 'id', module: 'map', page: 'layers', label: 'Feature', select: 'id,layer_key,properties,created_at' },
   import_batch: { table: 'import_batches', title: 'code', module: 'admin',   page: 'history', label: 'Import' }
 };
 
@@ -237,7 +238,9 @@ export const MODULES = [
       { key: 'overview', label: 'Overview', kind: 'admin', view: 'overview' },
       { key: 'import', label: 'Import', kind: 'admin', view: 'import' },
       { key: 'activities', label: 'Activities', kind: 'admin', view: 'activities' },
+      { key: 'structure', label: 'Structure', kind: 'admin', view: 'structure' },
       { key: 'layouts', label: 'Layouts', kind: 'admin', view: 'layouts' },
+      { key: 'layers', label: 'Layers', kind: 'admin', view: 'layers' },
       { key: 'automations', label: 'Automations', kind: 'admin', view: 'automations' },
       { key: 'asset-types', label: 'Asset types', kind: 'table', entity: 'asset_type', table: 'asset_types',
         select: 'id,code,name,field_defs,group:asset_groups(name,class:asset_classes(name))', order: 'name.asc', search: ['name'],

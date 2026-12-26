@@ -1,0 +1,136 @@
+// GIS files in and out (Samuel, Dec 26: "Import/export… load in all the layers the right way").
+// Import: a GeoJSON file becomes a map layer of its own (not an asset type): a layer_sources row of kind gis, its features in
+// gis_features, the original file kept in the private bucket gis. The layer_sources row is the import's record: Import history
+// lists it, and its Undo removes only that layer's features (the original file stays).
+// Export: any layer source as GeoJSON (with its geometry) or CSV (its columns), straight from the database.
+import { h, clear, toast, icon, dateTime } from '../util.js';
+import { select, insert, insertMany, update, uploadFile, removeWhere } from '../api.js';
+import { SOURCES, buildQuery, toFeatures, gisKey } from '../sources.js';
+import * as M from '../map.js';
+
+const CHUNK = 400;
+
+// GeoJSON text → { features, properties: [{key, label, type}], geometry } or throws a plain-language error
+export function readGeoJSON(text) {
+  let j;
+  try { j = JSON.parse(text); } catch { throw new Error('This isn\'t a GeoJSON file (it isn\'t valid JSON).'); }
+  const features = (j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : j.type && j.coordinates ? [{ type: 'Feature', geometry: j, properties: {} }] : [])
+    .filter(f => f?.geometry?.type && f.geometry.coordinates);
+  if (!features.length) throw new Error('No features with a geometry in this file.');
+  const first = JSON.stringify(features[0].geometry.coordinates).match(/-?\d+(\.\d+)?/g)?.slice(0, 2).map(Number) || [];
+  if (j.crs?.properties?.name && !/4326|CRS84/i.test(j.crs.properties.name) || Math.abs(first[0]) > 180 || Math.abs(first[1]) > 90)
+    throw new Error('The coordinates aren\'t longitude / latitude. Export the file in WGS 84 (EPSG:4326) and try again (State Plane feet won\'t place right).');
+  const keys = new Map();
+  for (const f of features.slice(0, 500)) for (const [k, v] of Object.entries(f.properties || {})) {
+    if (!keys.has(k)) keys.set(k, []);
+    if (v != null && keys.get(k).length < 50) keys.get(k).push(v);
+  }
+  const typeOf = vals => !vals.length ? 'text' : vals.every(v => typeof v === 'number' || (v !== '' && !isNaN(Number(v)))) ? 'num'
+    : vals.every(v => typeof v === 'boolean') ? 'bool' : vals.every(v => /^\d{4}-\d\d-\d\d/.test(String(v))) ? 'date' : 'text';
+  const properties = [...keys].map(([key, vals]) => ({ key, label: key.replace(/_/g, ' '), type: typeOf(vals) }));
+  const types = new Set(features.map(f => f.geometry.type.replace(/^Multi/, '')));
+  const geometry = types.size === 1 ? { Point: 'point', LineString: 'line', Polygon: 'polygon' }[[...types][0]] || 'polygon' : 'polygon';
+  return { features, properties, geometry, mixed: types.size > 1 };
+}
+
+// Admin › Import: "A GIS file as a map layer"
+export function gisImportSection() {
+  const box = h('section.block.gis-import');
+  const msg = h('p.form-msg', { role: 'alert' }), progress = h('p.muted', { role: 'status' });
+  const file = h('input#gis-file', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json' });
+  const name = h('input#gis-name', { placeholder: 'e.g. Beverly parcels' });
+  const folder = h('input#gis-folder', { value: 'Imported' });
+  const title = h('select#gis-title');
+  let parsed = null;
+  file.addEventListener('change', async () => {
+    msg.textContent = ''; parsed = null; clear(title);
+    const f = file.files[0]; if (!f) return;
+    try {
+      parsed = readGeoJSON(await f.text());
+      if (!name.value) name.value = f.name.replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ');
+      clear(title, h('option', { value: '' }, '(number only)'), parsed.properties.map(p => h('option', { value: p.key, selected: /^(name|title|label)$/i.test(p.key) }, p.key)));
+      progress.textContent = `${parsed.features.length.toLocaleString()} features · ${parsed.geometry}${parsed.mixed ? ' (mixed: drawn as shapes)' : ''} · ${parsed.properties.length} fields`;
+    } catch (e) { msg.textContent = e.message; progress.textContent = ''; }
+  });
+  const go = async e => {
+    e.preventDefault();
+    if (!parsed) { msg.textContent = 'Choose a GeoJSON file first.'; return file.focus(); }
+    if (!name.value.trim()) { msg.textContent = 'Give the layer a name.'; return name.focus(); }
+    const btn = box.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = '';
+    const f = file.files[0], key = `gis_${Date.now().toString(36)}`;
+    try {
+      const props = parsed.properties.map(p => ({ ...p, key: p.key }));
+      await insert('layer_sources', { key, label: name.value.trim(), folder: folder.value.trim() || 'Imported', kind: 'gis', spatial: true, sort: 1000,
+        definition: { properties: props, title: title.value || null, geometry: parsed.geometry, file_name: f.name, features: parsed.features.length } });
+      progress.textContent = 'Keeping the original file…';
+      try { await uploadFile('gis', `${key}/${gisKey(f.name)}.geojson`, f, 'application/geo+json'); }
+      catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
+      let n = 0;
+      for (let i = 0; i < parsed.features.length; i += CHUNK) {
+        await insertMany('gis_features', parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} })));
+        n = Math.min(i + CHUNK, parsed.features.length); progress.textContent = `Saved ${n.toLocaleString()} of ${parsed.features.length.toLocaleString()} features…`;
+      }
+      await M.loadCatalog();
+      const layerKey = await M.addLayer('layer', { name: name.value.trim(), source: key });
+      if (layerKey) M.setLayer(layerKey, true);
+      toast(`${name.value.trim()}: ${n.toLocaleString()} features, now a layer on the map`);
+      progress.textContent = `Done: ${n.toLocaleString()} features. It's in the Layers panel, and in Admin › Layers.`;
+      file.value = ''; parsed = null; name.value = '';
+    } catch (err) { msg.textContent = `Stopped: ${err.message}. Import history can undo what was saved.`; }
+    btn.disabled = false;
+  };
+  return clear(box, h('h3', 'A GIS file as a map layer'),
+    h('p.muted', 'GeoJSON in WGS 84 (longitude / latitude). Each feature keeps all its fields. The original file is kept too.'),
+    h('form', { onSubmit: go },
+      h('div.form-field', h('label', { for: 'gis-file' }, 'File'), file),
+      h('div.form-grid', h('div.form-field', h('label', { for: 'gis-name' }, 'Layer name'), name), h('div.form-field', h('label', { for: 'gis-folder' }, 'Folder'), folder)),
+      h('div.form-field', h('label', { for: 'gis-title' }, 'Name features by'), title),
+      progress, msg, h('button.btn.primary', { type: 'submit' }, icon('layers', 16), 'Import as a layer')));
+}
+
+// Import history: GIS layers (the layer_sources rows of kind gis), with Undo
+export function gisHistorySection(onChange) {
+  const box = h('section.block');
+  const load = async () => {
+    try {
+      const { data } = await select('layer_sources', { select: 'id,key,label,definition,hidden,notes,created_at', kind: 'eq.gis', order: 'created_at.desc' });
+      clear(box, h('h3', 'GIS layers'), data.length ? h('div.table-wrap', h('table.data.dense', { 'aria-label': 'GIS layer imports' },
+        h('thead', h('tr', ['Layer', 'File', 'Features', 'When', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', data.map(r => h('tr', h('td', r.label), h('td', r.definition?.file_name || ''), h('td.num', String(r.definition?.features ?? '')),
+          h('td.nowrap', dateTime(r.created_at)),
+          h('td', /^Undone/.test(r.notes || '') ? h('span.muted', r.notes) : h('button.btn.ghost.sm', { type: 'button', onClick: async () => {
+            if (!confirm(`Undo ${r.label}? This removes its features from the map. The original file stays in storage.`)) return;
+            try {
+              await removeWhere('gis_features', { layer_key: `eq.${r.key}` });
+              await update('layer_sources', r.id, { hidden: true, notes: `Undone ${new Date().toISOString().slice(0, 10)}` });
+              toast(`Undid ${r.label}`); await M.loadCatalog(); M.refresh(); load(); onChange?.();
+            } catch (e) { toast(e.message, { error: true }); }
+          } }, 'Undo')))))))
+        : h('p.muted', 'No GIS files imported yet.'));
+    } catch (e) { clear(box, h('p.muted', `GIS layers: ${e.message}`)); }
+  };
+  load();
+  return box;
+}
+
+// Export one source: GeoJSON (spatial) or CSV
+const csvCell = v => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export function toCSV(rows) {
+  const flat = rows.map(r => { const o = {}; const walk = (x, p) => { for (const [k, v] of Object.entries(x || {})) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && !v.type) walk(v, `${p}${k}.`); else o[`${p}${k}`] = v; } }; walk(r, ''); return o; });
+  const cols = [...new Set(flat.flatMap(Object.keys))];
+  return [cols.join(','), ...flat.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+}
+function save(text, name, type) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+export async function exportSource(key, format) {
+  const src = SOURCES[key];
+  if (!src) throw new Error('Unknown layer source');
+  const { data } = await select(src.table, buildQuery(src, [], { limit: 50000, spatialOnly: false }));
+  const stamp = new Date().toISOString().slice(0, 10), base = `otto-${gisKey(src.label).toLowerCase()}-${stamp}`;
+  if (format === 'geojson') save(JSON.stringify(toFeatures(src, data)), `${base}.geojson`, 'application/geo+json');
+  else save(toCSV((data || []).map(({ geojson, ...r }) => r)), `${base}.csv`, 'text/csv');
+  return data?.length || 0;
+}

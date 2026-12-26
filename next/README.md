@@ -88,6 +88,8 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/flights.js` | Live flights: while the Live flights layer is on, asks the `flights-live` Edge Function to pull OpenSky for the view (15 s close in, 90 s wide), reloads the layer, shows the status line. |
 | `tests/photo_test.mjs` | Asset photos: whole photo for tall and wide, full screen on tap, History "Photo changed" (also `IPAD=1`). |
 | `js/layouts.js`, `js/ui/layout-view.js` | Record layouts: the starter layouts of every asset class and activity (seeded into the database by `tools/layouts-sql.mjs`, the fallback when a row has none) and the renderer that draws and edits any layout. Admin › Layouts edits them. Test: `tests/layout_test.mjs`. |
+| `js/ui/admin-layouts.js` | Admin › Layouts: drag-to-arrange editor with a live preview, JSON for typing. Test: `tests/layout_test.mjs`. |
+| `js/ui/admin-structure.js`, `js/ui/admin-layers.js`, `js/ui/admin-gis.js`, `js/settings.js` | Admin › Structure (table `fields`), Admin › Layers (table `layer_sources`, export), GIS file import as a layer (`gis_features`), settings that follow you (`app_settings`). Tests: `tests/structure_test.mjs`, `tests/admin_layers_test.mjs`, `tests/gis_import_test.mjs`, `tests/settings_key_test.mjs`. |
 | `tests/map3d_test.mjs` | The map tilting into 3D like Apple Maps: starts flat, tilt turns on terrain and buildings, compass, flat again. |
 | `js/ui/account.js` | Account card: theme, accent, All settings, Sign out. |
 | `js/ui/popup.js` | Map popup with the pager for stacked points. |

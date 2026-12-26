@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { SOURCES } from '../js/sources.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -58,10 +59,13 @@ export const fixtures = {
       { path: 'asset.purchase_price', label: 'Paid' }, { path: 'asset.condition' }] }] } },   // stored as it is since Dec 26: paths; type and choices come from fields
     { id: 3, name: 'Musical Instrument', sort: 3, side_table: 'asset_instruments', layout: null }, { id: 4, name: 'Clothing', sort: 4, side_table: 'asset_clothing', layout: null }],
   // one row per field (Dec 26): what a stored layout's paths mean. Fields not here fall back to js/layouts.js
-  fields: [{ id: 1, key: 'asset.brand', label: 'Brand', type: 'text', unit: null, digits: null, options: {}, hidden: false, sort: 1 },
-    { id: 2, key: 'asset.purchase_price', label: 'Price paid', type: 'usd', unit: null, digits: null, options: {}, hidden: false, sort: 2 },
-    { id: 3, key: 'asset.condition', label: 'Condition', type: 'choice', unit: null, digits: null, options: { values: ['excellent', 'good', 'fair', 'poor'] }, hidden: false, sort: 3 }],
-  layer_sources: [], app_settings: [], gis_features: [],
+  fields: [{ id: 1, key: 'asset.brand', label: 'Brand', type: 'text', unit: null, digits: null, options: {}, hidden: false, sort: 1, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null },
+    { id: 2, key: 'asset.purchase_price', label: 'Price paid', type: 'usd', unit: null, digits: null, options: {}, hidden: false, sort: 2, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null },
+    { id: 3, key: 'asset.condition', label: 'Condition', type: 'choice', unit: null, digits: null, options: { values: ['excellent', 'good', 'fair', 'poor'] }, hidden: false, sort: 3, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null }],
+  // what the database holds since Dec 26: one row per source in js/sources.js (seeded from it), definitions trimmed
+  layer_sources: Object.entries(SOURCES).map(([key, s], i) => ({ id: i + 1, key, label: s.label, folder: s.group, kind: 'table', definition: { table: s.table },
+    url: null, spatial: s.spatial !== false, min_zoom: null, max_zoom: null, hidden: false, sort: (i + 1) * 10, import_batch_id: null, notes: null })),
+  app_settings: [], gis_features: [],
   asset_groups: [{ id: 1, name: 'Car', class_id: 1 }, { id: 2, name: 'Seating', class_id: 2 }, { id: 3, name: 'Strings', class_id: 3 }, { id: 4, name: 'Tops', class_id: 4 }],
   asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [],
     group: { name: inventory[id - 1].asset_group, class: { name: inventory[id - 1].asset_class } } })),
@@ -172,7 +176,7 @@ function filterRows(rows, query) {
   return rows.filter(r => {
     for (const [k, v] of Object.entries(query)) {
       if (RESERVED.has(k)) continue;
-      const val = dig(r, k);
+      const val = dig(r, k.replace(/->>?/g, '.'));   // JSON paths (specs->engine->>horsepower) read like embeds
       if (val === undefined && !k.includes('.') && !(k in r)) continue;   // a column the fixture doesn't have
       if (!test(val, String(v))) return false;
     }

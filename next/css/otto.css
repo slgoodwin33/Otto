@@ -910,3 +910,49 @@ dd.saving { opacity: .6; }
 .rail-compass { width: calc(var(--rail-w) - 8px); }
 .rail-compass svg { transform: rotate(var(--bearing, 0deg)); }
 .rail-compass[hidden] { display: none; }
+/* Admin › Structure: one row per field; tap to edit it in place */
+.st-list { list-style: none; margin: var(--space-3) 0; padding: 0; border-top: 1px solid var(--line); }
+.st-field { border-bottom: 1px solid var(--line); }
+.st-row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-2); cursor: pointer; }
+.st-row:hover { background: var(--bg-hover); }
+.st-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.st-label { font-weight: var(--weight-semibold); display: inline-flex; gap: var(--space-2); align-items: center; }
+.st-type { color: var(--text-muted); font-size: var(--text-sm); text-align: right; }
+.st-key { grid-column: 1 / -1; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+.st-edit { padding: var(--space-3) var(--space-2) var(--space-4); display: grid; gap: var(--space-3); }
+.st-edit-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.st-edit textarea { width: 100%; box-sizing: border-box; font: inherit; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.st-used, .st-where { margin: 0; font-size: var(--text-sm); }
+.st-add { margin-top: var(--space-5); display: grid; gap: var(--space-3); }
+.st-add h3 { margin: 0; }
+/* Admin › Layers: a source row with up / down beside it */
+.ls-line { display: flex; align-items: center; gap: var(--space-2); }
+.ls-line .st-row { flex: 1; min-width: 0; }
+.ls-order { display: flex; flex-direction: column; }
+.ls-export { align-items: center; }
+.gis-import form { display: grid; gap: var(--space-3); }
+/* Admin › Layouts: arrange (drag by the grip, or the arrows) beside a live preview */
+.le-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-3); }
+@media (min-width: 960px) { .le-panes { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+.le-pane h3 { margin: 0 0 var(--space-2); }
+.le-sections, .le-fields { list-style: none; margin: 0; padding: 0; }
+.le-section { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-3); margin-bottom: var(--space-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.le-sec-head { display: flex; align-items: center; gap: var(--space-2); }
+.le-title { flex: 1 1 0; min-width: 0; width: auto; font-weight: var(--weight-semibold); }
+.le-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.le-name { display: grid; min-width: 0; }
+.le-name > span { display: inline-flex; gap: var(--space-2); align-items: center; }
+.le-tools { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+@media (min-width: 600px) { .le-field { grid-template-columns: auto minmax(0, 1fr) auto; } .le-tools { grid-column: auto; } }
+.le-tools .le-to { width: auto; flex: 0 1 auto; max-width: 9.5rem; min-width: 0; min-height: 32px; padding-block: 0; }
+.le-section > select { width: 100%; box-sizing: border-box; min-width: 0; }
+.le-pane, .le-section, .le-sections { min-width: 0; }
+.layout-editor { min-width: 0; overflow-wrap: anywhere; }
+.le-caption { grid-column: 2 / -1; }
+.le-caption input { width: 100%; box-sizing: border-box; }
+.le-grip { display: grid; place-items: center; width: 28px; height: 32px; color: var(--text-muted); cursor: grab; touch-action: none; border-radius: var(--radius-xs); }
+.le-grip:hover { background: var(--bg-hover); }
+.le-section.dragging, .le-field.dragging { background: var(--bg-hover); box-shadow: 0 0 0 2px var(--accent); }
+.le-preview .lv-section { margin-bottom: var(--space-3); }
+.le-json { margin-top: var(--space-4); }
+.le-json summary { cursor: pointer; color: var(--accent); }

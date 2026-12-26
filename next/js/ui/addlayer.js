@@ -42,11 +42,11 @@ export async function openAddPage(nav) {
       onNew: () => form({ source: 'assets', cls: c.name, name: c.name, color: c.color })
     }))));
     const bySection = new Map();
-    for (const s of Object.values(SOURCES)) {
-      if (s.key === 'assets') continue;
+    for (const s of Object.values(SOURCES).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))) {
+      if (s.key === 'assets' || s.hidden) continue;   // hidden in Admin › Layers: not offered (layers already made stay)
       (bySection.get(s.group) || bySection.set(s.group, []).get(s.group)).push(s);
     }
-    for (const g of ORDER.filter(g => bySection.has(g) && g !== 'Assets')) {
+    for (const g of [...ORDER, ...[...bySection.keys()].filter(g => !ORDER.includes(g))].filter(g => bySection.has(g) && g !== 'Assets')) {   // folders made in Admin › Layers come last
       tiles.push(section(g, null, bySection.get(g).map(s => tile({
         title: s.label, sub: s.spatial && kindFor(s.key) === 'layer' ? 'On the map' : kindFor(s.key) === 'work_layer' && s.spatial ? 'Work layer · on the map' : 'Work layer · table',
         layers: M.getCatalog().filter(l => l.source === s.key),

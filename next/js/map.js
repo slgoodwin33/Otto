@@ -4,7 +4,7 @@
 // GeoJSON here in the browser (Personal Database stores plain lat/lng columns).
 import { BASEMAPS, DEFAULT_VIEW } from './config.js';
 import { select, insert, update, remove } from './api.js';
-import { SOURCES, buildQuery, toFeatures } from './sources.js';
+import { SOURCES, buildQuery, toFeatures, applyLayerSources } from './sources.js';
 import { debounce } from './util.js';
 import { token, tokens } from './tokens.js';
 import { effectiveTheme, onThemeChange } from './theme.js';
@@ -92,13 +92,15 @@ function fromRow(r) {
     key: `ms_${r.id}`, id: r.id, code: r.code, kind: r.kind, title: r.name, source: d.source, where: d.where || [],
     style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1, ...(d.style?.by ? { by: d.style.by } : {}) },
     group: groupFor(d, src), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
-    geometry_type: src?.geojson ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
+    geometry_type: src?.geometry === 'point' ? 'point' : src?.geojson ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
   };
 }
 
 export async function loadCatalog() {
   const before = catalog.map(l => l.key);
   let rows = [];
+  try { const { data: ls } = await select('layer_sources', { select: '*', order: 'sort.asc,id.asc' }); applyLayerSources(ls); }
+  catch (e) { console.warn('layer_sources', e.message); }   // before the table existed, or offline: the sources in code
   try {
     ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition,sort', kind: 'in.(layer,work_layer)', order: 'sort.asc,id.asc' }));
   } catch (e) { console.warn('map_sets', e); }
@@ -122,7 +124,7 @@ export async function addLayer(kind, def) {
   const src = SOURCES[def.source];
   const sort = catalog.filter(l => l.kind === kind).length;
   const color = def.style?.color || PALETTE[catalog.length % PALETTE.length];
-  const row = await insert('map_sets', { kind, name: def.name || src?.label || 'Layer', sort,
+  const row = await insert('map_sets', { kind, name: def.name || src?.label || 'Layer', sort, ...(src?.rank !== undefined ? { source_key: def.source } : {}),   // rank: the source is in layer_sources
     definition: { source: def.source, where: def.where || [], style: { color, symbol: def.style?.symbol || 'circle', size: def.style?.size || 1 },
       ...(def.group ? { group: def.group } : {}) } });
   await loadCatalog();
@@ -395,18 +397,19 @@ function addMapLayer(l) {
   const dark = basemap !== 'light' && basemap !== 'streets';
   const halo = token(dark ? '--map-halo-dark' : '--map-halo-light');   // the halo follows the basemap
   const before = map.getLayer('highlight-fill') ? 'highlight-fill' : undefined;
+  const src = SOURCES[l.source], zr = { ...(src?.minZoom != null ? { minzoom: Number(src.minZoom) } : {}), ...(src?.maxZoom != null ? { maxzoom: Number(src.maxZoom) } : {}) };
   if (l.geometry_type === 'polygon') {
-    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, layout: { visibility: vis }, paint: { 'fill-color': colorExpr(l.style), 'fill-opacity': 0.35 } }, before);
-    map.addLayer({ id: `${id}-line`, type: 'line', source: id, layout: { visibility: vis }, paint: { 'line-color': colorExpr(l.style), 'line-width': 1.5 } }, before);
+    map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, ...zr, layout: { visibility: vis }, paint: { 'fill-color': colorExpr(l.style), 'fill-opacity': 0.35 } }, before);
+    map.addLayer({ id: `${id}-line`, type: 'line', source: id, ...zr, layout: { visibility: vis }, paint: { 'line-color': colorExpr(l.style), 'line-width': 1.5 } }, before);
   } else {
     const k = (Number(l.style.size) || 1) * (SOURCES[l.source]?.heading ? 1.7 : 1), sz = sizeExpr(l.style), by = l.style.by;   // planes: big enough to see the heading
-    map.addLayer({ id: `${id}-pt`, type: 'symbol', source: id, layout: { visibility: vis, 'icon-image': `sym-${l.style.symbol}`,
+    map.addLayer({ id: `${id}-pt`, type: 'symbol', source: id, ...zr, layout: { visibility: vis, 'icon-image': `sym-${l.style.symbol}`,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 8, sz === 1 ? 0.55 * k : ['*', 0.55 * k, sz], 16, sz === 1 ? 0.95 * k : ['*', 0.95 * k, sz]],
       'icon-allow-overlap': true, 'icon-ignore-placement': true,
       ...(SOURCES[l.source]?.heading ? { 'icon-rotate': ['coalesce', ['get', SOURCES[l.source].heading], 0], 'icon-rotation-alignment': 'map' } : {}),
       ...(by?.mode === 'graduated' ? { 'symbol-sort-key': byValue(by) } : {}) },   // bigger values drawn on top
       paint: { 'icon-color': colorExpr(l.style), 'icon-halo-color': halo, 'icon-halo-width': 1.5 } }, before);
-    map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 15, layout: { visibility: vis,
+    map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, ...zr, minzoom: Math.max(15, zr.minzoom ?? 0), layout: { visibility: vis,
       'text-field': ['get', 'title'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': token(dark ? '--map-label-dark' : '--map-label-light'), 'text-halo-color': halo, 'text-halo-width': 1.4 } }, before);
   }

@@ -175,7 +175,8 @@ export function editableValue(f, ctx, opts = {}) {
 const JSON_COLS = [['vehicle', 'specs', 'Other specs'], ['electronics', 'specs', 'Other specs'], ['task', 'details', 'Other details']];
 const used = layout => new Set(layout.sections.flatMap(s => s.fields.map(f => f.path.split('.')[0])));
 let seq = 0;
-export function layoutView(stored, ctx, { onSaved } = {}) {
+// preview: read-only, nothing can be edited (Admin › Layouts shows a real record this way)
+export function layoutView(stored, ctx, { onSaved, preview = false } = {}) {
   const layout = resolveLayout(stored);
   const srcs = used(layout);
   const extra = JSON_COLS.filter(([src]) => (srcs.has(src) || src === 'task') && ctx[src]).map(([src, col, title]) => ({ title, fields: others(ctx, layout, src, col) })).filter(s => s.fields.length);
@@ -185,9 +186,9 @@ export function layoutView(stored, ctx, { onSaved } = {}) {
   const section = s => {
     const box = h('section.block.lv-section');
     const view = () => clear(box,
-      h('div.lv-head', h('h3', s.title), s.readonly ? h('span.lv-note', 'From its record') :
+      h('div.lv-head', h('h3', s.title), preview ? null : s.readonly ? h('span.lv-note', 'From its record') :
         h('button.btn.ghost.sm', { type: 'button', 'aria-label': `Edit ${s.title}`, onClick: edit }, icon('edit', 14), 'Edit')),
-      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), s.readonly ? h('dd', shown(f, read(ctx, f.path)))
+      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), s.readonly || preview ? h('dd', shown(f, read(ctx, f.path)))
         : editableValue(f, ctx, { openForm: edit, onSaved: () => onSaved?.() })])));
     const edit = () => {
       const n = ++seq, els = {}, msg = h('p.form-msg', { role: 'alert' });

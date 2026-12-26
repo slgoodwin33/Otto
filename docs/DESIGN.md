@@ -103,6 +103,8 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Search | `mountSearch()` in `js/ui/search.js` | Header search; on the map, the floating map search. |
 | Ask Otto | `js/ui/chat.js`; `.chat-panel`, `.msg` | |
 | Account card | `js/ui/account.js`; `.account-card`, `.ac-dot` (accent swatches use `data-accent`) | |
+| Layout editor | `.le-panes` (arrange beside preview from 960 px), `.le-section`, `.le-field`, `.le-grip` (drag handle, `touch-action: none`), `.le-tools` | Drag by the grip or use the arrows; every action also has a button. |
+| Admin list (Structure, Layers) | `.st-list` / `.st-field` / `.st-row` (label, type on the right, key in mono below), tap → `.st-edit` in place; `.ls-line` + `.ls-order` for up / down | Lists of definitions: one hairline row each, edited where it is. No delete buttons: hide instead. |
 | Record layout | `js/ui/layout-view.js` (`layoutView(layout, ctx)`), layouts in the database (`asset_classes / asset_types / activities.layout`, Admin › Layouts) with `js/layouts.js` as the fallback; `.lv-section`, `.lv-head`, `.lv-empty`, `.lv-note`, `.lv-form`, `.activity-block` | Every kind of record with a layout looks the same: sections with Edit, empty fields as "—". Use the shared form styles (`.form-grid`, `.form-field`). |
 | 3D viewer | `js/ui/viewer3d.js` | `<model-viewer>`; models in the `models` bucket, or shipped with the app (`app:models/…`). `openViewer(model, { onLoad })` lets a module finish the model (Body colours it). |
 | Map helpers | `js/map.js` (`ensureLayers`, `fitGeometry`, `fitGeometries`, `highlight`, `onStyle`), `js/car.js` | Map colours come from tokens (§1, §1.6). |

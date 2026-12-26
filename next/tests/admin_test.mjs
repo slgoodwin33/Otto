@@ -41,7 +41,7 @@ try {
     'ZZ T-101,"$1,200.50",42.55,-70.88,0.9,2.5,2001-05-04,yes\n' +
     'ZZ T-102,900,42.56,-70.87,0.8,2.5,1998-10-01,no\n' +
     'ZZ T-bad,100,142.5,-70.8,0.9,2.5,2000-01-01,yes\n';
-  await page.setInputFiles('.page input[type=file]', { name: 'zz_tools.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.setInputFiles('.page input[type=file]:not(#gis-file)', { name: 'zz_tools.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.waitForSelector('.import-file');
   ok((await page.textContent('.import-file')).includes('3 rows · 8 columns'), 'CSV read: 3 rows, 8 columns (quoted comma kept)');
   ok(await page.inputValue('#pageBody select >> nth=0') === 'Tool ID', 'name guessed from "Tool ID"');

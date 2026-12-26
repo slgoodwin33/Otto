@@ -46,7 +46,7 @@ function value(k, v) {
 
 // Edit in place (Samuel, Dec 26): a record's own fields can be tapped and edited, with the input their type calls for.
 // Read-only: data that comes from elsewhere (bank, health, live feeds, views), codes, links to other records, timestamps.
-const READONLY = new Set(['aircraft', 'visit', 'bill', 'sleep', 'daily', 'workout', 'import_batch', 'account', 'card']);
+const READONLY = new Set(['gis_feature', 'aircraft', 'visit', 'bill', 'sleep', 'daily', 'workout', 'import_batch', 'account', 'card']);
 const WRITE = {   // where an entity's fields are saved, and (only) which ones, when not all
   asset: { table: 'assets', only: ['status', 'owner', 'notes', 'location_note', 'condition', 'estimated_value', 'purchase_price', 'acquired_date',
     'brand', 'model', 'color', 'category', 'sub_category', 'domain_tag'] },
@@ -289,6 +289,11 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     const [{ data }] = await Promise.all([select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 }),
       entity === 'asset' || entity === 'task' ? loadFieldDefs() : null]);
     row = data?.[0];
+    if (row && entity === 'gis_feature') {   // an imported GIS feature: its own fields, then which layer it is in
+      const src = SOURCES[row.layer_key];
+      row = { id: row.id, ...Object.fromEntries(Object.entries(row.properties || {}).filter(([, v]) => v == null || typeof v !== 'object')), layer: src?.label || row.layer_key };
+      if (src?.title?.startsWith('p_')) row.title = row[src.fields.find(f => f.key === src.title)?.col.split('->>')[1]];
+    }
     if (row && entity === 'asset') {   // the asset's own type fields (from an import) and its notes
       const { data: extra } = await select('assets', { select: `notes,location_note,attributes,${ASSET_COLS},asset_type:asset_types(name,field_defs,layout)`, id: `eq.${id}`, limit: 1 }).catch(() => ({ data: [] }));
       if (extra?.[0]) { const { asset_type: typeDef, ...rest } = extra[0]; row = { ...row, ...rest, type_def: typeDef }; }

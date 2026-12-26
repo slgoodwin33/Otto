@@ -145,15 +145,43 @@ try {
   await scan('edit-in-place');
   await shot('5-in-place');
 
-  // ── Admin › Layouts: edit a layout as JSON, checked before it saves
+  // ── Admin › Layouts: arrange (drag / arrows / add / caption), live preview, JSON for typing; checked before it saves
   await page.goto('http://localhost:8765/index.html#/admin/layouts');
-  await page.waitForSelector('#layout-json');
+  await page.waitForSelector('#layout-pick');
+  await page.selectOption('#layout-pick', { label: 'Vehicle (starter)' });
+  await page.waitForSelector('.le-section');
+  await page.waitForFunction(() => /Shown on/.test(document.querySelector('.le-preview')?.previousElementSibling?.textContent || ''));
+  ok(/\d+ hp/.test(await page.textContent('.le-preview')) && (await page.textContent('.le-preview')).includes('ZZ 5W-30'), 'the preview shows a real car with the layout');
+  const leEngine = '.le-section:has(.le-title[value="Engine"])';
+  const names = async () => page.$$eval(`${leEngine} .le-field .le-name > span`, l => l.map(x => x.textContent));
+  const before = await names();
+  // drag the 3rd field (Displacement) above the 1st, by its grip
+  await page.locator(`${leEngine} .le-field >> nth=0`).scrollIntoViewIfNeeded();
+  const g = await page.locator(`${leEngine} .le-field >> nth=2`).locator('.le-grip').boundingBox();
+  const t = await page.locator(`${leEngine} .le-field >> nth=0`).boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2, t.y + 4, { steps: 8 }); await page.mouse.up();
+  const after = await names();
+  ok(after[0] === before[2] && after[1] === before[0], `dragging by the grip moves a field: ${after.slice(0, 3).join(', ')}`);
+  ok((await page.textContent('.layout-editor > p.muted')).includes('not saved'), 'says when there are unsaved changes');
+  const prevEngine = await page.$eval('.le-preview section:has(h3:text-is("Engine")) dt', d => d.textContent);
+  ok(prevEngine === before[2], `the preview follows at once (${prevEngine})`);
+  await page.click(`${leEngine} button[aria-label="Move ${before[2]} down"]`);
+  ok((await names())[1] === before[2], 'the arrow buttons move it too');
+  await page.click(`${leEngine} button[aria-label="Take ${before[1]} out of this layout (it stays in Structure)"]`);
+  ok(!(await names()).includes(before[1]), 'a field can be taken out of the layout');
+  await scan('admin-layouts-arrange');
+  await shot('4-admin');
+
+  // JSON: a wrong path is refused
+  await page.click('.le-json summary');
   await page.fill('#layout-json', '{"sections": [{"title": "X", "fields": [{"path": "nowhere.x", "label": "X"}]}]}');
-  await page.click('.layout-editor button:has-text("Save")');
+  await page.click('.le-json button:has-text("Use this JSON")');
   ok((await page.textContent('.layout-editor .form-msg')).includes('a path starts with'), 'a wrong path is refused before saving');
-  await page.click('.layout-editor button:has-text("Copy in the starter")');
+  await page.click('.le-json summary');
+  await page.click('.layout-editor button:has-text("Start from the starter")');
   await page.click('.layout-editor button:has-text("Save")');
-  await page.waitForFunction(() => document.querySelector('.layout-editor .muted')?.textContent.includes('Saved in the database'));
+  await page.waitForFunction(() => document.querySelector('.layout-editor > p.muted')?.textContent.includes('Saved in the database'));
   const shown = await page.$eval('#layout-pick', s => s.selectedOptions[0].textContent.replace(' (starter)', ''));
   const saved = fixtures.asset_classes.find(c => c.name === shown);
   const call = calls.filter(c => c.method === 'PATCH' && c.path === '/rest/v1/asset_classes').at(-1);
@@ -164,8 +192,6 @@ try {
   const hpUse = saved?.layout?.sections.flatMap(s => s.fields).find(f => f.path === 'vehicle.specs.engine.horsepower');
   ok(JSON.stringify(hpUse) === '{"path":"vehicle.specs.engine.horsepower"}', `the layout then only points at it: ${JSON.stringify(hpUse)}`);
   ok(fixtures.fields.filter(f => f.key === 'asset.brand').length === 1, 'a field already in the table is not added again');
-  await scan('admin-layouts');
-  await shot('4-admin');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) {
   ok(false, 'crashed: ' + e.message.split('\n')[0]);

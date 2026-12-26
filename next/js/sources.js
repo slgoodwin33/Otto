@@ -176,14 +176,36 @@ function condParam(source, c) {
   if (['date', 'datetime'].includes(f.type)) v = resolveDate(v);
   const val = clean(v);
   switch (c.op) {
-    case 'eq': return [c.field, f.type === 'bool' ? `is.${val === 'true' || val === 'yes'}` : ['text', 'choice'].includes(f.type) ? `ilike.${val}` : `eq.${val}`];
-    case 'neq': return [c.field, ['text', 'choice'].includes(f.type) ? `not.ilike.${val}` : `neq.${val}`];
-    case 'contains': return [c.field, `ilike.*${val}*`];
-    case 'gt': case 'after': return [c.field, `gt.${val}`];
-    case 'lt': case 'before': return [c.field, `lt.${val}`];
-    case 'empty': return [c.field, 'is.null'];
-    case 'filled': return [c.field, 'not.is.null'];
+    case 'eq': return [f.col || c.field, f.type === 'bool' ? `is.${val === 'true' || val === 'yes'}` : ['text', 'choice'].includes(f.type) ? `ilike.${val}` : `eq.${val}`];
+    case 'neq': return [f.col || c.field, ['text', 'choice'].includes(f.type) ? `not.ilike.${val}` : `neq.${val}`];
+    case 'contains': return [f.col || c.field, `ilike.*${val}*`];
+    case 'gt': case 'after': return [f.col || c.field, `gt.${val}`];
+    case 'lt': case 'before': return [f.col || c.field, `lt.${val}`];
+    case 'empty': return [f.col || c.field, 'is.null'];
+    case 'filled': return [f.col || c.field, 'not.is.null'];
     default: return null;
+  }
+}
+
+// ───── Layer sources from the database (table layer_sources, Dec 26; Admin › Layers) ─────
+// A source in this file keeps its query and code (sub…); the database says its name, folder, zoom range, order and whether it
+// is offered. An imported GIS file (kind gis) is a source only the database knows: its features are rows of gis_features.
+export const gisKey = s => String(s).replace(/[^\w]/g, '_').slice(0, 40) || 'field';
+export function gisSource(r) {
+  const d = r.definition || {};
+  const props = (d.properties || []).map(p => ({ ...p, alias: `p_${gisKey(p.key)}` }));
+  return { key: r.key, label: r.label, group: r.folder || 'Imported', entity: 'gis_feature', table: 'gis_features', gis: true,
+    select: ['id', 'geojson', ...props.map(p => `${p.alias}:properties->>${p.key}`)].join(','), order: 'id.asc', limit: 20000,
+    fixed: { layer_key: `eq.${r.key}` }, geojson: 'geojson', title: props.find(p => p.key === d.title)?.alias || 'id', spatial: true,
+    geometry: d.geometry || 'point',
+    fields: props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}` })) };
+}
+export function applyLayerSources(rows) {
+  for (const r of rows || []) {
+    const base = r.kind === 'gis' ? gisSource(r) : SOURCES[r.key];
+    if (!base) continue;   // outside services (xyz, wms…) come with Admin › Layers' next step
+    SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: r.folder || base.group, hidden: !!r.hidden,
+      minZoom: r.min_zoom ?? undefined, maxZoom: r.max_zoom ?? undefined, rank: r.sort ?? 0 });
   }
 }
 

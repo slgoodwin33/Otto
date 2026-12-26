@@ -6,7 +6,7 @@ layers the right way. I also want … how every base map you choose in Apple Map
 into 3d and see accurate vegetation and 3d and buildings … and it looks so damn crisp too."
 To-dos: **TD-00190** (edit in place, field types), **TD-00191** (Admin), **TD-00192** (3D base maps).
 
-**Status:** Steps 1 and 3 are live in next-2026-12-26.3: edit in place, and the map tilting into 3D with OSM buildings and a compass. Step 2 is partly done (note, url, email, phone; still to do: record, photo / file, location, calc). K–O: Samuel said yes Dec 26 ("Yes, all five"); applied the same day (migration `20261226200000_fields_layers_settings`). Step 4 (Admin) is next; step 5 waits for his Google key.
+**Status:** Steps 1 and 3 are live in next-2026-12-26.3: edit in place, and the map tilting into 3D with OSM buildings and a compass. Step 2 is partly done (note, url, email, phone; still to do: record, photo / file, location, calc). K–O: Samuel said yes Dec 26 ("Yes, all five"); applied the same day (migration `20261226200000_fields_layers_settings`). Step 4 (Admin: Structure, Layouts drag + preview, Layers, GIS import as a layer, export per layer, Settings › Google Maps key) is live in next-2026-12-26.5. Not yet: rename / reorder of classes, groups and types; outside services (XYZ, WMS, ArcGIS REST) as layer sources; a one-zip export of everything. Step 5 waits for his Google key.
 
 ## What the code shows today
 - Layouts (TD-00188) are data: 8 classes and 11 activities in the database. Sections are edited with a form per section, not in place.
