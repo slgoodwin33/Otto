@@ -895,3 +895,18 @@ a.wi-title:hover { text-decoration: underline; }
 .activity-block .lv-head select { max-width: 60%; }
 .layout-editor textarea.code { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); padding: var(--space-3); border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+/* Edit in place: a value is a quiet button; tapped, it becomes its input */
+.lv-value { all: unset; display: block; width: 100%; box-sizing: border-box; cursor: text; border-radius: var(--radius-xs); margin: calc(-1 * var(--space-1)); padding: var(--space-1); }
+.lv-value:hover { background: var(--bg-hover); }
+.lv-value:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ip-edit { display: flex; flex-direction: column; gap: var(--space-1); }
+.ip-edit input, .ip-edit select, .ip-edit textarea { width: 100%; box-sizing: border-box; }
+.ip-msg { color: var(--danger); font-size: var(--text-xs); }
+.ip-msg:empty { display: none; }
+dd.saving { opacity: .6; }
+.lv-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.lv-link a { overflow-wrap: anywhere; }
+/* the compass (map turned): its needle points north */
+.rail-compass { width: calc(var(--rail-w) - 8px); }
+.rail-compass svg { transform: rotate(var(--bearing, 0deg)); }
+.rail-compass[hidden] { display: none; }

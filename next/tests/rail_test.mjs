@@ -24,7 +24,8 @@ try {
   await page.waitForSelector('#sideRail .rail-btn');
   await page.waitForTimeout(1200);
   ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Ask Otto,3D,Table,AR', 'button panel: Layers, Ask Otto, then 3D, Table, AR');
-  ok((await page.$$eval('#sideRail .rail-mini', l => l.map(x => x.getAttribute('aria-label')))).join(',') === 'Basemaps,Show my location', 'small Basemaps and Locate buttons; no Fit all');
+  ok((await page.$$eval('#sideRail .rail-mini:not(.rail-compass)', l => l.map(x => x.getAttribute('aria-label')))).join(',') === 'Basemaps,Show my location', 'small Basemaps and Locate buttons; no Fit all');
+  ok(await page.$eval('#sideRail .rail-compass', b => b.hidden), 'the compass is hidden until the map is turned');
   let s = await state();
   ok(s.layers && !s.page && s.exp === 'layers:true', `Map opens with the Layers panel: ${JSON.stringify(s)}`);
   ok(await page.isVisible('#mapSearchInput') && !(await page.isVisible('#globalSearch')), 'the map has its own search; the header search is hidden on the map');

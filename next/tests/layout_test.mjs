@@ -108,6 +108,43 @@ try {
   await scan('task-activity');
   await shot('3-task');
 
+  // ── edit in place: tap a value, type, Enter saves; Esc cancels; a task's own fields too
+  await page.goto('http://localhost:8765/index.html#/assets/all/asset:1');
+  await page.waitForSelector(sec('Engine'));
+  const hp = page.locator(`${sec('Engine')} button.lv-value[aria-label="Horsepower: edit"]`);
+  await hp.click();
+  await page.fill(`${sec('Engine')} .ip-edit input`, '131');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.ip-edit'));
+  ok(fixtures.asset_vehicles[0].specs.engine.horsepower === 131 && fixtures.asset_vehicles[0].specs.engine.name === 'ZZ 2.0L inline-4', 'tap a value, type, Enter: saved in place, the rest of specs kept');
+  ok((await page.textContent(sec('Engine'))).includes('131 hp'), 'the new value shows');
+  await page.locator(`${sec('Engine')} button.lv-value[aria-label="Torque: edit"]`).click();
+  await page.fill(`${sec('Engine')} .ip-edit input`, '999');
+  await page.keyboard.press('Escape');
+  ok(!(await page.$('.ip-edit')) && fixtures.asset_vehicles[0].specs.engine.torque_lb_ft === undefined, 'Esc cancels without saving');
+
+  await page.goto('http://localhost:8765/index.html#/plan/tasks/task:7');
+  await page.waitForSelector('button.lv-value[aria-label="Priority: edit"]');
+  await page.click('button.lv-value[aria-label="Priority: edit"]');
+  await page.selectOption('.ip-edit select', 'high');
+  await page.waitForFunction(() => !document.querySelector('.ip-edit'));
+  const t7 = fixtures.todos.find(t => t.id === 7);
+  ok(t7.priority === 'high', 'a choice saves when picked (task priority)');
+  await page.click('button.lv-value[aria-label="Notes: edit"]');
+  await page.fill('.ip-edit textarea', 'ZZ call before noon');
+  await page.click('.record-title, .record-head h2').catch(() => page.keyboard.press('Tab'));   // tap away
+  if (await page.$('.ip-edit')) await page.keyboard.press('Tab');
+  await page.waitForFunction(() => !document.querySelector('.ip-edit'));
+  ok(t7.notes === 'ZZ call before noon', 'an empty field can be filled in, and tapping away saves (task notes)');
+  await page.click('button.lv-value[aria-label="Due date: edit"]');
+  await page.fill('.ip-edit input', '2027-01-15');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.ip-edit'));
+  ok(t7.due_date === '2027-01-15', 'a date saves (task due date)');
+  ok(!(await page.$('button.lv-value[aria-label="Created at: edit"]')), 'timestamps are not editable');
+  await scan('edit-in-place');
+  await shot('5-in-place');
+
   // ── Admin › Layouts: edit a layout as JSON, checked before it saves
   await page.goto('http://localhost:8765/index.html#/admin/layouts');
   await page.waitForSelector('#layout-json');

@@ -31,19 +31,23 @@ function input(f, v, id) {
   if (f.type === 'choice') return h('select', { id }, [h('option', { value: '' }, '—'),
     ...[...new Set([...(f.values || []), ...(v != null && v !== '' ? [String(v)] : [])])].map(k => h('option', { value: k, selected: String(v ?? '') === k }, humanize(k.replace(/_/g, ' '))))]);
   if (f.type === 'bool') return h('select', { id }, [['', '—'], ['true', 'Yes'], ['false', 'No']].map(([k, l]) => h('option', { value: k, selected: String(v ?? '') === k }, l)));
+  if (f.type === 'note') return h('textarea', { id, rows: 3 }, v ?? '');
   if (f.type === 'list' || f.type === 'records') {
     const lines = (v || []).map(x => f.type === 'list' ? String(x) : (f.cols || []).map(([k]) => x[k] ?? '').join(SEP));
     return h('textarea', { id, rows: Math.max(3, lines.length + 1) }, lines.join('\n'));
   }
   const money_ = f.type === 'usd' || f.type === 'cents', num = money_ || f.type === 'int' || f.type === 'num' || f.type === 'year';
   const shownV = f.type === 'cents' && v != null && v !== '' ? (Number(v) / 100).toFixed(2) : v ?? '';
-  return h('input', { id, type: f.type === 'date' ? 'date' : num ? 'number' : 'text', step: f.type === 'num' ? 'any' : money_ ? '0.01' : num ? '1' : null,
+  const kind = f.type === 'date' ? 'date' : num ? 'number' : f.type === 'url' ? 'url' : f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : 'text';
+  return h('input', { id, type: kind, step: f.type === 'num' ? 'any' : money_ ? '0.01' : num ? '1' : null,
     inputmode: num ? 'decimal' : null, value: shownV, autocomplete: 'off' });
 }
 function parse(f, el, old) {
   const raw = el.value.trim();
   if (f.type === 'bool') return raw === '' ? null : raw === 'true';
   if (f.type === 'choice') return raw || null;
+  if (f.type === 'email' && raw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) throw new Error(`${f.label}: that isn't an email address`);
+  if (f.type === 'url' && raw && !/^https?:\/\/\S+$/i.test(raw)) throw new Error(`${f.label}: start the address with https://`);
   if (f.type === 'list') { const l = raw.split('\n').map(s => s.trim()).filter(Boolean); return l.length ? l : null; }
   if (f.type === 'records') {
     const l = raw.split('\n').map(s => s.trim()).filter(Boolean).map(line => {
@@ -94,8 +98,73 @@ function others(ctx, layout, src, col) {
   return out;
 }
 
-const JSON_COLS = [['vehicle', 'specs', 'Other specs'], ['electronics', 'specs', 'Other specs'], ['task', 'details', 'Other details']];
 const SIDE_KEYS = new Set(['vehicle', 'electronics', 'instrument', 'clothing']);
+// Save value changes ([path, value]) to the rows they live in: only what changed; a side-table row is made on its first save.
+// tables: source → table (default: assets, todos and the side tables). The ctx rows are updated in place.
+export async function saveChanges(ctx, changes, tables = TABLES) {
+  const p = patches(ctx, changes);
+  for (const [src, patch] of Object.entries(p)) {
+    if (!ctx[src]?.id && SIDE_KEYS.has(src) && ctx.asset?.id) {   // first save into this class's side table: make its row
+      ctx[src] = await insert(tables[src], { asset_id: ctx.asset.id, ...patch }).catch(err => {
+        throw new Error(/deprecated/i.test(err.message) ? 'a new vehicle record can’t be made yet (asset_vehicles still refuses new rows)' : err.message); })
+        || { asset_id: ctx.asset.id, ...patch };
+      continue;
+    }
+    if (!ctx[src]?.id) throw new Error(`no ${tables[src] || src} row to save into`);
+    const saved = await update(tables[src], ctx[src].id, patch);
+    Object.assign(ctx[src], saved || patch);
+  }
+  return p;
+}
+
+// Edit in place (Samuel, Dec 26: "edit fields directly from the side panel"): tap a value → the input its type calls for, right
+// there. Enter or leaving the field saves, Esc cancels; a failed save puts the value back and says why. Lists and records open
+// their section's form instead (several lines). done(saved) redraws.
+let iseq = 0;
+export function editInPlace(dd, f, ctx, { tables = TABLES, done } = {}) {
+  const old = read(ctx, f.path), id = `ip${++iseq}`;
+  const el = input(f, old, id);
+  el.setAttribute('aria-label', f.label);
+  const msg = h('span.ip-msg', { role: 'alert' });
+  let busy = false, finished = false;
+  const finish = saved => { if (finished) return; finished = true; dd.classList.remove('saving'); done?.(saved); };
+  const commit = async () => {
+    if (busy || finished) return;
+    let v;
+    try { v = parse(f, el, old); } catch (err) { msg.textContent = err.message; el.focus(); return; }
+    if (JSON.stringify(v ?? null) === JSON.stringify(old ?? null)) return finish(false);
+    busy = true; dd.classList.add('saving');
+    try { await saveChanges(ctx, [[f.path, v]], tables); toast(`${f.label} saved`); finish(true); }
+    catch (err) { busy = false; dd.classList.remove('saving'); toast(`${f.label} not saved: ${err.message}`, { error: true }); finish(false); }
+  };
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+    else if (e.key === 'Enter' && el.tagName !== 'TEXTAREA') { e.preventDefault(); commit(); }
+  });
+  el.addEventListener('blur', () => setTimeout(() => { if (!el.isConnected || document.activeElement === el) return; commit(); }, 0));
+  if (el.tagName === 'SELECT') el.addEventListener('change', commit);
+  clear(dd, h('span.ip-edit', el, msg));
+  el.focus();
+  if (el.select && el.type !== 'date' && el.type !== 'number') el.select();
+}
+const MULTI = new Set(['list', 'records']);
+const LINK = { url: v => v, email: v => `mailto:${v}`, phone: v => `tel:${String(v).replace(/[^\d+]/g, '')}` };
+// a value that can be tapped to edit it
+export function editableValue(f, ctx, opts = {}) {
+  const dd = h('dd');
+  const go = () => MULTI.has(f.type) && opts.openForm ? opts.openForm() : editInPlace(dd, f, ctx, { ...opts, done: saved => { draw(); if (saved) opts.onSaved?.(); } });
+  const draw = () => {
+    const v = read(ctx, f.path);
+    // a link stays a link (tap opens / mails / calls); its own small button edits it
+    if (LINK[f.type] && !empty(v)) return clear(dd, h('span.lv-link', h('a', { href: LINK[f.type](v), ...(f.type === 'url' ? { target: '_blank', rel: 'noopener' } : {}) }, String(v)),
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': `Edit ${f.label}`, title: 'Edit', onClick: go }, icon('edit', 14))));
+    clear(dd, h('button.lv-value', { type: 'button', 'aria-label': `${f.label}: edit`, title: 'Tap to edit', onClick: go }, shown(f, v)));
+  };
+  draw();
+  return dd;
+}
+
+const JSON_COLS = [['vehicle', 'specs', 'Other specs'], ['electronics', 'specs', 'Other specs'], ['task', 'details', 'Other details']];
 const used = layout => new Set(layout.sections.flatMap(s => s.fields.map(f => f.path.split('.')[0])));
 let seq = 0;
 export function layoutView(layout, ctx, { onSaved } = {}) {
@@ -109,7 +178,8 @@ export function layoutView(layout, ctx, { onSaved } = {}) {
     const view = () => clear(box,
       h('div.lv-head', h('h3', s.title), s.readonly ? h('span.lv-note', 'From its record') :
         h('button.btn.ghost.sm', { type: 'button', 'aria-label': `Edit ${s.title}`, onClick: edit }, icon('edit', 14), 'Edit')),
-      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), h('dd', shown(f, read(ctx, f.path)))])));
+      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), s.readonly ? h('dd', shown(f, read(ctx, f.path)))
+        : editableValue(f, ctx, { openForm: edit, onSaved: () => onSaved?.() })])));
     const edit = () => {
       const n = ++seq, els = {}, msg = h('p.form-msg', { role: 'alert' });
       const missing = s.fields.some(f => split(f.path).src === 'vehicle' && !ctx.vehicle);
@@ -119,18 +189,7 @@ export function layoutView(layout, ctx, { onSaved } = {}) {
           const changes = [];
           for (const f of s.fields) { const old = read(ctx, f.path), v = parse(f, els[f.path], old); if (JSON.stringify(v ?? null) !== JSON.stringify(old ?? null)) changes.push([f.path, v]); }
           if (!changes.length) return view();
-          const p = patches(ctx, changes);
-          for (const [src, patch] of Object.entries(p)) {
-            if (!ctx[src]?.id && SIDE_KEYS.has(src) && ctx.asset?.id) {   // first save into this class's side table: make its row
-              ctx[src] = await insert(TABLES[src], { asset_id: ctx.asset.id, ...patch }).catch(err => {
-                throw new Error(/deprecated/i.test(err.message) ? 'a new vehicle record can’t be made yet (asset_vehicles still refuses new rows)' : err.message); })
-                || { asset_id: ctx.asset.id, ...patch };
-              continue;
-            }
-            if (!ctx[src]?.id) throw new Error(`no ${TABLES[src] || src} row to save into`);
-            const saved = await update(TABLES[src], ctx[src].id, patch);
-            Object.assign(ctx[src], saved || patch);
-          }
+          const p = await saveChanges(ctx, changes);
           toast(`${s.title} saved`); view(); onSaved?.(p);
         } catch (err) { msg.textContent = `Not saved: ${err.message}`; }
       } },

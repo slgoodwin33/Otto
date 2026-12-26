@@ -56,9 +56,15 @@ export async function initMap(container) {
   map = new maplibregl.Map({
     container, style: BASEMAPS[basemap] || BASEMAPS.dark,
     center: saved?.center || DEFAULT_VIEW.center, zoom: saved?.zoom ?? DEFAULT_VIEW.zoom,
-    attributionControl: { compact: true }, maxPitch: 80, dragRotate: false
+    attributionControl: { compact: true }, maxPitch: 80
   });
-  map.touchZoomRotate.disableRotation();
+  // Like Apple Maps (Samuel, Dec 26): every base map starts flat; two fingers tilt into 3D and rotate at any time
+  // (right-drag or Ctrl-drag on a computer). Tilting past a few degrees turns on 3D (terrain, sky, buildings); flat turns it off.
+  map.on('pitchend', () => {
+    const p = map.getPitch();
+    if (p > 8 && !threeD) setThreeD(true); else if (p < 2 && threeD) setThreeD(false);
+  });
+  map.on('rotate', () => bearingListeners.forEach(fn => fn(map.getBearing())));
   if (location.hostname === 'localhost') window.__ottoMap = map;   // tests click features through it
   map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
   map.on('style.load', () => { styleReady = true; addSymbols(); addRelief(); addAll(); styleHooks.forEach(fn => fn()); });
@@ -184,6 +190,27 @@ const TERRAIN = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevatio
   attribution: 'Elevation: Mapzen Terrain Tiles (AWS Open Data)' };
 let threeD = false;
 export const isPitched = () => threeD;
+const bearingListeners = new Set();
+export const onBearing = fn => { bearingListeners.add(fn); return () => bearingListeners.delete(fn); };
+export function northUp() { if (map) map.easeTo({ bearing: 0, duration: 500 }); }
+// 3D turned on or off by a gesture (not the button): tell the button
+function setThreeD(on) { threeD = on; addRelief(); document.dispatchEvent(new CustomEvent('otto:3d', { detail: on })); }
+
+// 3D buildings (Dec 26): OSM footprints and heights from the OpenFreeMap vector tiles the base maps already use, raised when
+// the map is tilted, under every base map (imagery included). Colours are tokens; Otto's own layers stay on top.
+const BUILDINGS = { type: 'vector', url: 'https://tiles.openfreemap.org/planet' };
+function addBuildings() {
+  if (!map) return;
+  try {
+    if (!map.getSource('otto-buildings')) map.addSource('otto-buildings', BUILDINGS);
+    const mode = basemap === 'light' || basemap === 'streets' ? 'light' : 'dark';
+    if (!map.getLayer('otto-buildings-3d')) map.addLayer({ id: 'otto-buildings-3d', type: 'fill-extrusion', source: 'otto-buildings', 'source-layer': 'building', minzoom: 14,
+      paint: { 'fill-extrusion-color': token(`--map-building-${mode}`), 'fill-extrusion-opacity': 0.9,
+        'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.5, ['coalesce', ['get', 'render_height'], 6]],
+        'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.5, ['coalesce', ['get', 'render_min_height'], 0]] } }, firstSymbolId());
+    map.setLayoutProperty('otto-buildings-3d', 'visibility', threeD ? 'visible' : 'none');
+  } catch (e) { console.warn('buildings', e); }
+}
 function firstSymbolId() { return map.getStyle()?.layers?.find(l => l.type === 'symbol')?.id; }
 function addRelief() {
   if (!map) return;
@@ -198,6 +225,7 @@ function addRelief() {
         'hillshade-highlight-color': token(`--map-relief-highlight-${mode}`), 'hillshade-accent-color': token(`--map-relief-accent-${mode}`) } }, firstSymbolId());
     }
     map.setTerrain(threeD ? { source: 'terrain', exaggeration: 1.4 } : null);
+    addBuildings();
     const sky = basemap === 'light' ? 'light' : 'dark';
     if (threeD && map.setSky) map.setSky({ 'sky-color': token(`--map-sky-${sky}`), 'horizon-color': token(`--map-horizon-${sky}`), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-color': token(`--map-horizon-${sky}`), 'fog-ground-blend': 0.2 });
   } catch (e) { console.warn('terrain', e); }
@@ -207,8 +235,6 @@ export function togglePitch(force) {
   threeD = force ?? !threeD;
   addRelief();
   map.easeTo({ pitch: threeD ? 62 : 0, bearing: threeD ? -15 : 0, duration: 900 });
-  map.dragRotate[threeD ? 'enable' : 'disable']();
-  if (threeD) map.touchZoomRotate.enableRotation(); else map.touchZoomRotate.disableRotation();
   return threeD;
 }
 export function flyTo(lng, lat, zoom = 16) {

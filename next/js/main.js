@@ -150,6 +150,11 @@ function buildSideRail() {
   const mini = (name, label, fn, extra = {}) => h('button.rail-mini', { type: 'button', onClick: fn, title: label, 'aria-label': label, ...extra }, icon(name, 18));
   const pitch = btn('pitch', '3D', () => pitch.setAttribute('aria-pressed', String(M.togglePitch())), { 'aria-pressed': 'false', 'aria-label': '3D terrain' });
   document.addEventListener('otto:pitch', e => pitch.setAttribute('aria-pressed', String(M.togglePitch(!!e.detail))));
+  document.addEventListener('otto:3d', e => pitch.setAttribute('aria-pressed', String(!!e.detail)));   // tilted with two fingers
+  // the compass: shows once the map is turned; tap → north up
+  const compass = mini('compass', 'North up', () => M.northUp(), { hidden: true, 'aria-label': 'Compass: turn the map north up' });
+  compass.classList.add('rail-compass');
+  M.onBearing(b => { compass.hidden = Math.abs(b) < 1; compass.style.setProperty('--bearing', `${-b}deg`); });
   const bm = mini('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
   clear(els.side,
     btn('layers', 'Layers', () => setSide(document.body.dataset.side === 'layers' ? null : 'layers'),
@@ -163,6 +168,7 @@ function buildSideRail() {
     }, { 'aria-label': 'Attribute table' }),
     btn('ar', 'AR', () => openAR(nav), { 'aria-label': 'Augmented reality: see nearby records through the camera' }),
     h('span.rail-sep', { 'aria-hidden': 'true' }),
+    compass,
     h('div.rail-minis', bm, mini('locate', 'Show my location', () => M.locate().catch(e => toast(e.message, { error: true })))));
   clear(els.layersBody, renderLayersPanel(nav));
 }

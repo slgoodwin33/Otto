@@ -6,7 +6,7 @@ layers the right way. I also want … how every base map you choose in Apple Map
 into 3d and see accurate vegetation and 3d and buildings … and it looks so damn crisp too."
 To-dos: **TD-00190** (edit in place, field types), **TD-00191** (Admin), **TD-00192** (3D base maps).
 
-**Status:** plan. Steps 1–2 need no database change and start now. Steps 3–6 wait for Samuel's yes on the database changes below.
+**Status:** Steps 1 and 3 are live in next-2026-12-26.3: edit in place, and the map tilting into 3D with OSM buildings and a compass. Step 2 is partly done (note, url, email, phone; still to do: record, photo / file, location, calc). Steps 4–6 wait for Samuel's yes on K–O and his Google key.
 
 ## What the code shows today
 - Layouts (TD-00188) are data: 8 classes and 11 activities in the database. Sections are edited with a form per section, not in place.

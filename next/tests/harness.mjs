@@ -317,8 +317,15 @@ export async function launch(opts = {}) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await context.route('https://unpkg.com/maplibre-gl@*/dist/maplibre-gl.js', r => r.fulfill({ path: ml, contentType: 'text/javascript' }));
   await context.route('https://unpkg.com/maplibre-gl@*/dist/maplibre-gl.css', r => r.fulfill({ path: path.join(cache, 'maplibre-gl.css'), contentType: 'text/css' }));
-  await context.route('https://tiles.openfreemap.org/**', r => r.request().url().includes('/styles/')
-    ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(blankStyle) }) : r.fulfill({ status: 404 }));
+  // base map styles → a blank style; the 3D buildings' TileJSON → one with a building layer; its tiles → empty (valid, nothing in them)
+  await context.route('https://tiles.openfreemap.org/**', r => {
+    const u = r.request().url();
+    if (u.includes('/styles/')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(blankStyle) });
+    if (/\/planet\/?$/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ tilejson: '3.0.0',
+      tiles: ['https://tiles.openfreemap.org/planet/zz/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, vector_layers: [{ id: 'building', fields: {} }] }) });
+    if (u.endsWith('.pbf')) return r.fulfill({ contentType: 'application/x-protobuf', body: Buffer.alloc(0) });
+    return r.fulfill({ status: 404 });
+  });
   await context.route(/https:\/\/unpkg\.com\/three@[^/]+\/(build|examples)\/.*/, r => {
     const rel = new URL(r.request().url()).pathname.replace(/^\/three@[^/]+\//, '');
     r.fulfill({ path: path.join(cache, 'three', rel), contentType: 'text/javascript' });

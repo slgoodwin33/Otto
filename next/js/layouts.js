@@ -7,8 +7,9 @@
 //   path:  where the value lives: '<source>.<column>' or '<source>.<column>.<key>…' for JSON (e.g. 'vehicle.specs.engine.horsepower')
 //          sources: asset = the assets row; vehicle / electronics / instrument / clothing = its class's side table (SIDE below);
 //          task = the todos row (an activity's own fields live in todos.details)
-//   type:  text (default) · int · num · year (no thousands comma) · date · bool · choice (`values`) · usd (dollars, numeric)
-//          · cents (integer cents, typed in dollars) · list (strings, one per line) · records (rows of `cols`)
+//   type:  text (default) · note (several lines) · int · num · year (no thousands comma) · date · bool · choice (`values`) · usd (dollars, numeric)
+//          · cents (integer cents, typed in dollars) · url · email · phone (a tap opens / mails / calls) · list (strings, one per line)
+//          · records (rows of `cols`)
 //   unit:  shown after the value ("hp", "in", "gal"); digits: decimals always shown (2.0 L)
 //   readonly section: shown, never edited here (an oil change's "From the car")
 // Every field shows even when it is empty, so gaps are visible. Stored JSON keys no field names show under "Other …".
@@ -19,7 +20,7 @@
 
 export const SIDE = { asset_vehicles: 'vehicle', asset_electronics: 'electronics', asset_instruments: 'instrument', asset_clothing: 'clothing' };
 export const TABLES = { asset: 'assets', task: 'todos', ...Object.fromEntries(Object.entries(SIDE).map(([t, k]) => [k, t])) };
-export const TYPES = ['text', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'list', 'records'];
+export const TYPES = ['text', 'note', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'url', 'email', 'phone', 'list', 'records'];
 
 const F = (path, label, type = 'text', unit = null, extra = {}) => ({ path, label, type, unit, ...extra });
 const S = (k) => `vehicle.specs.${k}`;

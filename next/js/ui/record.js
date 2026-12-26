@@ -15,7 +15,7 @@ import { amount } from './amount.js';
 import { accountDetails } from './money.js';
 import { cardDetails } from './cards.js';
 import { layoutForAsset, activityLayout, SIDE } from '../layouts.js';
-import { layoutView } from './layout-view.js';
+import { layoutView, editableValue } from './layout-view.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'details', 'layout', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -43,6 +43,30 @@ function value(k, v) {
   if (typeof v === 'object') return v.name || v.title || v.item || null;   // embedded relation
   return String(v);
 }
+
+// Edit in place (Samuel, Dec 26): a record's own fields can be tapped and edited, with the input their type calls for.
+// Read-only: data that comes from elsewhere (bank, health, live feeds, views), codes, links to other records, timestamps.
+const READONLY = new Set(['aircraft', 'visit', 'bill', 'sleep', 'daily', 'workout', 'import_batch', 'account', 'card']);
+const WRITE = {   // where an entity's fields are saved, and (only) which ones, when not all
+  asset: { table: 'assets', only: ['status', 'owner', 'notes', 'location_note', 'condition', 'estimated_value', 'purchase_price', 'acquired_date',
+    'brand', 'model', 'color', 'category', 'sub_category', 'domain_tag'] },
+  transaction: { only: ['notes', 'exclude_from_budget'] }
+};
+const CHOICES = { task: { status: ['open', 'done', 'cancelled'], priority: ['low', 'medium', 'high'] },
+  asset: { status: ['owned', 'sold', 'lost', 'disposed'], condition: ['excellent', 'good', 'fair', 'poor'] } };
+const ALWAYS = { task: ['status', 'priority', 'due_date', 'notes'], asset: ['status', 'notes', 'location_note'] };   // shown even when empty, to fill in
+const writeTable = entity => READONLY.has(entity) ? null : WRITE[entity]?.table || (/^v_/.test(ENTITIES[entity]?.table || 'v_') ? null : ENTITIES[entity].table);
+function fieldFor(entity, k, v) {
+  const values = CHOICES[entity]?.[k];
+  const type = values ? 'choice' : k in PHONES ? 'phone' : /(^|_)email$/.test(k) ? 'email' : /(^|_)(url|website)$/.test(k) ? 'url'
+    : /^(notes|description)$/.test(k) ? 'note' : k.endsWith('_cents') ? 'cents' : /^(estimated_value|purchase_price)$/.test(k) ? 'usd'
+    : /_(on|date)$|^birthday$/.test(k) ? 'date' : typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'num')
+    : Array.isArray(v) ? 'list' : 'text';
+  return { path: `row.${k}`, label: label(k), type, values };
+}
+const editableKey = (entity, k, v) => !!writeTable(entity) && (!WRITE[entity]?.only || WRITE[entity].only.includes(k))
+  && !/_at$|^created|^updated|_id$|^code$|^id$/.test(k) && !(v && typeof v === 'object' && !Array.isArray(v)) && !(Array.isArray(v) && v.some(x => x && typeof x === 'object'))
+  && !(entity === 'transaction' && k === 'amount_cents');
 
 const ASSET_COLS = 'brand,model,color,condition,acquired_date,purchase_price,estimated_value';
 const VCOLS = 'id,asset_id,make,model,year,vin,plate,mileage,odometer_on,purchased_on,tire_psi_front,tire_psi_rear,specs';
@@ -297,6 +321,21 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     return layoutView(layout, { asset: { ...asset, id: Number(id) }, ...(key ? { [key]: side } : {}) });
   };
   const taskBlock = () => entity === 'task' ? activityBlock(row) : null;
+  // the record's own fields: editable ones are tapped to edit (saved to its table), the rest shown as before
+  const generalFields = () => {
+    const table = writeTable(entity), ctx = { row: { ...row, id: Number(id) } };
+    const shownLabels = new Set(fields.map(([k]) => k));
+    const keys = [...Object.keys(row), ...(ALWAYS[entity] || []).filter(k => !(k in row) || row[k] == null)];
+    const items = [];
+    for (const k of new Set(keys)) {
+      const v = row[k], lab = label(k), always = (ALWAYS[entity] || []).includes(k);
+      if (owned.has(lab) || (!shownLabels.has(lab) && !(always && table))) continue;    // the same fields as before, plus the fill-in ones
+      if (table && editableKey(entity, k, v)) items.push([lab, editableValue(fieldFor(entity, k, v), ctx, { tables: { row: table } })]);
+      else { const f = fields.find(([l]) => l === lab); if (f) items.push([lab, h('dd', f[1])]); }
+    }
+    for (const [l, v] of fields) if (!items.some(([x]) => x === l)) items.push([l, h('dd', v)]);   // computed ones (amounts…)
+    return h('section.block', h('dl.fields', items.flatMap(([l, dd]) => [h('dt', l), dd])));
+  };
   const own = (row.type_def?.field_defs || []).map(f => [f.label || humanize(f.key), row.attributes?.[f.key]]);
   const extraAttrs = Object.entries(row.attributes || {}).filter(([k]) => k !== 'photo_path' && !(row.type_def?.field_defs || []).some(f => f.key === k));
   const quick3d = h('span.quick3d');
@@ -304,7 +343,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const tabs = [
     { key: 'details', label: 'Details', load: async () => entity === 'card' ? [cardDetails(row)] : [
       entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
-      h('section.block', h('dl.fields', fields.flatMap(([k, v]) => [h('dt', k), h('dd', v)]))),
+      generalFields(),
       await layoutBlock(),
       await taskBlock(),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),

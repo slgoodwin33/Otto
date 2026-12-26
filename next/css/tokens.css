@@ -277,6 +277,7 @@
   --map-relief-shadow-dark: #000000;    --map-relief-shadow-light: #7C838C;
   --map-relief-highlight-dark: #3A4049; --map-relief-highlight-light: #FFFFFF;
   --map-relief-accent-dark: #111418;    --map-relief-accent-light: #5E656E;
+  --map-building-dark: #2B3039;  --map-building-light: #DADDE2;   /* 3D buildings (map.js addBuildings) */
   --map-sky-dark: #0E1A2B;     --map-sky-light: #BFD7EE;
   --map-horizon-dark: #1C2633; --map-horizon-light: #E8EEF4;
   --map-label-dark: var(--grey-d-900); --map-label-light: var(--grey-l-900);
