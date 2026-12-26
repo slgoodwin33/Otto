@@ -1,6 +1,6 @@
 # Live car data (TD-00189): what to apply
 
-Built by OTTO: Vehicle, tested on made-up data only. **Nothing here is applied or deployed.** A WiCAN Pro reader in the car
+Built by OTTO: Vehicle, tested on made-up data only. **Applied and deployed Dec 26 by OTTO: Lead (Samuel's OK): migration applied, `vehicle-ingest` v1 live with verify_jwt off.** A WiCAN Pro reader in the car
 posts to an Edge Function; Vehicle › Live shows the readings. Until step 1 is done the page says its tables are not there yet.
 
 ## Apply (OTTO: Lead)

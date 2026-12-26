@@ -4,7 +4,7 @@
 export const SUPABASE_URL = 'https://qqsexwiqhaaimxuswsei.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_sP5r-i7mnqziZGqalP_M2A_XekLpolS';
 
-export const APP_BUILD = 'next-2026-12-25.3';
+export const APP_BUILD = 'next-2026-12-26.1';
 
 // Layers start fresh (Samuel, Dec 19): the Layers panel lists only layers he adds (public.map_sets);
 // nothing from the old Otto map is drawn until he adds it.
