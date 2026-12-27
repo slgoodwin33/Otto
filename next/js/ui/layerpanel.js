@@ -224,6 +224,7 @@ function setPicker() {
     }
     if (d.pitch != null && d.pitch !== M.isPitched()) document.dispatchEvent(new CustomEvent('otto:pitch', { detail: d.pitch }));
   };
+  const allRows = () => rows;
   const load = async () => {
     try { ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition', kind: 'in.(view,workspace)', order: 'sort.asc,id.asc' })); } catch { rows = []; }
     if (cur && !current()) remember('');
@@ -232,6 +233,9 @@ function setPicker() {
   const selId = uid('set'), nameId = uid('sv');
   const draw = () => {
     const r = current();
+    // a view or workspace whose layers are all archived would turn nothing on: it leaves the list (and comes back with its layers)
+    const have = new Set(M.getCatalog().map(l => l.key));
+    const rows = allRows().filter(x => x === r || !(x.definition?.layers || []).length || x.definition.layers.some(k => have.has(k)));
     const mine = rows.filter(x => x.kind === 'workspace' && !x.definition?.preset && x.definition?.camera);
     const ready = k => rows.filter(x => x.kind === k && !mine.includes(x));
     const opts = list => list.map(x => h('option', { value: x.id, selected: String(x.id) === cur }, x.name));

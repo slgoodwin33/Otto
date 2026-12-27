@@ -107,7 +107,8 @@ export async function loadCatalog() {
   try {
     ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition,sort', kind: 'in.(layer,work_layer)', order: 'sort.asc,id.asc' }));
   } catch (e) { console.warn('map_sets', e); }
-  catalog = (rows || []).map(fromRow).filter(l => SOURCES[l.source]);
+  // an archived layer (definition.archived, Samuel, Dec 27: "clear the layers") is kept in the database, off the panel; its records stay
+  catalog = (rows || []).filter(r => !r.definition?.archived).map(fromRow).filter(l => SOURCES[l.source]);
   try { const s = JSON.parse(localStorage.getItem(LS_ON)); if (s && Array.isArray(s.on)) { enabled = new Set(s.on); knownKeys = new Set(s.known || []); } } catch { /* ignore */ }
   for (const l of catalog) if (!knownKeys?.has(l.key) && !l.definition.preset) enabled.add(l.key);   // a new layer starts on (ready-made presets start off)
   knownKeys = new Set(catalog.map(l => l.key));

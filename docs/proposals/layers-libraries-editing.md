@@ -55,7 +55,7 @@ Samuel, Dec 27 (relayed from his chat, his words):
 - **Assets:** `asset_type_id` becomes required once AS-00052 has a type. That is a `not null` check, nothing removed; it needs his pick for AS-00052 first.
   - The asset form and CSV import already ask for a type; an import row without one is refused with the row number.
 
-### B4. Admin › Layers as a table, with upload there
+### B4. Admin › Layers as a table, with upload there (bulk too)
 - Code only, plus B3's column.
 - One row per layer: name, feature class (dropdown from the library), kind (uploaded / outside service / built in), features, geometry, from zoom, folder, uploaded on, hidden.
 - Each row has: export GeoJSON / CSV, replace the file, undo the upload, and the layer's own fields.
@@ -63,6 +63,11 @@ Samuel, Dec 27 (relayed from his chat, his words):
   - **GeoJSON**, zipped shapefile or KML becomes a layer.
   - **CSV** with lat / lng (or WKT) columns becomes a point layer, or **assets of a chosen type** (the existing asset CSV import, offered from the same button).
   - The feature class is picked before the upload.
+- **Bulk upload** (Samuel, Dec 27):
+  1. Pick several files at once.
+  2. Each shows as a row before anything is saved: file, layer name (editable), geometry, feature count, fields, feature class (dropdown), name-by field, or the reason it can't be read.
+  3. "Upload all" loads them one after another, each with its own progress. One bad file is marked and skipped, and the rest carry on. A file that fails part-way can be undone from Import history, as today.
+  4. An option "Add to an existing layer" appends a file to a layer already there, matching on a key field such as `parcel_id`, so a town can be added or replaced later without duplicates.
 
 ### B5. Big layers drawn by view (for the parcels towns and the Acworth map)
 - **What works today (after build .4):** a full town (Beverly, 11,580 lots, 6.4 MB) draws completely.
@@ -81,7 +86,15 @@ Samuel, Dec 27 (relayed from his chat, his words):
     - no owner names.
   - **How to name the features:** pick `address` under "Name features by".
   - **Practice file:** a 900-lot file goes through Import (or Admin › Layers after B4) today in 3 batches.
-- **Upload order:** Brighton, Marblehead, Salem, Beverly, one at a time, each into its own layer (or one "Parcels" layer per state after B4's "add to an existing layer").
+- **Combined parcels (Samuel, Dec 27: one layer with a town field, not one per town):** Brighton, Marblehead, Salem, Beverly, Acworth, Norwich, Lebanon and Mascoma (NH) as **one layer**, with `town` and `state` fields.
+  - That is about 45,000 to 50,000 polygons in a file of about 25 MB.
+  - Limits checked: the per-layer limit is now 250,000 (it was 20,000), and the 1,000-row cap is handled by paging (build .4).
+  - The upload is about 125 batches of 400, a few minutes on Wi-Fi; keep Otto open while it runs.
+  - **Filter and colour by town** work as for any field: a condition `town is Beverly`, and Colour by › Town, unique values.
+- **Without B5,** the whole layer is downloaded once (about 50 reads, ~30 MB) and kept on the phone. That works on a recent iPhone, but it holds every lot in memory and the first load takes a while.
+  - **With B5,** the phone asks only for the lots in view.
+  - **I'd apply B5 before the combined file goes up**, or upload it and turn it on only once B5 is in.
+- **Which feature class:** I agree with the other chat's suggestion: a layer type **Land**, with **Parcels** under it (a child value in the Feature classes library). Parcels aren't things he owns, so they aren't an asset class. Boundaries (town lines, wards) and zoning would go under Land too.
 
 ### B6. Landmarks (Dad's house)
 - The suggestion from the other chat, which I'd follow: build on **`locations`** (his places, "My places"), so a place is never stored twice.
@@ -112,4 +125,4 @@ Samuel, Dec 27 (relayed from his chat, his words):
   - **MBTA vehicles** (Commuter Rail to Beverly, buses), live positions every 10 s.
 
 ## The question
-Which of B1 (libraries), B2 (field types), B3 (a type on every layer, and required on assets once AS-00052 has one), B5 (the by-view function), B6 (place type + footprint on places) and B7 (an edit-history trigger on imported features) should Lead add? B4 is code once B3 is in.
+Which of B1 (libraries), B2 (field types), B3 (a type on every layer, and required on assets once AS-00052 has one), B5 (the by-view function, best before the combined parcels file), B6 (place type + footprint on places) and B7 (an edit-history trigger on imported features) should Lead add? B4 (layers table + bulk upload) is code once B3 is in.
