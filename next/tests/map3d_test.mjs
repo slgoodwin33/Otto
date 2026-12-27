@@ -37,7 +37,7 @@ try {
   const v = await axe(page); if (v) ok(v.length === 0, `axe 3d map: ${v.length ? JSON.stringify(v) : 'no violations'}`);
   await page.screenshot({ path: path.join(shots, `${tag}-map3d.png`) });
   await page.click('.map-compass');
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => Math.abs(window.__ottoMap.getBearing()) < 1 && document.querySelector('.map-compass')?.hidden, null, { timeout: 5000 }).catch(() => {});   // a slow machine eases slower
   ok(Math.abs(await m(() => window.__ottoMap.getBearing())) < 1 && await page.$eval('.map-compass', b => b.hidden), 'the compass puts north up and hides');
   await ease({ pitch: 0 });
   await page.waitForTimeout(300);
