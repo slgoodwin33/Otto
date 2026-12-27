@@ -68,6 +68,26 @@ export function toast(msg, { error = false } = {}) {
 // Inline SVG icons (stroke = currentColor).
 const ICONS = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.3-4.3',
+  // layer groups (Samuel, Dec 27: an icon for every layer group): asset classes, then layer types
+  car: 'M5 17h14v-5l-2-5H7l-2 5v5zm0-5h14M7 17v2m10-2v2M8 14.5h.01M16 14.5h.01',
+  music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  sofa: 'M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 0 1 4 0v5H1v-5a2 2 0 0 1 2-2zm3 7v2m12-2v2',
+  laptop: 'M5 5h14v10H5zM2 19h20',
+  shirt: 'M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z',
+  ball: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8',
+  gem: 'M6 3h12l4 6-10 12L2 9l4-6zM2 9h20M12 21 8 9l4-6 4 6-4 12',
+  watch: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM9 7.5 10 3h4l1 4.5M9 16.5l1 4.5h4l1-4.5M12 10v2l1.5 1',
+  appliance: 'M5 3h14v18H5zM5 8h14M8 5.5h.01M12 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  box: 'M3 7l9-4 9 4v10l-9 4-9-4V7zm0 0 9 4 9-4M12 11v10',
+  pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zm0-13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  plane: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z',
+  people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6',
+  money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
+  doc: 'M14 3H6v18h12V7l-4-4zm0 0v4h4M9 13h6m-6 4h6',
+  heart: 'M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  legend: 'M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h12M8 18h12',
   layers: 'm12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5',
   locate: 'M12 2v3m0 14v3M2 12h3m14 0h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
@@ -107,6 +127,15 @@ const ICONS = {
   camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1.5-2-3.5-2.4.6a7 7 0 0 0-1.7-1L14.5 4h-5l-.4 2.6a7 7 0 0 0-1.7 1L5 7 3 10.5 5 12l-2 1.5L5 17l2.4-.6a7 7 0 0 0 1.7 1l.4 2.6h5l.4-2.6a7 7 0 0 0 1.7-1L19 17l2-3.5z'
 };
+// the icon of a layer group: an asset class by its name, else the layer type (Places, Money, …); imported folders get a folder
+export function groupIcon(name = '') {
+  const n = String(name).toLowerCase();
+  for (const [re, ic] of [[/vehicle|car|truck/, 'car'], [/music|instrument/, 'music'], [/furniture/, 'sofa'], [/electronic|computer/, 'laptop'],
+    [/cloth|closet/, 'shirt'], [/sport/, 'ball'], [/jewel/, 'gem'], [/accessor/, 'watch'], [/applian/, 'appliance'], [/^assets?$/, 'box'],
+    [/place|parcel|landmark/, 'pin'], [/live|flight/, 'plane'], [/people|contact/, 'people'], [/money|spend|bank/, 'money'], [/plan|calendar/, 'calendar'],
+    [/doc/, 'doc'], [/body|health/, 'heart'], [/work|task/, 'work']]) if (re.test(n)) return ic;
+  return 'folder';
+}
 export function icon(name, size = 20) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');

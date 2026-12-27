@@ -32,13 +32,13 @@ try {
   ok(await m(() => window.__ottoMap.getLayoutProperty('otto-buildings-3d', 'visibility')) === 'visible' && await m(() => !!window.__ottoMap.getTerrain()),
     '3D buildings and terrain are on');
   await m(() => window.__ottoMap.setBearing(40));
-  ok(!(await page.$eval('.rail-compass', b => b.hidden)), 'turning the map shows the compass');
+  ok(!(await page.$eval('.map-compass', b => b.hidden)), 'turning the map shows the compass');
   await page.waitForTimeout(200);
   const v = await axe(page); if (v) ok(v.length === 0, `axe 3d map: ${v.length ? JSON.stringify(v) : 'no violations'}`);
   await page.screenshot({ path: path.join(shots, `${tag}-map3d.png`) });
-  await page.click('.rail-compass');
+  await page.click('.map-compass');
   await page.waitForTimeout(800);
-  ok(Math.abs(await m(() => window.__ottoMap.getBearing())) < 1 && await page.$eval('.rail-compass', b => b.hidden), 'the compass puts north up and hides');
+  ok(Math.abs(await m(() => window.__ottoMap.getBearing())) < 1 && await page.$eval('.map-compass', b => b.hidden), 'the compass puts north up and hides');
   await ease({ pitch: 0 });
   await page.waitForTimeout(300);
   ok(await pressed() === 'false' && await m(() => window.__ottoMap.getLayoutProperty('otto-buildings-3d', 'visibility')) === 'none', 'flat again turns 3D off');

@@ -4,7 +4,7 @@
 // lists it, and its Undo removes only that layer's features (the original file stays).
 // Export: any layer source as GeoJSON (with its geometry) or CSV (its columns), straight from the database.
 import { h, clear, toast, icon, dateTime } from '../util.js';
-import { select, insert, insertMany, update, uploadFile, removeWhere } from '../api.js';
+import { select, selectAll, insert, insertMany, update, uploadFile, removeWhere } from '../api.js';
 import { SOURCES, buildQuery, toFeatures, gisKey } from '../sources.js';
 import * as M from '../map.js';
 
@@ -114,6 +114,7 @@ export function gisImportSection() {
     try {
       const props = parsed.properties.map(p => ({ ...p, key: p.key }));
       await insert('layer_sources', { key, label: name.value.trim(), folder: folder.value.trim() || 'Imported', kind: 'gis', spatial: true, sort: 1000,
+        min_zoom: parsed.features.length > 5000 ? 12 : null,   // a big layer (a town of parcels) draws from about town size
         definition: { properties: props, title: title.value || null, geometry: parsed.geometry, file_name: f.name, features: parsed.features.length } });
       progress.textContent = 'Keeping the original file…';
       const [ext, mime] = KIND_OF(f.name);
@@ -121,7 +122,11 @@ export function gisImportSection() {
       catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
       let n = 0;
       for (let i = 0; i < parsed.features.length; i += CHUNK) {
-        await insertMany('gis_features', parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} })));
+        const rows = parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} }));
+        for (let tries = 1; ; tries++) {   // a phone connection can drop one batch of many: try it again before stopping
+          try { await insertMany('gis_features', rows); break; }
+          catch (err) { if (tries >= 3 || /permission|violates|invalid/i.test(err.message)) throw err; progress.textContent = `Connection hiccup, trying again (${tries})…`; await new Promise(r => setTimeout(r, 1500 * tries)); }
+        }
         n = Math.min(i + CHUNK, parsed.features.length); progress.textContent = `Saved ${n.toLocaleString()} of ${parsed.features.length.toLocaleString()} features…`;
       }
       await M.loadCatalog();
@@ -185,7 +190,7 @@ const fileBase = src => gisKey(src.label).toLowerCase();
 async function sourceFiles(key, formats = ['csv', 'geojson']) {
   const src = SOURCES[key];
   if (!src || src.remote) throw new Error(src?.remote ? 'An outside service layer stays with that service' : 'Unknown layer source');
-  const { data } = await select(src.table, buildQuery(src, [], { limit: EXPORT_MAX, spatialOnly: false }));
+  const { data } = await selectAll(src.table, buildQuery(src, [], { limit: EXPORT_MAX, spatialOnly: false }));
   const rows = data || [], out = [];
   if (formats.includes('geojson') && src.spatial) out.push({ ext: 'geojson', type: 'application/geo+json', data: JSON.stringify(toFeatures(src, rows)) });
   if (formats.includes('csv')) out.push({ ext: 'csv', type: 'text/csv', data: toCSV(rows.map(({ geojson, ...r }) => r)) });

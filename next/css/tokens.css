@@ -103,7 +103,7 @@
   --layer-6: #D6409F; /* magenta */
   --layer-7: #9C7A00; /* ochre   */
   --layer-8: #5B8C3A; /* olive   */
-  --map-select: #FFD43B;          /* selected feature fill/stroke, never a layer color */
+  --map-select: var(--accent);    /* selected feature fill/stroke: his accent colour (Samuel, Dec 27; was yellow) */
   --map-stroke-width: 1.5px;      /* halo around every point/line */
   --map-hover-width: 2px;
   --map-select-width: 3px;
@@ -256,6 +256,8 @@
   --rail-w: 64px;              /* the floating button panel */
   --lp-bar-h: 52px;            /* a left panel's title bar (the picker sticks right under it) */
   --rail-gap: var(--space-4);  /* the button panel's distance from the map edge */
+  --map-tool-size: 40px;       /* the small icon buttons on the map (base maps, location, legend, compass) */
+  --legend-w: 280px;           /* the map legend */
   --rail-label-size: 0.65625rem; /* 10.5px: button panel labels ("Ask Otto" fits on one line) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -282,7 +284,7 @@
   --map-horizon-dark: #1C2633; --map-horizon-light: #E8EEF4;
   --map-label-dark: var(--grey-d-900); --map-label-light: var(--grey-l-900);
   --map-halo-dark: var(--grey-d-50);   --map-halo-light: var(--grey-l-0);
-  --map-select-glow: rgb(255 212 59 / 0.18);   /* the soft ring around a selected point */
+  --map-select-glow: color-mix(in srgb, var(--map-select) 18%, transparent);   /* the soft ring around a selected point */
   /* Ask Otto's "thinking" dots */
   --pulse-duration: 1s;
   /* the car on the map */

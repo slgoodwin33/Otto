@@ -24,13 +24,15 @@ try {
   await page.waitForSelector('#sideRail .rail-btn');
   await page.waitForTimeout(1200);
   ok((await page.$$eval('#sideRail .rail-label', l => l.map(x => x.textContent))).join(',') === 'Layers,Ask Otto,3D,Table,AR', 'button panel: Layers, Ask Otto, then 3D, Table, AR');
-  ok((await page.$$eval('#sideRail .rail-mini:not(.rail-compass)', l => l.map(x => x.getAttribute('aria-label')))).join(',') === 'Basemaps,Show my location', 'small Basemaps and Locate buttons; no Fit all');
-  ok(await page.$eval('#sideRail .rail-compass', b => b.hidden), 'the compass is hidden until the map is turned');
+  ok(!(await page.$('#sideRail .rail-mini')), 'no small buttons left on the button panel');
+  ok((await page.$$eval('#mapTools .map-tool:not(.map-compass)', l => l.map(x => x.getAttribute('aria-label')))).join(',') === 'Basemaps,Show my location,Legend', 'Basemaps, Locate and Legend are small buttons on the map');
+  ok(await page.$eval('#mapTools .map-compass', b => b.hidden), 'the compass is hidden until the map is turned');
   let s = await state();
   ok(s.layers && !s.page && s.exp === 'layers:true', `Map opens with the Layers panel: ${JSON.stringify(s)}`);
   ok(await page.isVisible('#mapSearchInput') && !(await page.isVisible('#globalSearch')), 'the map has its own search; the header search is hidden on the map');
   const txt = await page.textContent('#layersPanel');
-  ok(/No layers yet/.test(txt) && (await page.$$('#layersPanel .layer-row')).length === 0, 'layer list starts fresh (no earlier layers listed)');
+  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0 && (await page.$$('#layersPanel .base-row')).length > 5, 'every base layer is listed (unticked) before any layer is made');
+  ok(/Places/.test(txt) && (await page.$$('#layersPanel .group-icon svg')).length > 3, 'grouped by layer type, each group with an icon');
   ok(calls.some(c => c.path.endsWith('/map_sets')), 'layers come from map_sets');
   const v1 = await axe(page); ok(!v1 || v1.length === 0, `axe layers panel: ${JSON.stringify(v1)}`);
   await shot('1-layers');
@@ -49,7 +51,7 @@ try {
   await page.waitForSelector('.add-page .ap-form');
   await page.fill('#apName', 'ZZ Open tasks');
   await page.click('.add-page button[type=submit]');
-  await page.waitForSelector('#layersPanel .layer-row');
+  await page.waitForSelector('#layersPanel .layer-row:not(.base-row):has-text("ZZ Open tasks")');
   ok(/Work layers/.test(await page.textContent('#layersPanel')) && /ZZ Open tasks/.test(await page.textContent('#layersPanel')), 'a work layer lands in the same Layers panel, under Work layers');
   const posted = calls.filter(c => c.method === 'POST' && c.path.endsWith('/map_sets')).pop();
   ok(posted?.body?.kind === 'work_layer' && posted.body.definition.source === 'tasks', 'tasks become a work layer');

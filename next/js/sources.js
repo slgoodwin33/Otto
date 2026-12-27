@@ -206,7 +206,7 @@ export function gisSource(r) {
   const d = r.definition || {};
   const props = (d.properties || []).map(p => ({ ...p, alias: `p_${gisKey(p.key)}` }));
   return { key: r.key, label: r.label, group: r.folder || 'Imported', entity: 'gis_feature', table: 'gis_features', gis: true,
-    select: ['id', 'geojson', ...props.map(p => `${p.alias}:properties->>${p.key}`)].join(','), order: 'id.asc', limit: 20000,
+    select: ['id', 'geojson', ...props.map(p => `${p.alias}:properties->>${p.key}`)].join(','), order: 'id.asc', limit: 250000,   // every feature (read in pages; a town of parcels is ~10,000)
     fixed: { layer_key: `eq.${r.key}` }, geojson: 'geojson', title: props.find(p => p.key === d.title)?.alias || 'id', spatial: true,
     geometry: d.geometry || 'point',
     fields: props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}` })) };

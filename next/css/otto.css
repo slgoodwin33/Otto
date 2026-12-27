@@ -575,6 +575,8 @@ button.hbar:focus-visible { outline: 2px solid var(--accent); }
 .layer-class { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; min-height: 48px; }
 .group-toggle { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; min-width: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; font-weight: var(--weight-semibold); text-align: left; cursor: pointer; }
 .group-toggle:hover { background: var(--bg-hover); }
+.group-icon { display: grid; place-items: center; color: var(--text-secondary); flex: none; }
+.base-row .layer-name { font-weight: var(--weight-regular); color: var(--text-secondary); }   /* a base layer not made yet */
 .group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-n { color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
 .group-toggle svg { flex: none; color: var(--text-secondary); }
@@ -914,9 +916,34 @@ dd.saving { opacity: .6; }
 .lv-link a { overflow-wrap: anywhere; }
 .lv-calc { font-variant-numeric: tabular-nums; }   /* a calculated field: worked out, not tapped to edit */
 /* the compass (map turned): its needle points north */
-.rail-compass { width: calc(var(--rail-w) - 8px); }
-.rail-compass svg { transform: rotate(var(--bearing, 0deg)); }
-.rail-compass[hidden] { display: none; }
+/* the map tools: small icon buttons on the map, top right (Samuel, Dec 27; js/main.js buildSideRail) */
+.map-tools { position: absolute; top: var(--rail-gap); right: var(--rail-gap); z-index: 7; display: flex; flex-direction: column; gap: var(--space-2);
+  transition: right var(--duration-normal) var(--ease); }
+body.record-open:not(.record-floating) .map-tools { right: calc(var(--record-w) + var(--rail-gap)); }
+body[data-view="page"] .map-tools, body.signed-out .map-tools { display: none; }
+.map-tool { display: grid; place-items: center; width: var(--map-tool-size); height: var(--map-tool-size); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text-secondary); box-shadow: var(--shadow-2); cursor: pointer; }
+.map-tool:hover { color: var(--ink); background: var(--bg-hover); }
+.map-tool[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map-compass svg { transform: rotate(var(--bearing, 0deg)); }
+.map-tool[hidden] { display: none; }
+/* base maps and legend open to the left of the tools */
+.basemap-panel { left: auto; right: calc(2 * var(--rail-gap) + var(--map-tool-size)); top: var(--rail-gap); }
+body.record-open:not(.record-floating) .basemap-panel { right: calc(var(--record-w) + 2 * var(--rail-gap) + var(--map-tool-size)); }
+.legend-panel { width: var(--legend-w); max-height: min(60vh, calc(100% - 2 * var(--rail-gap))); overflow: auto; }
+.lg-list { list-style: none; margin: 0; padding: 0; }
+.lg-layer + .lg-layer { border-top: 1px solid var(--line); }
+.lg-row { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; }
+.lg-sym { display: grid; place-items: center; flex: none; width: 20px; color: var(--text-secondary); }
+.lg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.lg-n { color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.lg-layer .legend { margin: 0 0 var(--space-3) var(--space-7); }
+@media (max-width: 899px) {   /* iPhone: under the map search; the record panel is a bottom sheet there */
+  .map-tools, body.record-open:not(.record-floating) .map-tools { top: calc(var(--rail-gap) + 52px); right: var(--rail-gap); }
+  .basemap-panel, body.record-open:not(.record-floating) .basemap-panel { top: calc(var(--rail-gap) + 52px); left: auto; right: calc(2 * var(--rail-gap) + var(--map-tool-size));
+    width: min(250px, calc(100vw - var(--map-tool-size) - 3 * var(--rail-gap))); }
+  .legend-panel { width: min(var(--legend-w), calc(100vw - var(--map-tool-size) - 3 * var(--rail-gap))); max-height: 50vh; }
+}
 /* Admin › Structure: one row per field; tap to edit it in place */
 .st-list { list-style: none; margin: var(--space-3) 0; padding: 0; border-top: 1px solid var(--line); }
 .st-field { border-bottom: 1px solid var(--line); }

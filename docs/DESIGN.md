@@ -24,7 +24,7 @@ same commit whenever you add a token or a component.
 | Status | `--success`, `--warning`, `--danger`, `--info`, each with `-soft` for its tinted background |
 | Transaction amounts | `--amount-charge-1…5`: a charge is red, darker the bigger (under $10 / $20 / $40 / $80 / more, the Spending map's steps). Use `amountClass(cents)` / `amount(cents)` from `js/ui/amount.js` (table column type `charge`); money in uses `--success` (`.pos`). Only transactions get the reds: a bill or a budget is not a charge |
 | Elevation | `--shadow-1` (cards), `--shadow-2` (floating controls), `--shadow-3` (menus, dialogs, side panels) |
-| Map | `--layer-1…8` (layer colours, 3:1 on light and dark basemaps), `--map-select` (selection yellow, never a layer colour), `--map-halo`, `--map-hover`, `--map-select-halo`, and the basemap-matched sets in §1.6 |
+| Map | `--layer-1…8` (layer colours, 3:1 on light and dark basemaps), `--map-select` (selection: his accent colour since Dec 27, read again when drawn), `--map-halo`, `--map-hover`, `--map-select-halo`, and the basemap-matched sets in §1.6 |
 
 Light / dark / match device: `<html data-theme>`; 14 accents: `<html data-accent>` (blue default). Never test the theme in
 CSS to pick a colour yourself: the semantic tokens already switch.
@@ -66,6 +66,9 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Live flights status line (`.flights-status`) | shared tokens only: `--surface`, `--line`, `--shadow-2`, `--radius-full`, `--text-xs`, `--text-muted`; error `--danger` on `--danger-soft`. Planes use the `plane` map symbol (an SDF like the others), turned by the source's `heading` field |
 | Body › Overview (3D body) | `--muscle-0…4` (muscle colour by recent work, none → most; 0 is also every untracked muscle), `--muscle-tendon`, `--muscle-bone`; the picked muscle is `--map-select` |
 | Record panel › linked record / calculated field | `a.lv-rec` (the other record's name as a link, Change button beside it); `.lv-calc` (worked out, not tappable) |
+| Map tools | `.map-tools` / `.map-tool` (`--map-tool-size`): small icon buttons on the map, top right; Basemaps and Legend (`.legend-panel`, `--legend-w`) open to their left |
+| Map › tapped feature / stacks | focus layers in `map.js`: the feature in its layer colour with an accent ring, a ring that spreads and fades on the tap, a fade on close (no motion with reduced motion); `stacks` count bubble (`--ink` on `--map-halo`) |
+| Layers panel › base layers and groups | `.base-row` (a layer not made yet, unticked, quieter name), `.group-icon` (`groupIcon`) |
 | Map › my location | `.me-marker` (dot `--me-dot-size`) with `.me-cone`, the heading cone (`--me-cone-size`, `--info` fading out), shown once a heading is known (`.has-heading`); the marker turns with the map |
 | Record panel › photo / location field | `.lv-photo` (whole picture, up to `--field-photo-max-h`), `.lv-photo-field`; `.lv-loc` (value on its own line, then Map and Here) |
 | Record panel › asset photo | `--record-hero-max-h` (the whole photo, never cropped, up to this tall), `--record-hero-empty-h` (no photo yet); tap → full screen (`dialog.photo-full`) |

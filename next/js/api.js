@@ -141,6 +141,31 @@ async function request(method, path, { query, body, prefer, signal } = {}) {
 export async function select(table, query = {}, { count = false, signal } = {}) {
   return request('GET', table, { query, prefer: count ? 'count=exact' : undefined, signal });
 }
+// Every row a query asks for, past the API's limit of 1,000 rows a request: the first page says how many there are, the rest
+// are read a few pages at a time (in order, so the pages don't overlap). `limit` in the query is the most wanted.
+export const PAGE_ROWS = 1000;
+export async function selectAll(table, query = {}, { signal, onProgress, parallel = 4 } = {}) {
+  const want = Number(query.limit) || Infinity;
+  const q = { ...query, order: query.order || 'id.asc' };
+  const first = await request('GET', table, { query: { ...q, limit: Math.min(want, PAGE_ROWS), offset: 0 }, prefer: 'count=exact', signal });
+  const rows = first.data || [];
+  const total = Math.min(want, first.total ?? rows.length);
+  onProgress?.(rows.length, total);
+  if (rows.length < PAGE_ROWS || rows.length >= total) return { data: rows, total };
+  const offsets = [];
+  for (let off = rows.length; off < total; off += PAGE_ROWS) offsets.push(off);
+  const pages = new Array(offsets.length);
+  let next = 0, got = rows.length;
+  const worker = async () => {
+    while (next < offsets.length) {
+      const i = next++, off = offsets[i];
+      const r = await request('GET', table, { query: { ...q, limit: Math.min(PAGE_ROWS, total - off), offset: off }, signal });
+      pages[i] = r.data || []; got += pages[i].length; onProgress?.(got, total);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, offsets.length) }, worker));
+  return { data: rows.concat(...pages), total };
+}
 export async function countRows(table, filter = {}) {
   const { total } = await request('GET', table, { query: { select: 'id', limit: 1, ...filter }, prefer: 'count=exact' });
   return total ?? 0;

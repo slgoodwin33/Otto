@@ -60,7 +60,7 @@ Since next-2026-12-20.1 (Samuel's UI spec, Dec 19), the same parts everywhere:
 - **One Layers panel** for map and work layers (sections Assets / Map layers / Work layers, Collapse all). **Add layer** opens
   a page organised by asset class, then Places, People, Money, Plan, Docs, Body, Work (`js/ui/addlayer.js`); there is no
   all-assets layer to add. **Workspaces** save how the map is arranged: layers that are on (both kinds), camera, basemap, 3D.
-- **Button panel:** Layers, Ask Otto, 3D, Table, AR, then small Basemaps and Locate; no Fit all. **Map search** floats on the
+- **Button panel:** Layers, Ask Otto, 3D, Table, AR; no Fit all. **Map tools** on the map (top right): Basemaps, Locate, Legend (`js/ui/legend.js`), compass. **Map search** floats on the
   map (adds features of layers that are on); the header search stays on other modules.
 - **Ask Otto** (`js/ui/chat.js`): chat panel over `otto-chat` (streamed, actions with Undo). **AR** (`js/ui/ar.js`): camera +
   compass + GPS labels for nearby features (500 ft / ½ mi / 2 mi), with a nearest list.
@@ -92,6 +92,8 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/remote.js` | Outside-service layers (ArcGIS REST features / tiles, XYZ, WMS) and ArcGIS queries by box. Test: `tests/remote_layers_test.mjs`. |
 | `js/zip.js`, `vendor/shp.esm.min.js` | Zip writer for Export everything; shapefile reader (shpjs, MIT) for Import. Tests: `tests/gis_import_test.mjs` (fixture `tests/fixtures/zz_hydrants_stateplane.zip`). |
 | `js/ui/admin-types.js` | Structure › classes, groups and types. Test: `tests/structure_test.mjs`. |
+| `js/cache.js` | IndexedDB copy of big imported layers (read again only when they change). Test: `tests/big_layer_test.mjs`. |
+| `js/ui/legend.js` | The map legend: layers that are on and how they're drawn. Test: `tests/gis_test.mjs`. |
 | `js/calc.js` | Calculated fields: a small formula parser (no eval): `{field.key}`, + − × ÷ ^, round / abs / min / max / days_since / years_since / days_between; a missing value gives — . Test: `tests/linked_calc_test.mjs` (also linked-record fields and the heading cone). |
 | `js/image.js` | `shrink` a photo to a 1600 px JPEG (asset photo, photo fields). Test: `tests/field_types_test.mjs`. |
 | `js/ui/admin-layouts.js` | Admin › Layouts: drag-to-arrange editor with a live preview, JSON for typing. Test: `tests/layout_test.mjs`. |

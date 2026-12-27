@@ -54,7 +54,7 @@ try {
   await page.goto('http://localhost:8765/index.html#/map/layers');
   await page.waitForFunction(() => window.__ottoMap?.isStyleLoaded?.() !== undefined && document.querySelector('.maplibregl-canvas'));
   await page.waitForTimeout(800);
-  ok(/No layers yet/.test(await text('#layersPanel')), 'Layers starts empty (fresh start)');
+  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0, 'no layers made yet (fresh start; the base layers are listed unticked)');
   await scan('layers-empty');
   await shot('1-empty');
 
@@ -65,12 +65,12 @@ try {
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Purchases")');
   const groups = await page.$$eval('#layersPanel .group-name', l => l.map(x => x.textContent));
-  ok(groups.join(',') === 'Vehicle,Furniture,Money', `groups: asset classes first, then the rest: ${groups.join(', ')}`);
+  ok(groups.slice(0, 2).join(',') === 'Vehicle,Furniture' && groups.indexOf('Places') > groups.indexOf('Clothing') && groups.includes('Money'), `groups: asset classes first, then the layer types: ${groups.join(', ')}`);
   ok((await text('#layersPanel h3.layer-head')).includes('Assets'), 'asset layers sit under "Assets"');
   const saved = fixtures.map_sets.filter(r => r.kind === 'layer');
   ok(saved.length === 3 && saved[0].definition.source === 'assets' && saved[0].definition.where[0].value === 'Vehicle', 'layers are saved in map_sets with source + condition');
-  await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row')].every(r => r.querySelector('.layer-n')?.textContent !== ''));
-  const counts = await page.$$eval('#layersPanel .layer-row', r => r.map(x => `${x.querySelector('.layer-name').textContent}=${x.querySelector('.layer-n').textContent}`));
+  await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row:not(.base-row)')].every(r => r.querySelector('.layer-n')?.textContent !== ''));
+  const counts = await page.$$eval('#layersPanel .layer-row:not(.base-row)', r => r.map(x => `${x.querySelector('.layer-name').textContent}=${x.querySelector('.layer-n').textContent}`));
   ok(counts.join(',') === 'Vehicle=1,Furniture=1,Purchases=1', `features per layer: ${counts.join(', ')}`);
   const tx = calls.filter(c => c.path.endsWith('/transactions') && c.query.location_lat === 'not.is.null');
   ok(tx.length > 0 && tx[0].query.removed_at === 'is.null', 'a map layer asks only for rows with a location');
@@ -149,11 +149,30 @@ try {
   await page.waitForSelector('.feat-pop .pop-title');
   ok(await page.isVisible('.feat-pop .pop-pager'), 'stacked points: the popup has arrows');
   ok((await text('.feat-pop .pop-count')) === '1 of 2', 'pager shows 1 of 2');
+  const stacks = await page.evaluate(async () => (await window.__ottoMap.getSource('stacks').getData()).features.map(f => f.properties.n));
+  ok(stacks.includes(2), `the stacked spot has a count bubble (${JSON.stringify(stacks)})`);
+  const focus = () => page.evaluate(async () => { const m = window.__ottoMap, d = await m.getSource('focus').getData(); return { n: d?.features?.length, color: d?.features?.[0]?.properties?.color, ring: m.getPaintProperty('focus-point', 'circle-stroke-color') }; });
+  await page.waitForTimeout(500);
+  const f1 = await focus();
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  ok(f1.n === 1 && f1.ring === accent, `the tapped feature is highlighted with an accent ring (${f1.ring} = ${accent})`);
   const first = await text('.feat-pop .pop-title');
   await page.click('.feat-pop button[aria-label="Next feature here"]');
   await page.waitForFunction(f => document.querySelector('.feat-pop .pop-title')?.textContent !== f, first);
   const second = await text('.feat-pop .pop-title');
   ok(new Set([first, second, 'ZZ Jetta', 'ZZ Couch']).size === 2, `arrows switch between the two: ${first} / ${second}`);
+  await page.waitForTimeout(300);
+  const f2 = await focus();
+  ok(f2.n === 1 && f2.color && f2.color !== f1.color, `the symbol on the map changes to the one shown (${f1.color} → ${f2.color})`);
+  // the legend lists the layers that are on
+  await page.click('#mapTools [aria-controls=legendPanel]');
+  await page.waitForSelector('#legendPanel:not([hidden]) .lg-layer');
+  const lg = await page.$$eval('#legendPanel .lg-name', n => n.map(x => x.textContent));
+  ok(lg.includes('Furniture') && lg.includes('Vehicle'), `the legend lists the layers that are on: ${lg.join(', ')}`);
+  await scan('legend');
+  await shot('3b-legend');
+  await page.click('#mapTools [aria-controls=legendPanel]');
+  ok(await page.isHidden('#legendPanel'), 'the Legend button closes it again');
   const pager = await page.$eval('.feat-pop .pop-pager', e => { const r = e.getBoundingClientRect(), p = e.closest('.maplibregl-popup-content').getBoundingClientRect(); return { right: p.right - r.right, bottom: p.bottom - r.bottom }; });
   ok(pager.right < 24 && pager.bottom < 24, `the arrows sit in the bottom corner: ${JSON.stringify(pager)}`);
   await scan('popup');
@@ -185,7 +204,7 @@ try {
   const q = calls.filter(c => c.path.endsWith('/todos') && c.query['activity.name']).pop();
   ok(q && q.query['activity.name'] === 'ilike.Repair' && q.query['asset.item'] === 'ilike.ZZ Jetta' && /activity:activities!inner/.test(q.query.select),
     `conditions become filters (AND, embedded → inner): ${JSON.stringify(q?.query).slice(0, 160)}`);
-  await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row')].find(r => r.textContent.includes('ZZ Jetta repairs'))?.querySelector('.layer-n')?.textContent === '1');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row:not(.base-row)')].find(r => r.textContent.includes('ZZ Jetta repairs'))?.querySelector('.layer-n')?.textContent === '1');
   ok(true, 'the work layer finds the one task');
   ok(fixtures.map_sets.some(r => r.kind === 'work_layer' && r.definition.where.length === 2), 'work layer saved (kind work_layer)');
   await addLayer('bills', 'ZZ Bills due');
@@ -294,14 +313,15 @@ try {
   page.once('dialog', d => d.accept());
   await page.click('#layersPanel .layer-row:has-text("Furniture") button.disclose');
   await page.click('#layersPanel .layer-editor button:has-text("Remove layer")');
-  await page.waitForSelector('#layersPanel .layer-row:has-text("Furniture")', { state: 'detached' });
+  await page.waitForSelector('#layersPanel .layer-row:not(.base-row):has-text("Furniture")', { state: 'detached' });
   ok(fixtures.v_asset_inventory.length === 4, 'removing a layer keeps the records');
+  ok(!!(await page.$('#layersPanel .base-row:has-text("Furniture")')), 'the class is still listed, unticked, ready to add again');
 
   // reload: layers come back from the database, the on/off choice per device
   await page.reload();
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Vehicle")');
-  ok((await page.$$('#layersPanel .layer-row')).length === 4, 'layers are kept across reloads');
+  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 4, 'layers are kept across reloads');
   // the Tasks tab reads every open task (not a layer)
   await page.click('#sideRail button[aria-label="Attribute table"]');
   await page.click('#attrTable [role=tab]:has-text("Tasks")');

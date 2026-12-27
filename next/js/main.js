@@ -22,6 +22,7 @@ import { openAttributeTable, closeAttributeTable } from './ui/attribute-table.js
 import { toggleChat } from './ui/chat.js';
 import { openAR } from './ui/ar.js';
 import { toggleAccountCard } from './ui/account.js';
+import { legendPanel } from './ui/legend.js';
 
 applyTheme();
 import { makeMovable } from './ui/panel.js';
@@ -31,7 +32,7 @@ const $ = sel => document.querySelector(sel);
 const els = {
   menuBtn: $('#ottoMenuBtn'), menu: $('#modMenu'), pagetabs: $('#pagetabs'), panel: $('#pagePanel'), panelBody: $('#pageBody'),
   record: $('#recordPanel'), signin: $('#signin'), headRight: $('#headRight'), headSearch: $('#headSearch'),
-  handle: $('#sheetHandle'), basemaps: $('#basemapPanel'),
+  handle: $('#sheetHandle'), basemaps: $('#basemapPanel'), tools: $('#mapTools'), legend: $('#legendPanel'),
   side: $('#sideRail'), layers: $('#layersPanel'), layersBody: $('#layersBody'), mapSearch: $('#mapSearch')
 };
 
@@ -155,7 +156,12 @@ function buildSideRail() {
   const compass = mini('compass', 'North up', () => M.northUp(), { hidden: true, 'aria-label': 'Compass: turn the map north up' });
   compass.classList.add('rail-compass');
   M.onBearing(b => { compass.hidden = Math.abs(b) < 1; compass.style.setProperty('--bearing', `${-b}deg`); });
-  const bm = mini('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
+  // the map tools (Samuel, Dec 27): small icon buttons on the map itself, top right: base maps, my location, legend, compass
+  const tool = (name, label, fn, extra = {}) => h('button.map-tool', { type: 'button', onClick: fn, title: label, 'aria-label': label, ...extra }, icon(name, 18));
+  const bm = tool('globe', 'Basemaps', () => toggleBasemaps(bm), { 'aria-expanded': 'false', 'aria-controls': 'basemapPanel' });
+  const lg = tool('legend', 'Legend', () => toggleLegend(lg), { 'aria-expanded': 'false', 'aria-controls': 'legendPanel' });
+  compass.className = 'map-tool map-compass';
+  clear(els.tools, bm, tool('locate', 'Show my location', () => M.locate().catch(e => toast(e.message, { error: true }))), lg, compass);
   clear(els.side,
     btn('layers', 'Layers', () => setSide(document.body.dataset.side === 'layers' ? null : 'layers'),
       { dataset: { side: 'layers' }, 'aria-expanded': 'false', 'aria-controls': 'layersPanel' }),
@@ -167,17 +173,29 @@ function buildSideRail() {
       openAttributeTable(null, nav);
     }, { 'aria-label': 'Attribute table' }),
     btn('ar', 'AR', () => openAR(nav), { 'aria-label': 'Augmented reality: see nearby records through the camera' }),
-    h('span.rail-sep', { 'aria-hidden': 'true' }),
-    compass,
-    h('div.rail-minis', bm, mini('locate', 'Show my location', () => M.locate().catch(e => toast(e.message, { error: true })))));
+  );
   clear(els.layersBody, renderLayersPanel(nav));
 }
 
-// The Basemaps chooser (opens beside the button panel)
+// The legend: every layer that's on, and how it's symbolized (js/ui/legend.js); stays open while the map moves
+let legendBody = null;
+function toggleLegend(btn, force) {
+  const open = force ?? els.legend.hidden;
+  btn.setAttribute('aria-expanded', String(open));
+  if (!open) { els.legend.hidden = true; legendBody?.dispose?.(); legendBody = null; return; }
+  toggleBasemaps(els.tools.querySelector('[aria-controls=basemapPanel]'), false);
+  legendBody = legendPanel(() => { toggleLegend(btn, false); btn.focus(); });
+  clear(els.legend, legendBody);
+  els.legend.hidden = false;
+  els.legend.querySelector('button')?.focus();
+}
+
+// The Basemaps chooser (opens beside the map tools)
 function toggleBasemaps(btn, force) {
   const open = force ?? els.basemaps.hidden;
   btn.setAttribute('aria-expanded', String(open));
   if (!open) { els.basemaps.hidden = true; return; }
+  if (!els.legend.hidden) toggleLegend(els.tools.querySelector('[aria-controls=legendPanel]'), false);
   const draw = () => clear(els.basemaps,
     h('div.bm-head', h('h2#basemapTitle', 'Basemaps'),
       h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close basemaps', onClick: () => { toggleBasemaps(btn, false); btn.focus(); } }, icon('close', 16))),
@@ -205,7 +223,7 @@ async function boot() {
   const movable = makeMovable(els.record);
   els.record.addEventListener('panel:dock', () => movable.dock());
   document.addEventListener('pointerdown', e => {
-    if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, [aria-controls=basemapPanel]')) toggleBasemaps(els.side.querySelector('[aria-controls=basemapPanel]'), false);
+    if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, [aria-controls=basemapPanel]')) toggleBasemaps(els.tools.querySelector('[aria-controls=basemapPanel]'), false);
   });
   M.onFeatureClick((hits, lngLat) => {
     const { mod, page } = parse();
@@ -217,7 +235,8 @@ async function boot() {
   });
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !els.basemaps.hidden) { const b = els.side.querySelector('[aria-controls=basemapPanel]'); toggleBasemaps(b, false); b.focus(); return; }
+    if (e.key === 'Escape' && !els.basemaps.hidden) { const b = els.tools.querySelector('[aria-controls=basemapPanel]'); toggleBasemaps(b, false); b.focus(); return; }
+    if (e.key === 'Escape' && !els.legend.hidden && els.legend.contains(document.activeElement)) { const b = els.tools.querySelector('[aria-controls=legendPanel]'); toggleLegend(b, false); b.focus(); return; }
     if (e.key === 'Escape' && document.querySelector('.feat-pop') && !document.querySelector('dialog[open]')) { closePopup(); return; }
     if (e.key === 'Escape' && current.rec && !document.querySelector('dialog[open]') && !['globalSearch', 'mapSearchInput'].includes(document.activeElement?.id)) {
       const { mod, page } = parse(); nav(`#/${mod.key}/${page.key}`);

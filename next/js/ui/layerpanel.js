@@ -6,12 +6,12 @@
 //   • a count row (Layers: "2 of 5 layers on"; Work: "Show on the map" for every work layer) and "Add layer"
 //   • collapsible groups (asset class, else the source's area), each with a tick for the whole group and on/total
 //   • a row per layer: tick · symbol · name + what it shows (its conditions) · count · style (sliders) · ⋯ (zoom, table, remove)
-import { h, clear, icon, toast, money } from '../util.js';
+import { h, clear, icon, toast, money, groupIcon } from '../util.js';
 import { select, insert, update, remove } from '../api.js';
 import * as M from '../map.js';
 import { SOURCES, OPS, opsFor, valueOf, ageDays, isRelDate, relDateWords } from '../sources.js';
 import { openAttributeTable } from './attribute-table.js';
-import { openAddPage } from './addlayer.js';
+import { openAddPage, kindFor, GROUP_ORDER } from './addlayer.js';
 
 let seq = 0;
 const uid = p => `${p}${++seq}`;
@@ -107,7 +107,7 @@ function byValueText(v, by, src) {
   if (f?.type === 'money') return money(v).replace(/^[−-]/, '');
   return Number(v).toLocaleString();
 }
-function legend(l) {
+export function legend(l) {
   const src = SOURCES[l.source], items = M.legendFor(l, (v, by) => byValueText(v, by, src));
   if (!items.length) return null;
   const f = src?.fields.find(x => x.key === l.style.by.field);
@@ -295,17 +295,49 @@ let collapsed;
 try { collapsed = new Set(JSON.parse(localStorage.getItem(LS_COLLAPSED) || '[]')); } catch { collapsed = new Set(); }
 const saveCollapsed = () => { try { localStorage.setItem(LS_COLLAPSED, JSON.stringify([...collapsed])); } catch { /* ignore */ } };
 
+// Every base layer is always in the panel (Samuel, Dec 27: "have every base system layer already on the panel"): one per asset
+// class with assets, and one per layer type in js/sources.js. One he hasn't made yet shows unticked; ticking it makes it.
+let classLoad = null;
+function assetClasses() {
+  if (!classLoad) classLoad = Promise.all([
+    select('asset_classes', { select: 'id,name,color,sort', order: 'sort.asc,name.asc' }),
+    select('v_asset_inventory', { select: 'asset_class', limit: 5000 })])
+    .then(([{ data: cls }, { data: inv }]) => {
+      const n = new Map(); for (const r of inv || []) n.set(r.asset_class, (n.get(r.asset_class) || 0) + 1);
+      return (cls || []).filter(c => n.get(c.name)).map(c => ({ ...c, n: n.get(c.name) }));
+    }).catch(() => { classLoad = null; return []; });
+  return classLoad;
+}
+const classOf = l => (l.where || []).find(c => c.field === 'asset_class' && c.op === 'eq')?.value;
+function baseLayers(classes, layers) {
+  const out = [];
+  for (const c of classes) if (!layers.some(l => l.source === 'assets' && classOf(l) === c.name))
+    out.push({ id: `cls:${c.name}`, section: 'assets', group: c.name, title: c.name, source: 'assets', where: [{ field: 'asset_class', op: 'eq', value: c.name }], color: c.color, sort: c.sort });
+  for (const s of Object.values(SOURCES)) {
+    if (s.key === 'assets' || s.hidden || layers.some(l => l.source === s.key)) continue;
+    out.push({ id: `src:${s.key}`, section: kindFor(s.key) === 'work_layer' ? 'work' : 'map', group: s.group || 'Other', title: s.label, source: s.key, where: [] });
+  }
+  return out;
+}
+
 export function layerPanel({ nav, title = 'Layers' }) {
   const root = h('div.lp');
   const picker = setPicker();
-  let editing = null;
+  let editing = null, classes = [];
+  assetClasses().then(c => { classes = c; draw(); });
   const SECTIONS = [['assets', 'Assets'], ['map', 'Map layers'], ['work', 'Work layers']];
   const sectionOf = l => (l.kind === 'work_layer' ? 'work' : l.assetLayer ? 'assets' : 'map');
+  const rankOf = (sec, g) => sec === 'assets' ? (classes.find(c => c.name === g)?.sort ?? 999) : (GROUP_ORDER.indexOf(g) + 1 || 999);
   const draw = () => {
     const layers = M.getCatalog();
     const on = layers.filter(l => M.isEnabled(l.key)).length;
-    const groups = new Map();   // "section|group" → layers
-    for (const l of layers) { const k = `${sectionOf(l)}|${l.group}`; (groups.get(k) || groups.set(k, []).get(k)).push(l); }
+    const groups = new Map();   // "section|group" → layers and base layers not made yet
+    const put = (k, x) => (groups.get(k) || groups.set(k, []).get(k)).push(x);
+    for (const l of layers) put(`${sectionOf(l)}|${l.group}`, l);
+    for (const b of baseLayers(classes, layers)) put(`${b.section}|${b.group}`, { base: b });
+    const order = [...groups.keys()].sort((a, b) => { const [sa, ga] = a.split('|'), [sb, gb] = b.split('|'); return rankOf(sa, ga) - rankOf(sb, gb) || ga.localeCompare(gb); });
+    const sorted = new Map(order.map(k => [k, groups.get(k)]));
+    groups.clear(); for (const [k, v] of sorted) groups.set(k, v);
     const groupKeys = [...groups.keys()].map(k => `g:${k}`);
     const allClosed = groupKeys.length > 0 && groupKeys.every(k => collapsed.has(k));
     picker.refresh();
@@ -317,12 +349,11 @@ export function layerPanel({ nav, title = 'Layers' }) {
         picker,
         h('div.lp-count', h('span.lp-n', layers.length ? `${on} of ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'} on` : 'No layers'),
           h('span.spacer'),
-          layers.length ? h('button.btn.ghost.sm.collapse-all', { type: 'button', onClick: () => {
+          groupKeys.length ? h('button.btn.ghost.sm.collapse-all', { type: 'button', onClick: () => {
             if (allClosed) groupKeys.forEach(k => collapsed.delete(k)); else groupKeys.forEach(k => collapsed.add(k));
             saveCollapsed(); draw();
           } }, icon(allClosed ? 'down' : 'up', 14), allClosed ? 'Expand all' : 'Collapse all') : null,
           h('button.btn.sm.add-btn', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => openAddPage(nav) }, icon('plus', 16), 'Add layer')),
-        layers.length ? null : h('div.empty-note', h('p', 'No layers yet. Add one: pick an asset class (Furniture, Vehicle…), places, purchases or a work layer such as tasks.')),
         SECTIONS.map(([sk, label]) => {
           const gs = [...groups].filter(([k]) => k.startsWith(`${sk}|`));
           if (!gs.length) return null;
@@ -330,19 +361,38 @@ export function layerPanel({ nav, title = 'Layers' }) {
             gs.map(([k, ls]) => groupSection(k, ls))];
         })));
   };
-  const groupSection = (gk, ls) => {
+  const groupSection = (gk, items) => {
     const g = gk.split('|').slice(1).join('|');
     const key = `g:${gk}`, open = !collapsed.has(key);
+    const ls = items.filter(x => !x.base), bases = items.filter(x => x.base).map(x => x.base);
     const n = ls.filter(l => M.isEnabled(l.key)).length;
     const gid = uid('grp');
-    const box = h('input', { type: 'checkbox', checked: n === ls.length, 'aria-label': `Show all ${g}`, onChange: e => M.setLayers(ls.map(l => l.key), e.target.checked) });
-    box.indeterminate = n > 0 && n < ls.length;
+    const box = h('input', { type: 'checkbox', checked: !bases.length && n === ls.length, 'aria-label': `Show all ${g}`, onChange: async e => {
+      M.setLayers(ls.map(l => l.key), e.target.checked);
+      if (e.target.checked) for (const b of bases) await makeBase(b);
+    } });
+    box.indeterminate = n > 0 && (n < ls.length || bases.length > 0);
     return h('section.layer-group',
       h('div.layer-class', box,
         h('button.group-toggle', { type: 'button', 'aria-expanded': String(open), 'aria-controls': gid,
           onClick: () => { if (open) collapsed.add(key); else collapsed.delete(key); saveCollapsed(); draw(); } },
-          h('span.group-name', g), h('span.group-n', `${n}/${ls.length}`), icon(open ? 'down' : 'right', 16))),
-      h('div.group-list', { id: gid, hidden: !open }, ls.map(l => row(l))));
+          h('span.group-icon', icon(groupIcon(g), 16)), h('span.group-name', g), h('span.group-n', `${n}/${items.length}`), icon(open ? 'down' : 'right', 16))),
+      h('div.group-list', { id: gid, hidden: !open }, items.map(x => x.base ? baseRow(x.base) : row(x))));
+  };
+  // a base layer not made yet: ticking it saves it as a layer (map_sets) and turns it on
+  const makeBase = async b => {
+    try {
+      const key = await M.addLayer(kindFor(b.source), { name: b.title, source: b.source, where: b.where, style: b.color ? { color: b.color } : undefined });
+      if (key) M.setLayer(key, true);
+    } catch (err) { toast(`Could not add ${b.title}: ${err.message}`, { error: true }); draw(); }
+  };
+  const baseRow = b => {
+    const id = uid('base'), src = SOURCES[b.source];
+    return h('div.layer-row.base-row', { dataset: { base: b.id } },
+      h('input', { type: 'checkbox', id, onChange: e => { e.target.disabled = true; makeBase(b); } }),
+      h('label', { for: id }, src?.spatial ? M.symbolSwatch('circle', b.color || M.OTHER_COLOR, 16) : h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)),
+        h('span.layer-text', h('span.layer-name', b.title))),
+      h('span.layer-n'), h('span.lp-gap'), h('span.lp-gap'));   // keeps the columns of a made layer's row
   };
   const row = l => {
     const fc = M.layerData(l.key);
@@ -364,7 +414,6 @@ export function layerPanel({ nav, title = 'Layers' }) {
           if (!confirm(`Remove the layer "${l.title}"? Only the layer goes; the records stay.`)) return;
           try { await M.removeLayer(l.key); toast(`Removed ${l.title}`); } catch (e) { toast(e.message, { error: true }); }
         } }])),
-      l.style.by && M.isEnabled(l.key) && !open ? legend(l) : null,
       open ? editor(l, () => { editing = null; draw(); }) : null];
   };
   draw();

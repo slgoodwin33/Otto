@@ -3,7 +3,8 @@
 // source from sources.js + conditions + a style. Rows are read with the user's session and turned into
 // GeoJSON here in the browser (Personal Database stores plain lat/lng columns).
 import { BASEMAPS, DEFAULT_VIEW } from './config.js';
-import { select, insert, update, remove } from './api.js';
+import { select, selectAll, PAGE_ROWS, insert, update, remove } from './api.js';
+import { cacheGet, cachePut } from './cache.js';
 import { SOURCES, buildQuery, toFeatures, applyLayerSources } from './sources.js';
 import { debounce, toast } from './util.js';
 import { arcgisQueryBox } from './remote.js';
@@ -14,11 +15,11 @@ const LS_ON = 'otto.next.layersOn';
 const LS_BASEMAP = 'otto.next.basemap';
 const LS_VIEW = 'otto.next.view';
 
-// The 8 map layer colours and the selection yellow from css/tokens.css (--layer-1…8, --map-select): readable on light and dark basemaps.
+// The 8 map layer colours and the selection colour from css/tokens.css (--layer-1…8, --map-select = his accent since Dec 27): readable on light and dark basemaps.
 export const PALETTE = tokens(...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `--layer-${i}`));
 export const PALETTE_NAMES = ['Blue', 'Red', 'Teal', 'Orange', 'Purple', 'Magenta', 'Ochre', 'Olive'];
 export const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross', 'plane'];
-export const SELECT_COLOR = token('--map-select');   // selection is yellow, never a layer colour
+export const SELECT_COLOR = token('--map-select');   // selection is his accent colour (read again when drawn: the accent can change)
 
 let map = null;
 let catalog = [];                 // layers (map_sets rows of kind layer / work_layer, read into objects)
@@ -37,7 +38,7 @@ const viewListeners = new Set();
 export function onFeatureClick(fn) { featureHandler = fn; }
 export function onLayersChange(fn) { changeListeners.add(fn); return () => changeListeners.delete(fn); }
 export function onViewChange(fn) { viewListeners.add(fn); return () => viewListeners.delete(fn); }
-const emit = () => changeListeners.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
+const emit = () => (map && styleReady && drawStacks(), changeListeners).forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
 
 export function getMap() { return map; }
 // Run fn now if the style is ready, and again after every basemap change (the car layer uses this)
@@ -423,8 +424,9 @@ function addAll() {
     map.addLayer({ id: 'highlight-fill', type: 'fill', source: 'highlight', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': SELECT_COLOR, 'fill-opacity': 0.25 } });
     map.addLayer({ id: 'highlight-line', type: 'line', source: 'highlight', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': SELECT_COLOR, 'line-width': 4 } });
     map.addLayer({ id: 'highlight-point', type: 'circle', source: 'highlight', filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-radius': 14, 'circle-color': token('--map-select-glow'), 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
+      paint: { 'circle-radius': 14, 'circle-color': SELECT_COLOR, 'circle-opacity': 0.18, 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
   }
+  addFocusLayers();
   for (const key of enabled) if (!data.has(key)) loadLayer(key);
 }
 
@@ -528,7 +530,8 @@ export async function loadLayer(key) {
     if (src.remote) return await loadRemote(key, l, src, ctl);
     if (src.parcels) findParcels(key);   // new visits' parcels, looked up in the background; the layer reloads when some are found
     const extra = src.live ? viewFilter() : {};   // live layers (planes): only what's in view
-    const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra }), { signal: ctl.signal });
+    const q = buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra });
+    const rows = await readRows(key, src, l, q, ctl.signal);
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
     fc.rows = rows || [];
     data.set(key, fc);
@@ -538,6 +541,30 @@ export async function loadLayer(key) {
     if (err.name !== 'AbortError') { console.warn('layer', key, err); data.set(key, { type: 'FeatureCollection', features: [], rows: [], error: err.message }); emit(); }
   }
 }
+
+// A layer's rows. Up to 1,000 in one request (the API's limit); more are read in pages. An imported GIS layer with no filter is
+// kept on the phone (js/cache.js) and downloaded again only when its row count or highest id change.
+async function readRows(key, src, l, q, signal) {
+  const big = Number(q.limit) > PAGE_ROWS;
+  if (!big) return (await select(src.table, q, { signal })).data;
+  if (!/(^|,)id\./.test(q.order || '')) q.order = q.order ? `${q.order},id.asc` : 'id.asc';   // pages need a fixed order
+  const progress = (n, total) => { if (total > PAGE_ROWS * 2) { loading.set(key, { n, total }); emit(); } };
+  const cacheable = src.gis && !(l.where || []).length;
+  let sig = null;
+  if (cacheable) {
+    const head = await select(src.table, { select: 'id', ...(src.fixed || {}), order: 'id.desc', limit: 1 }, { count: true, signal });
+    sig = `${head.total ?? 0}:${head.data?.[0]?.id ?? 0}:${q.select}`;
+    const hit = await cacheGet(`layer:${src.key}`);
+    if (hit?.sig === sig) return hit.rows;
+  }
+  try {
+    const { data } = await selectAll(src.table, q, { signal, onProgress: progress });
+    if (cacheable) cachePut(`layer:${src.key}`, { sig, rows: data, at: Date.now() });
+    return data;
+  } finally { if (loading.delete(key)) emit(); }
+}
+// big layers still downloading: key → { n, total } (the Layers panel shows it)
+export const loading = new Map();
 
 // Parcels I visit: look up the parcels of visits that have none (js/parcels.js), then draw again
 function findParcels(key) {
@@ -574,7 +601,95 @@ export function highlight(geometry) {   // one geometry, a list (attribute-table
   const src = map?.getSource('highlight');
   if (!src) return;
   const list = Array.isArray(geometry) ? geometry.filter(Boolean) : geometry ? [geometry] : [];
+  const acc = token('--map-select');
+  for (const [l, p] of [['highlight-fill', 'fill-color'], ['highlight-line', 'line-color'], ['highlight-point', 'circle-color'], ['highlight-point', 'circle-stroke-color']]) map.setPaintProperty(l, p, acc);
   src.setData({ type: 'FeatureCollection', features: list.map(g => ({ type: 'Feature', geometry: g, properties: {} })) });
+}
+
+// ───────────── the tapped feature (Samuel, Dec 27: "your accent color with a highlight on the feature that grows when
+// clicking and closes smoothly", like ArcGIS Pro) and stacked points ─────────────
+// focus: the feature the popup shows, drawn in its own layer's symbol colour with an accent ring; a ring pulses out on each
+// tap and the whole highlight fades out when it's cleared. stacks: a count bubble on points that share a spot.
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const empty = () => ({ type: 'FeatureCollection', features: [] });
+function addFocusLayers() {
+  if (!map.getSource('focus')) {
+    const acc = token('--map-select');
+    map.addSource('focus', { type: 'geojson', data: empty() });
+    map.addLayer({ id: 'focus-fill', type: 'fill', source: 'focus', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': acc, 'fill-opacity': 0.22 } });
+    map.addLayer({ id: 'focus-line', type: 'line', source: 'focus', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': acc, 'line-width': 3, 'line-opacity': 1 } });
+    map.addLayer({ id: 'focus-pulse', type: 'circle', source: 'focus', filter: ['==', ['geometry-type'], 'Point'],
+      paint: { 'circle-radius': 10, 'circle-color': acc, 'circle-opacity': 0, 'circle-pitch-alignment': 'map' } });
+    map.addLayer({ id: 'focus-point', type: 'circle', source: 'focus', filter: ['==', ['geometry-type'], 'Point'],
+      paint: { 'circle-radius': 9, 'circle-color': ['coalesce', ['get', 'color'], acc], 'circle-stroke-color': acc, 'circle-stroke-width': 3, 'circle-opacity': 1, 'circle-stroke-opacity': 1 } });
+  }
+  if (!map.getSource('stacks')) {
+    map.addSource('stacks', { type: 'geojson', data: empty() });
+    map.addLayer({ id: 'stacks-bubble', type: 'circle', source: 'stacks', paint: { 'circle-radius': 8, 'circle-color': token('--ink'), 'circle-stroke-color': token('--map-halo'),
+      'circle-stroke-width': 1.5, 'circle-translate': [10, -10], 'circle-translate-anchor': 'viewport' } });
+    map.addLayer({ id: 'stacks-count', type: 'symbol', source: 'stacks', layout: { 'text-field': ['to-string', ['get', 'n']], 'text-size': 10, 'text-font': ['Noto Sans Bold'],
+      'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': token('--surface'), 'text-translate': [10, -10], 'text-translate-anchor': 'viewport' } });
+  }
+  drawStacks();
+}
+let anim = 0;
+const animate = (ms, step, done) => {
+  const id = ++anim, t0 = performance.now();
+  if (reduced()) { step(1); done?.(); return; }
+  // a frame can carry a time just before the start: t is kept between 0 and 1
+  const tick = now => { if (id !== anim || !map) return; const t = Math.max(0, Math.min(1, (now - t0) / ms)); step(t); if (t < 1) requestAnimationFrame(tick); else done?.(); };
+  requestAnimationFrame(tick);
+};
+const ease = t => 1 - (1 - t) ** 3;
+// show one feature: geometry + the colour its layer draws it in (the symbol follows the popup's arrows)
+export function focusFeature(geometry, { color } = {}) {
+  const src = map?.getSource('focus');
+  if (!src) return;
+  if (!geometry) {   // fade out smoothly
+    const was = { fill: 0.22 };
+    return animate(220, t => {
+      const o = 1 - ease(t);
+      map.setPaintProperty('focus-fill', 'fill-opacity', was.fill * o); map.setPaintProperty('focus-line', 'line-opacity', o);
+      map.setPaintProperty('focus-point', 'circle-opacity', o); map.setPaintProperty('focus-point', 'circle-stroke-opacity', o);
+      map.setPaintProperty('focus-point', 'circle-radius', 9 * (1 - 0.4 * ease(t)));
+    }, () => src.setData(empty()));
+  }
+  const acc = token('--map-select');
+  for (const [l, p] of [['focus-fill', 'fill-color'], ['focus-line', 'line-color'], ['focus-pulse', 'circle-color'], ['focus-point', 'circle-stroke-color']]) map.setPaintProperty(l, p, acc);
+  src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry, properties: color ? { color } : {} }] });
+  map.setPaintProperty('focus-fill', 'fill-opacity', 0.22); map.setPaintProperty('focus-line', 'line-opacity', 1);
+  map.setPaintProperty('focus-point', 'circle-opacity', 1); map.setPaintProperty('focus-point', 'circle-stroke-opacity', 1);
+  // the tap: the symbol grows quickly and settles, a ring spreads out and fades; a shape's outline swells and settles
+  animate(420, t => {
+    const e = ease(t), pop = t < 0.35 ? 1 + 0.45 * (t / 0.35) : 1.45 - 0.45 * ease((t - 0.35) / 0.65);
+    map.setPaintProperty('focus-point', 'circle-radius', 9 * pop);
+    map.setPaintProperty('focus-pulse', 'circle-radius', 10 + 22 * e); map.setPaintProperty('focus-pulse', 'circle-opacity', 0.45 * (1 - e));
+    map.setPaintProperty('focus-line', 'line-width', 3 + 4 * (1 - e) * (t < 0.2 ? t / 0.2 : 1));
+  });
+}
+// the hit the popup shows → its feature and colour
+export function focusHit(hit) {
+  if (!hit) return focusFeature(null);
+  const l = getLayer(hit.layerKey);
+  const f = data.get(hit.layerKey)?.features?.find(x => String(x.id) === String(hit.id) || String(x.properties?.id) === String(hit.id));
+  if (!f?.geometry) return;
+  const col = l?.style?.by ? null : l?.style?.color;
+  focusFeature(f.geometry, { color: col || f.properties?.color });
+}
+// points of the layers that are on that share a spot (about a metre): a bubble with how many
+function drawStacks() {
+  const src = map?.getSource('stacks');
+  if (!src) return;
+  const spots = new Map();
+  for (const l of catalog) {
+    if (!enabled.has(l.key)) continue;
+    for (const f of data.get(l.key)?.features || []) {
+      if (f.geometry?.type !== 'Point') continue;
+      const [x, y] = f.geometry.coordinates, k = `${x.toFixed(5)},${y.toFixed(5)}`;
+      const s = spots.get(k); if (s) s.n++; else spots.set(k, { n: 1, c: [x, y] });
+    }
+  }
+  src.setData({ type: 'FeatureCollection', features: [...spots.values()].filter(s => s.n > 1).map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: s.c }, properties: { n: s.n } })) });
 }
 export function fitGeometries(list) {   // zoom to several geometries (attribute table › Zoom to selected)
   if (!map) return false;

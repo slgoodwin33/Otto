@@ -86,7 +86,8 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
   <div id="map" class="map" aria-label="Map" role="region"></div>
 
   <div id="mapSearch" class="map-search" role="search" aria-label="Search the map"></div>
-  <div id="sideRail" class="side-rail" role="group" aria-label="Panels and map tools"></div>
+  <div id="sideRail" class="side-rail" role="group" aria-label="Panels"></div>
+  <div id="mapTools" class="map-tools" role="group" aria-label="Map tools"></div>
   <aside id="layersPanel" class="page-panel layers-panel" aria-label="Layers" hidden>
     <div id="layersBody" class="page-body" tabindex="0" aria-label="Layers"></div>
   </aside>
@@ -99,6 +100,7 @@ try { const t = localStorage.getItem('otto.next.theme'), a = localStorage.getIte
   <aside id="chatPanel" class="chat-panel" aria-label="Ask Otto" hidden></aside>
 
   <div id="basemapPanel" class="basemap-panel" role="dialog" aria-labelledby="basemapTitle" hidden></div>
+  <div id="legendPanel" class="basemap-panel legend-panel" role="dialog" aria-labelledby="legendTitle" hidden></div>
 
   <section id="attrTable" class="attr-table" aria-label="Attribute table" hidden></section>
 </main>

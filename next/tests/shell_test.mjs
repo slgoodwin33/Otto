@@ -72,7 +72,7 @@ try {
   await shot('02-map');
 
   // Basemaps chooser
-  await page.click('#sideRail [aria-controls=basemapPanel]');
+  await page.click('#mapTools [aria-controls=basemapPanel]');
   await page.waitForSelector('#basemapPanel:not([hidden]) .bm-opt');
   ok((await page.$$eval('.bm-opt .bm-name', n => n.map(x => x.textContent))).join(',') === 'Dark gray,Light gray,Streets,Imagery', 'four basemaps');
   await scan('basemaps');
@@ -80,7 +80,7 @@ try {
   ok((await page.getAttribute('.bm-opt:has-text("Light gray")', 'aria-checked')) === 'true', 'picking a basemap marks it');
   await page.keyboard.press('Escape');
   ok(await page.isHidden('#basemapPanel'), 'Escape closes Basemaps');
-  await page.click('#sideRail [aria-controls=basemapPanel]');
+  await page.click('#mapTools [aria-controls=basemapPanel]');
   await page.click('.bm-opt:has-text("Dark gray")');
   await page.keyboard.press('Escape');
 

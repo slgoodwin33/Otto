@@ -146,6 +146,7 @@ export const fixtures = {
 let nextId = 100;
 
 // PostgREST filters the app uses, on fixture rows (dotted keys read embedded rows; a missing embed fails the test, like !inner).
+export const MAX_ROWS = 1000;   // Supabase returns at most this many rows per request
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'or', 'and']);
 const dig = (o, k) => k.split('.').reduce((a, x) => (a == null ? undefined : a[x]), o);
 const like = (v, pat) => new RegExp('^' + pat.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i').test(String(v ?? ''));
@@ -306,7 +307,7 @@ async function fakeSupabase(route) {
       return json({ code: 'PGRST201', message: "Could not embed because more than one relationship was found for 'todos' and 'projects'" }, 300);
     let rows = filterRows(fixtures[table], query);
     const total = rows.length;
-    const off = Number(query.offset || 0), lim = Number(query.limit || 1000);
+    const off = Number(query.offset || 0), lim = Math.min(Number(query.limit || 1000), MAX_ROWS);   // like Supabase's API max rows
     const page = applyAliases(rows.slice(off, off + lim), query.select);
     return json(page, 200, { 'content-range': `${off}-${off + page.length - 1}/${total}` });
   }

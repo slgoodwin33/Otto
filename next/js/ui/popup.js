@@ -5,6 +5,7 @@ import { select } from '../api.js';
 import { ENTITIES } from '../modules.js';
 import { recordFields, titleFor } from './record.js';
 import { openViewer } from './viewer3d.js';
+import { focusHit, focusFeature } from '../map.js';
 
 let popup = null;
 const MAX_FIELDS = 12;
@@ -42,13 +43,14 @@ export function showPopup(map, hits, lngLat, openRecord) {
     .setLngLat(lngLat).setDOMContent(box).addTo(map);
   p.getElement()?.querySelector('.maplibregl-popup-close-button')?.setAttribute('aria-label', 'Close');
   popup = p;
-  p.on('close', () => { if (popup === p) popup = null; });
+  p.on('close', () => { if (popup === p) { popup = null; focusFeature(null); } });   // the highlight fades out with the popup
   const fit = () => requestAnimationFrame(() => { if (popup === p) keepInView(map, p.getElement()); });
   setTimeout(fit, 320);   // after the phone sheet drops to its peek size
   let seq = 0;
   const show = async (focusSel) => {
     const mine = ++seq;
     const hit = list[i];
+    focusHit(hit);   // the tapped feature in the accent colour; paging changes the symbol to this one's
     const meta = ENTITIES[hit.entity];
     const titleId = `pop-${hit.entity}-${hit.id}`;
     const fieldsEl = h('dl.pop-fields', h('dt.sr-only', 'Status'), h('dd.muted', 'Loading…'));
