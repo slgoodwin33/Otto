@@ -20,7 +20,7 @@
 
 export const SIDE = { asset_vehicles: 'vehicle', asset_electronics: 'electronics', asset_instruments: 'instrument', asset_clothing: 'clothing' };
 export const TABLES = { asset: 'assets', task: 'todos', ...Object.fromEntries(Object.entries(SIDE).map(([t, k]) => [k, t])) };
-export const TYPES = ['text', 'note', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'url', 'email', 'phone', 'list', 'records', 'photo', 'location'];
+export const TYPES = ['text', 'note', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'url', 'email', 'phone', 'list', 'records', 'photo', 'location', 'record', 'calc'];
 
 const F = (path, label, type = 'text', unit = null, extra = {}) => ({ path, label, type, unit, ...extra });
 const S = (k) => `vehicle.specs.${k}`;
@@ -162,7 +162,7 @@ export const activityLayout = (name, stored) => stored || ACTIVITIES.find(a => a
 // ───── Fields (Dec 26, table `fields`): each field is defined once, keyed by where its value is stored (its path).
 // A stored layout names fields by path, plus a label only where it captions one differently in context. resolveLayout()
 // fills in label, type, unit, digits and choices: from `fields` (setFieldDefs), else from these code layouts, else the path.
-const FIELD_PROPS = ['type', 'unit', 'digits', 'values', 'cols'];
+const FIELD_PROPS = ['type', 'unit', 'digits', 'values', 'cols', 'target', 'formula'];
 const CODE_FIELDS = new Map();
 for (const l of [...new Set(Object.values(CLASS_LAYOUTS)), ...ACTIVITIES.map(a => a.layout)])
   for (const s of l.sections) for (const f of s.fields) if (!CODE_FIELDS.has(f.path)) CODE_FIELDS.set(f.path, f);
@@ -170,7 +170,7 @@ let FIELD_DEFS = new Map();
 // rows of `fields` (key, label, type, unit, digits, options) → the registry
 export function setFieldDefs(rows) {
   FIELD_DEFS = new Map((rows || []).map(r => [r.key, { path: r.key, label: r.label, type: r.type || 'text', unit: r.unit ?? undefined,
-    digits: r.digits ?? undefined, values: r.options?.values, cols: r.options?.cols, hidden: !!r.hidden }]));
+    digits: r.digits ?? undefined, values: r.options?.values, cols: r.options?.cols, target: r.options?.target, formula: r.options?.formula, hidden: !!r.hidden }]));
 }
 export const storedFieldDef = path => FIELD_DEFS.get(path) || null;   // in the `fields` table
 export const fieldDef = path => FIELD_DEFS.get(path) || CODE_FIELDS.get(path) || null;

@@ -5,6 +5,29 @@ import { h, clear, humanize, toast, icon, money } from '../util.js';
 import { update, insert, select, downloadBlob, uploadFile } from '../api.js';
 import { shrink } from '../image.js';
 import { TABLES, resolveLayout, setFieldDefs } from '../layouts.js';
+import { ENTITIES, routeFor } from '../modules.js';
+import { evaluate } from '../calc.js';
+
+// Linked-record fields (type record) hold the id of another record; options.target says which kind. These kinds can be linked to:
+export const LINKABLE = ['asset', 'person', 'place', 'project', 'task', 'document', 'trip', 'account', 'card', 'subscription', 'recipe', 'food', 'course', 'zone', 'listing'];
+const titleCols = e => [...new Set(['id', e.title, e.fallbackTitle].filter(Boolean))].join(',');
+const titleOfRow = (e, r) => String(r[e.title] ?? (e.fallbackTitle ? r[e.fallbackTitle] : null) ?? `#${r.id}`).replace(/_/g, ' ');
+const choices = new Map();   // target → Promise of [{ id, title }] (read once per panel load)
+export function linkChoices(target, force = false) {
+  const e = ENTITIES[target];
+  if (!e) return Promise.resolve([]);
+  if (!choices.has(target) || force) choices.set(target, select(e.table, { select: titleCols(e), order: `${e.title}.asc`, limit: 1000 })
+    .then(({ data }) => (data || []).map(r => ({ id: r.id, title: titleOfRow(e, r) }))).catch(err => { choices.delete(target); throw err; }));
+  return choices.get(target);
+}
+function linkShown(f, v) {
+  const e = ENTITIES[f.target], href = e ? routeFor(f.target, v) : null;
+  const el = href ? h('a.lv-rec', { href }, `${e.label || humanize(f.target)} #${v}`) : h('span', String(v));
+  if (e) linkChoices(f.target).then(list => { const r = list.find(x => String(x.id) === String(v)); el.textContent = r ? r.title : `${e.label || humanize(f.target)} #${v} (not found)`; }).catch(() => {});
+  return el;
+}
+// a calculated field: worked out from the record's other fields each time it is shown, never stored
+export const calcValue = (f, ctx) => (f.formula && ctx ? evaluate(f.formula, k => read(ctx, k)) : null);
 
 // The field definitions (table `fields`), read once; without it (offline, or before the table existed) the code layouts stand in.
 let fieldsLoad = null;
@@ -37,8 +60,10 @@ export function parseLoc(raw) {
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
 }
 
-function shown(f, v) {
+function shown(f, v, ctx) {
+  if (f.type === 'calc') { v = calcValue(f, ctx); if (v != null && f.digits == null) v = Math.round(v * 100) / 100; }
   if (empty(v)) return h('span.lv-empty', '—');
+  if (f.type === 'record') return linkShown(f, v);
   if (f.type === 'photo') return typeof v === 'string' ? thumb(v, f.label) : h('span.lv-empty', '—');
   if (f.type === 'location') return isLoc(v) ? fmtLoc(v) : String(v);
   if (f.type === 'bool') return v ? 'Yes' : 'No';
@@ -48,7 +73,7 @@ function shown(f, v) {
   if (f.type === 'date') { const d = new Date(`${v}T12:00:00`); return isNaN(d) ? String(v) : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
   if (f.type === 'list') return h('ul.lv-list', v.map(x => h('li', String(x))));
   if (f.type === 'records') return h('ul.lv-records', v.map(r => h('li', (f.cols || []).map(([k, l], i) => r[k] == null ? null : h(i ? 'span.lv-sub' : 'strong', i ? `${l}: ${r[k]}` : String(r[k]))))));
-  const n = (f.type === 'int' || f.type === 'num') && typeof v === 'number'
+  const n = (f.type === 'int' || f.type === 'num' || f.type === 'calc') && typeof v === 'number'
     ? (f.digits != null ? v.toLocaleString(undefined, { minimumFractionDigits: f.digits, maximumFractionDigits: Math.max(2, f.digits) }) : NUM.format(v)) : String(v);
   return f.unit ? `${n} ${f.unit}` : n;
 }
@@ -56,6 +81,15 @@ function shown(f, v) {
 // one input per field type; records and lists are edited one per line
 const SEP = ' · ';
 function input(f, v, id) {
+  if (f.type === 'record') {
+    const sel = h('select', { id }, h('option', { value: '' }, '—'), v != null && v !== '' ? h('option', { value: String(v), selected: true }, `#${v}`) : null);
+    linkChoices(f.target).then(list => {
+      const keep = sel.value;
+      clear(sel, h('option', { value: '' }, '—'), list.map(r => h('option', { value: String(r.id), selected: String(r.id) === keep }, r.title)));
+      if (keep && !list.some(r => String(r.id) === keep)) sel.append(h('option', { value: keep, selected: true }, `#${keep} (not found)`));
+    }).catch(() => {});
+    return sel;
+  }
   if (f.type === 'choice') return h('select', { id }, [h('option', { value: '' }, '—'),
     ...[...new Set([...(f.values || []), ...(v != null && v !== '' ? [String(v)] : [])])].map(k => h('option', { value: k, selected: String(v ?? '') === k }, humanize(k.replace(/_/g, ' '))))]);
   if (f.type === 'bool') return h('select', { id }, [['', '—'], ['true', 'Yes'], ['false', 'No']].map(([k, l]) => h('option', { value: k, selected: String(v ?? '') === k }, l)));
@@ -73,6 +107,7 @@ function input(f, v, id) {
     inputmode: num ? 'decimal' : null, value: shownV, autocomplete: 'off' });
 }
 function parse(f, el, old) {
+  if (f.type === 'record') { const x = el.value; return x === '' ? null : /^\d+$/.test(x) ? Number(x) : x; }
   if (f.type === 'photo') return old;   // photos change with their own button, never by typing
   const raw = el.value.trim();
   if (f.type === 'bool') return raw === '' ? null : raw === 'true';
@@ -218,6 +253,9 @@ export function editableValue(f, ctx, opts = {}) {
   const go = () => MULTI.has(f.type) && opts.openForm ? opts.openForm() : editInPlace(dd, f, ctx, { ...opts, done: saved => { draw(); if (saved) opts.onSaved?.(); } });
   const draw = () => {
     const v = read(ctx, f.path);
+    if (f.type === 'calc') return clear(dd, h('span.lv-calc', { title: `Worked out: ${f.formula || 'no formula yet'}` }, shown(f, v, ctx)));
+    if (f.type === 'record' && !empty(v)) return clear(dd, h('span.lv-link', shown(f, v),
+      h('button.icon-btn.sm', { type: 'button', 'aria-label': `Change ${f.label}`, title: 'Change', onClick: go }, icon('edit', 14))));
     if (f.type === 'photo') return clear(dd, photoField(f, ctx, v, () => { draw(); opts.onSaved?.(); }, opts.tables));
     if (f.type === 'location') return clear(dd, h('span.lv-loc',
       h('button.lv-value', { type: 'button', 'aria-label': `${f.label}: edit`, title: 'Tap to edit', onClick: go }, shown(f, v)),
@@ -248,7 +286,7 @@ export function layoutView(stored, ctx, { onSaved, preview = false } = {}) {
     const view = () => clear(box,
       h('div.lv-head', h('h3', s.title), preview ? null : s.readonly ? h('span.lv-note', 'From its record') :
         h('button.btn.ghost.sm', { type: 'button', 'aria-label': `Edit ${s.title}`, onClick: edit }, icon('edit', 14), 'Edit')),
-      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), s.readonly || preview ? h('dd', shown(f, read(ctx, f.path)))
+      h('dl.fields', s.fields.flatMap(f => [h('dt', f.label), s.readonly || preview ? h('dd', shown(f, read(ctx, f.path), ctx))
         : editableValue(f, ctx, { openForm: edit, onSaved: () => onSaved?.() })])));
     const edit = () => {
       const n = ++seq, els = {}, msg = h('p.form-msg', { role: 'alert' });
@@ -257,7 +295,7 @@ export function layoutView(stored, ctx, { onSaved, preview = false } = {}) {
         e.preventDefault();
         try {
           const changes = [];
-          for (const f of s.fields) { const old = read(ctx, f.path), v = parse(f, els[f.path], old); if (JSON.stringify(v ?? null) !== JSON.stringify(old ?? null)) changes.push([f.path, v]); }
+          for (const f of s.fields) { if (f.type === 'calc' || f.type === 'photo') continue; const old = read(ctx, f.path), v = parse(f, els[f.path], old); if (JSON.stringify(v ?? null) !== JSON.stringify(old ?? null)) changes.push([f.path, v]); }
           if (!changes.length) return view();
           const p = await saveChanges(ctx, changes);
           toast(`${s.title} saved`); view(); onSaved?.(p);
@@ -266,6 +304,7 @@ export function layoutView(stored, ctx, { onSaved, preview = false } = {}) {
         h('div.lv-head', h('h3', s.title)),
         missing ? h('p.muted', 'This vehicle has no vehicle record yet, so these fields can’t be saved.') : null,
         h('div.form-grid', s.fields.map(f => {
+          if (f.type === 'calc') return h('div.form-field', h('span.form-label', f.label), h('span.lv-calc', shown(f, null, ctx)), h('span.form-hint', 'Worked out from other fields'));
           const id = `lv${n}-${f.path.replace(/\W/g, '-')}`;
           els[f.path] = input(f, read(ctx, f.path), id);
           const hint = f.type === 'records' ? `One per line: ${(f.cols || []).map(c => c[1]).join(SEP)}` : f.type === 'list' ? 'One per line'

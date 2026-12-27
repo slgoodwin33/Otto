@@ -3,14 +3,17 @@
 // Tap a field to change its label, type, unit, choices or help, or hide it. Add a field: it gets a key from where it is
 // stored (the class's side table, the asset's own attributes, or the task's details). Nothing is ever deleted: a field with
 // data says how many records hold a value, and hiding is how a field goes away (the values stay).
-import { h, clear, toast, icon } from '../util.js';
+import { h, clear, toast, icon, humanize } from '../util.js';
 import { select, insert, update, countRows } from '../api.js';
 import { TYPES, SIDE, TABLES } from '../layouts.js';
-import { loadFieldDefs } from './layout-view.js';
+import { loadFieldDefs, LINKABLE } from './layout-view.js';
+import { ENTITIES } from '../modules.js';
+import { compile, CALC_FUNCTIONS } from '../calc.js';
 import { typesSection } from './admin-types.js';
 
 const TYPE_LABEL = { text: 'Text', note: 'Note (several lines)', int: 'Whole number', num: 'Number', year: 'Year', date: 'Date', bool: 'Yes / no',
-  choice: 'Choice', usd: 'Dollars', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone', list: 'List', records: 'Rows', photo: 'Photo', location: 'Location (on the map)' };
+  choice: 'Choice', usd: 'Dollars', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone', list: 'List', records: 'Rows', photo: 'Photo', location: 'Location (on the map)',
+  record: 'Linked record', calc: 'Calculated' };
 export const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s]/g, '').trim().replace(/\s+/g, '_').replace(/^(\d)/, '_$1').slice(0, 48);
 
 // Where a new field of this scope stores its value
@@ -69,7 +72,22 @@ export function structurePage() {
       const help = h('input', { id: `${id}-help`, value: f.help ?? '', placeholder: 'A short hint shown with the field' });
       const hidden = h('input', { id: `${id}-hidden`, type: 'checkbox', checked: !!f.hidden });
       const choiceBox = h('div.form-field', h('label', { for: values.id }, 'Choices'), values);
-      const sync = () => { choiceBox.hidden = type.value !== 'choice'; };
+      // a linked record: which kind it links to; a calculated field: its formula, checked as it's typed
+      const target = h('select', { id: `${id}-target` }, h('option', { value: '' }, 'Choose…'),
+        LINKABLE.map(k => h('option', { value: k, selected: f.options?.target === k }, ENTITIES[k]?.label || humanize(k))));
+      const targetBox = h('div.form-field', h('label', { for: target.id }, 'Links to'), target);
+      const formula = h('input.code', { id: `${id}-formula`, value: f.options?.formula ?? '', spellcheck: false, placeholder: '{asset.estimated_value} - {asset.purchase_price}' });
+      const fHint = h('span.form-hint', { id: `${id}-formula-hint` });
+      const checkFormula = () => {
+        if (!formula.value.trim()) { fHint.textContent = `Name fields by their key in braces. Functions: ${CALC_FUNCTIONS.join(', ')}.`; return null; }
+        try { const c = compile(formula.value); const unknown = c.refs.filter(k => !fields.some(x => x.key === k) && !/^(asset|task|vehicle|electronics|instrument|clothing)\.[a-z_]+$/.test(k));
+          fHint.textContent = unknown.length ? `Not a field in Structure: ${unknown.join(', ')} (it shows — until it is)` : `Uses ${c.refs.length ? c.refs.join(', ') : 'no fields'}. Never stored: worked out each time.`; return null; }
+        catch (err) { fHint.textContent = err.message; return err.message; }
+      };
+      formula.setAttribute('aria-describedby', fHint.id);
+      formula.addEventListener('input', checkFormula); checkFormula();
+      const formulaBox = h('div.form-field.wide', h('label', { for: formula.id }, 'Formula'), formula, fHint);
+      const sync = () => { choiceBox.hidden = type.value !== 'choice'; targetBox.hidden = type.value !== 'record'; formulaBox.hidden = type.value !== 'calc'; };
       type.addEventListener('change', sync); sync();
       let inUse = 0;
       const cf = countFilter(f.key);
@@ -83,6 +101,9 @@ export function structurePage() {
         if (!patch.label) { msg.textContent = 'A field needs a label.'; return label.focus(); }
         if (patch.type === 'choice' && !patch.options.values.length) { msg.textContent = 'A choice needs at least one value.'; return values.focus(); }
         if (patch.options.values === undefined) delete patch.options.values;
+        delete patch.options.target; delete patch.options.formula;
+        if (patch.type === 'record') { if (!target.value) { msg.textContent = 'Choose what kind of record it links to.'; return target.focus(); } patch.options.target = target.value; }
+        if (patch.type === 'calc') { const bad = formula.value.trim() ? checkFormula() : 'A calculated field needs a formula.'; if (bad) { msg.textContent = bad; return formula.focus(); } patch.options.formula = formula.value.trim(); }
         if (patch.type !== f.type && inUse && !confirm(`${inUse} record${inUse === 1 ? '' : 's'} already hold a value for ${f.label}. Changing its type from ${TYPE_LABEL[f.type]} to ${TYPE_LABEL[patch.type]} doesn't convert them. Change it?`)) return;
         try {
           await update('fields', f.id, { ...patch, updated_at: new Date().toISOString() });
@@ -92,7 +113,7 @@ export function structurePage() {
         h('div.st-edit-head', h('code.st-key', f.key), h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close without saving', onClick: shut }, icon('close', 16))),
         h('div.form-field', h('label', { for: label.id }, 'Label'), label),
         h('div.form-grid', h('div.form-field', h('label', { for: type.id }, 'Type'), type), h('div.form-field', h('label', { for: unit.id }, 'Unit'), unit)),
-        choiceBox,
+        choiceBox, targetBox, formulaBox,
         h('div.form-field', h('label', { for: help.id }, 'Help'), help),
         h('label.check', hidden, ' Hidden (its values stay; it stops showing in panels)'),
         used, msg,

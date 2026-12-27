@@ -55,7 +55,13 @@ a { color: var(--accent); }
 .attr-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .attr-head select { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-md); min-height: 36px; padding: 0 var(--space-3); }
 .attr-body { overflow: auto; flex: 1; }
-.me-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--info); border: 2px solid var(--map-halo); }
+.me-marker { position: relative; width: var(--me-dot-size); height: var(--me-dot-size); }
+.me-dot { position: absolute; inset: 0; border-radius: 50%; background: var(--info); border: 2px solid var(--map-halo); }
+/* the heading cone: points up (north) and the marker is turned to the heading; hidden until a heading is known */
+.me-cone { position: absolute; left: 50%; bottom: 50%; width: var(--me-cone-size); height: var(--me-cone-size); transform: translateX(-50%);
+  clip-path: polygon(50% 100%, 12% 0, 88% 0); background: radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--info) 55%, transparent), transparent 72%);
+  opacity: 0; transition: opacity var(--duration-normal) ease; pointer-events: none; }
+.me-marker.has-heading .me-cone { opacity: 1; }
 
 /* MapLibre chrome on the dark theme */
 .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--glass) !important; color: var(--muted); }
@@ -906,6 +912,7 @@ a.wi-title:hover { text-decoration: underline; }
 dd.saving { opacity: .6; }
 .lv-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .lv-link a { overflow-wrap: anywhere; }
+.lv-calc { font-variant-numeric: tabular-nums; }   /* a calculated field: worked out, not tapped to edit */
 /* the compass (map turned): its needle points north */
 .rail-compass { width: calc(var(--rail-w) - 8px); }
 .rail-compass svg { transform: rotate(var(--bearing, 0deg)); }

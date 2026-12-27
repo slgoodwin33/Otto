@@ -293,7 +293,9 @@
   --text-live: clamp(48px, 18cqw, 110px); --text-live-full: min(19cqw, 24vh); --text-live-full-tall: min(30cqw, 24vh); --text-live-tile-full: clamp(28px, min(5cqw, 9vh), 64px);
   /* component: the asset photo at the top of the record panel (js/ui/record.js): shown whole, up to this tall */
   --record-hero-max-h: min(45vh, 440px); --record-hero-empty-h: 96px;
-  --field-photo-max-h: 180px;   /* a photo field in the side panel: the whole picture, up to this tall */
+  --field-photo-max-h: 180px;
+  --me-dot-size: 18px;      /* the blue dot on the map (with its border) */
+  --me-cone-size: 64px;     /* how far its heading cone reaches */   /* a photo field in the side panel: the whole picture, up to this tall */
   /* browser bar colour (meta theme-color) */
   --chrome-light: var(--grey-l-0); --chrome-dark: var(--grey-d-100);
 }

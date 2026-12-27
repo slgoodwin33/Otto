@@ -92,6 +92,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/remote.js` | Outside-service layers (ArcGIS REST features / tiles, XYZ, WMS) and ArcGIS queries by box. Test: `tests/remote_layers_test.mjs`. |
 | `js/zip.js`, `vendor/shp.esm.min.js` | Zip writer for Export everything; shapefile reader (shpjs, MIT) for Import. Tests: `tests/gis_import_test.mjs` (fixture `tests/fixtures/zz_hydrants_stateplane.zip`). |
 | `js/ui/admin-types.js` | Structure › classes, groups and types. Test: `tests/structure_test.mjs`. |
+| `js/calc.js` | Calculated fields: a small formula parser (no eval): `{field.key}`, + − × ÷ ^, round / abs / min / max / days_since / years_since / days_between; a missing value gives — . Test: `tests/linked_calc_test.mjs` (also linked-record fields and the heading cone). |
 | `js/image.js` | `shrink` a photo to a 1600 px JPEG (asset photo, photo fields). Test: `tests/field_types_test.mjs`. |
 | `js/ui/admin-layouts.js` | Admin › Layouts: drag-to-arrange editor with a live preview, JSON for typing. Test: `tests/layout_test.mjs`. |
 | `js/ui/admin-structure.js`, `js/ui/admin-layers.js`, `js/ui/admin-gis.js`, `js/settings.js` | Admin › Structure (table `fields`), Admin › Layers (table `layer_sources`, export), GIS file import as a layer (`gis_features`), settings that follow you (`app_settings`). Tests: `tests/structure_test.mjs`, `tests/admin_layers_test.mjs`, `tests/gis_import_test.mjs`, `tests/settings_key_test.mjs`. |
