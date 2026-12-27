@@ -20,9 +20,10 @@ const scan = async name => { const v = await axe(page); if (v) ok(v.length === 0
 const VISIT = { lat: 42.55612, lon: -70.87734 };
 const lot = (x0, x1) => ({ type: 'Polygon', coordinates: [[[x0, 42.5558], [x1, 42.5558], [x1, 42.5565], [x0, 42.5565], [x0, 42.5558]]] });
 const FEATS = [
-  { type: 'Feature', geometry: lot(-70.8778, -70.8770), properties: { OBJECTID: 7, LOC_ID: 'ZZ_F_1', SITE_ADDR: 'ZZ 10 ELM ST', CITY: 'ZZ BEVERLY', USE_CODE: '101', LOT_SIZE: 0.21, OWNER1: 'ZZ SOMEONE ELSE', OWN_ADDR: 'ZZ 1 PRIVATE WAY' } },
+  { type: 'Feature', geometry: lot(-70.8778, -70.8770), properties: { OBJECTID: 7, LOC_ID: 'ZZ_F_1', SITE_ADDR: 'ZZ 10 ELM ST', CITY: 'ZZ BEVERLY', USE_CODE: '101', LOT_SIZE: 9147.6, LOT_UNITS: 'S', OWNER1: 'ZZ SOMEONE ELSE', OWN_ADDR: 'ZZ 1 PRIVATE WAY' } },
   { type: 'Feature', geometry: lot(-70.8770, -70.8762), properties: { OBJECTID: 8, LOC_ID: 'ZZ_F_2', SITE_ADDR: 'ZZ 12 ELM ST', CITY: 'ZZ BEVERLY', USE_CODE: '101', LOT_SIZE: 0.19, OWNER1: 'ZZ NEIGHBOUR' } }];
 const asked = [];
+let down = false;   // the service failing (first call)
 const offered = async () => {
   await page.goto('http://localhost:8765/index.html#/map/layers'); await page.reload();
   await page.waitForSelector('#sideRail .rail-btn');
@@ -31,7 +32,9 @@ const offered = async () => {
   return page.$$eval('.ap-sec', s => s.map(x => x.querySelector('h3').textContent + ':' + [...x.querySelectorAll('.ap-name')].map(n => n.textContent).join('|')));
 };
 await context.route('https://services1.arcgis.com/**', r => {
-  const u = new URL(r.request().url()); asked.push(u);
+  const u = new URL(r.request().url());
+  if (down) return r.fulfill({ status: 503 });
+  asked.push(u);
   if (u.pathname.endsWith('/FeatureServer')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [{ id: 0, name: 'ZZ Points' }, { id: 1, name: 'L3_TAXPAR_POLY' }] }) });
   if (u.pathname.endsWith('/FeatureServer/1')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'L3_TAXPAR_POLY', geometryType: 'esriGeometryPolygon' }) });
   if (u.pathname.endsWith('/FeatureServer/0')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'ZZ Points', geometryType: 'esriGeometryPoint' }) });
@@ -56,6 +59,13 @@ try {
 
   await page.goto('http://localhost:8765/index.html#/admin/layers');
   await page.waitForSelector('.ls-row');
+  // the service down: nothing stored, and the square isn't marked as tried
+  down = true;
+  const r0 = await page.evaluate(async () => { localStorage.removeItem('otto.parcels.cells'); localStorage.removeItem('otto.parcels.layer');
+    const P = await import('/js/parcels.js'); return P.syncParcels({ force: true }); });
+  const tried0 = await page.evaluate(() => localStorage.getItem('otto.parcels.cells'));
+  ok(r0.found === 0 && r0.errors.length > 0 && (!tried0 || tried0 === '{}'), `a failed service call isn't marked as tried, so it's asked again next time (${tried0})`);
+  down = false;
   const r = await page.evaluate(async () => { localStorage.removeItem('otto.parcels.cells'); localStorage.removeItem('otto.parcels.layer');
     const P = await import('/js/parcels.js'); return P.syncParcels({ force: true }); });
   ok(r.found === 1 && r.looked === 2 && !r.errors.length, `two visits in one square: one parcel found (${JSON.stringify(r)})`);
@@ -67,7 +77,7 @@ try {
   ok(asked.some(u => u.pathname.endsWith('/FeatureServer/1')) && q.pathname.endsWith('/FeatureServer/1/query'), 'the parcel layer is found by its name and shape');
   const p = fixtures.parcels[0];
   ok(fixtures.parcels.length === 1 && p.source === 'massgis' && p.source_id === 'ZZ_F_1' && p.address === 'ZZ 10 ELM ST' && p.town === 'ZZ BEVERLY' && p.use_code === '101' && p.lot_acres === 0.21 && p.state === 'MA',
-    `only the parcel he was in is kept, with address, town, use, lot: ${JSON.stringify({ ...p, geojson: undefined, properties: undefined })}`);
+    `only the parcel he was in is kept, with address, town, use, lot (9147.6 sq ft = 0.21 acres): ${JSON.stringify({ ...p, geojson: undefined, properties: undefined })}`);
   ok(!JSON.stringify(p.properties).includes('SOMEONE') && !('OWNER1' in p.properties) && !('OWN_ADDR' in p.properties), 'owner names are left out');
   const again = await page.evaluate(async () => (await import('/js/parcels.js')).syncParcels());
   ok(again.skipped, 'not asked again right away');

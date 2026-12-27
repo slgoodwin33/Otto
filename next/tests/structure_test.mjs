@@ -28,7 +28,7 @@ try {
   // edit a field: label + choices; a type change on a field with data asks first
   await page.click('.st-row:has-text("Condition")');
   await page.waitForSelector('.st-edit');
-  await page.waitForFunction(() => /hold a value|No record/.test(document.querySelector('.st-used')?.textContent || ''));
+  await page.waitForFunction(() => /\d+ records? hold a value|No record holds/.test(document.querySelector('.st-used')?.textContent || ''));   // not the "Counting…" placeholder
   const used = await page.textContent('.st-used');
   ok(/\d+ records? hold a value/.test(used), `shows how many records hold a value: ${used}`);
   await page.fill('.st-edit input[id$="-label"]', 'Shape');

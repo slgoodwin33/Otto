@@ -168,8 +168,9 @@ export function layoutsPage() {
         draft.sections.push({ title: 'New section', fields: [] }); changed(); arrange.querySelector('.le-section:last-child .le-title')?.select(); } }, icon('plus', 14), 'Add a section'));
     };
 
-    const text = h('textarea#layout-json.code', { rows: 14, spellcheck: false });
-    const jsonBox = h('details.le-json', { onToggle: e => { if (e.target.open) text.value = JSON.stringify(draft, null, 2); } },
+    let typed = false;   // what he typed is never replaced by the toggle filling the box in (it can fire late)
+    const text = h('textarea#layout-json.code', { rows: 14, spellcheck: false, onInput: () => { typed = true; } });
+    const jsonBox = h('details.le-json', { onToggle: e => { if (e.target.open && !typed) text.value = JSON.stringify(draft, null, 2); if (!e.target.open) typed = false; } },
       h('summary', 'Edit as JSON'), h('div.form-field', h('label', { for: 'layout-json' }, 'Layout (JSON)'), text),
       h('button.btn.ghost.sm', { type: 'button', onClick: () => {
         try { const l = JSON.parse(text.value); const bad = layoutProblem(l, it.table === 'activities' ? ['task', 'asset', 'vehicle'] : undefined); if (bad) { msg.textContent = bad; return; }

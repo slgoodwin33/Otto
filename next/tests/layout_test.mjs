@@ -175,6 +175,7 @@ try {
 
   // JSON: a wrong path is refused
   await page.click('.le-json summary');
+  await page.waitForFunction(() => document.querySelector('#layout-json')?.value.length > 0);   // filled when it opens
   await page.fill('#layout-json', '{"sections": [{"title": "X", "fields": [{"path": "nowhere.x", "label": "X"}]}]}');
   await page.click('.le-json button:has-text("Use this JSON")');
   ok((await page.textContent('.layout-editor .form-msg')).includes('a path starts with'), 'a wrong path is refused before saving');

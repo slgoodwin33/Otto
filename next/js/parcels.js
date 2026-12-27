@@ -23,9 +23,22 @@ const PICK = {
   address: ['SITE_ADDR', 'FULL_STR', 'SITEADDRESS', 'SITE_ADDRESS', 'ADDRESS', 'STREETADDRESS', 'LOCATION', 'ST_ADDRESS'],
   town: ['CITY', 'TOWN', 'TOWN_NAME', 'TOWNNAME', 'MUNICIPALITY', 'MUNI', 'SITE_CITY'],
   use: ['USE_CODE', 'LUC', 'LANDUSE', 'LAND_USE', 'USECODE', 'STATE_CLASS'],
-  acres: ['LOT_SIZE', 'ACRES', 'CALC_ACRES', 'GIS_ACRES', 'LOTSIZE']
+  acres: ['ACRES', 'CALC_ACRES', 'GIS_ACRES', 'LOT_ACRES'],   // fields that are acres by name
+  lot: ['LOT_SIZE', 'LOTSIZE'],                              // fields whose unit is in another field
+  units: ['LOT_UNITS', 'LOTUNITS', 'LOT_UNIT', 'UNITS']
 };
 const PRIVATE = /OWN|MAIL|GRANTEE|GRANTOR|BOOK|PAGE|DEED/i;
+// Lot size in acres. MassGIS LOT_SIZE is in acres or square feet, as LOT_UNITS says ("A" / "S"); a lot size with no
+// unit given is left out (it stays in properties) rather than guessed.
+export function lotAcres(p) {
+  const a = Number(pick(p, PICK.acres));
+  if (Number.isFinite(a) && a > 0) return Math.round(a * 1e4) / 1e4;
+  const v = Number(pick(p, PICK.lot)), u = String(pick(p, PICK.units) ?? '').trim();
+  if (!Number.isFinite(v) || v <= 0 || !u) return null;
+  if (/^(s|sf|sq)/i.test(u)) return Math.round((v / 43560) * 1e4) / 1e4;
+  if (/^a/i.test(u)) return Math.round(v * 1e4) / 1e4;
+  return null;
+}
 const pick = (p, names) => { const up = Object.fromEntries(Object.entries(p).map(([k, v]) => [k.toUpperCase(), v])); for (const n of names) if (up[n] != null && up[n] !== '') return up[n]; return null; };
 
 export const cellOf = (lat, lon) => [Math.floor(lon / CELL), Math.floor(lat / CELL)];
@@ -58,10 +71,9 @@ export function parcelRow(svc, f) {
   const p = f.properties || {};
   const id = pick(p, PICK.id);
   const props = Object.fromEntries(Object.entries(p).filter(([k, v]) => !PRIVATE.test(k) && !/^shape|^st_(area|length)/i.test(k) && (v == null || typeof v !== 'object')));
-  const acres = Number(pick(p, PICK.acres));
   return { source: svc.key, source_id: String(id ?? `${f.geometry?.coordinates?.[0]?.[0]?.join(',')}`), address: pick(p, PICK.address) ?? null,
     town: pick(p, PICK.town) ?? null, state: svc.state, use_code: pick(p, PICK.use) != null ? String(pick(p, PICK.use)) : null,
-    lot_acres: Number.isFinite(acres) && acres > 0 ? acres : null, geojson: f.geometry, properties: props };
+    lot_acres: lotAcres(p), geojson: f.geometry, properties: props };
 }
 // planar ring area, enough to choose the smaller of two overlapping parcels
 const area = g => { const ring = r => Math.abs(r.reduce((s, [x, y], i) => { const [x2, y2] = r[(i + 1) % r.length]; return s + x * y2 - x2 * y; }, 0)) / 2;
@@ -98,11 +110,12 @@ export function syncParcels({ force = false, onProgress = () => {} } = {}) {
     for (const [k, { c, visits }] of cells) {
       onProgress(`Looking up parcels: area ${++i} of ${cells.size}…`);
       out.cells++;
-      let matched = 0;
+      let matched = 0, answered = false;
       for (const svc of servicesFor(visits[0].lat, visits[0].lon)) {
         try {
           const layer = await parcelLayer(svc);
           const fc = await arcgisQueryBox(layer, cellBox(c), { max: 4000 });
+          answered = true;
           const seen = new Map();
           for (const v of visits) {
             out.looked++;
@@ -115,7 +128,7 @@ export function syncParcels({ force = false, onProgress = () => {} } = {}) {
           if (matched) { out.found += seen.size; break; }
         } catch (e) { out.errors.push(`${svc.label}: ${e.message}`); }
       }
-      if (!matched) tried[k] = now;   // nothing here (or the service failed): not asked again for a while
+      if (!matched && answered) tried[k] = now;   // a service answered and nothing here: not asked again for a while (a failed call is retried next time)
       writeLS(LS_CELLS, tried);
     }
     lastRun = Date.now();
