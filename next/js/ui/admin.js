@@ -16,7 +16,7 @@ import { layoutsPage, newFieldRow } from './admin-layouts.js';
 export { newFieldRow };
 import { structurePage } from './admin-structure.js';
 import { layersAdminPage } from './admin-layers.js';
-import { gisImportSection, gisHistorySection } from './admin-gis.js';
+import { gisImportSection, gisHistorySection, exportEverythingSection } from './admin-gis.js';
 
 const BATCH = 400;
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -297,7 +297,7 @@ function importPage(nav) {
   draw();
   return h('div.page', h('h2.page-title', 'Import'),
     h('p.muted', 'New asset types come in by import. Columns you don\'t map to name, value or location become the type\'s own fields.'), body,
-    gisImportSection());
+    gisImportSection(), exportEverythingSection());
 }
 
 // ───────────── Activities: activities down, asset classes across ─────────────

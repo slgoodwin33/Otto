@@ -2,7 +2,8 @@
 // ctx = { asset, vehicle, electronics, instrument, clothing, task }: the rows the paths read from (null = no row yet).
 // Save writes only what changed, to the row each field lives in; a side-table row that doesn't exist yet is created then.
 import { h, clear, humanize, toast, icon, money } from '../util.js';
-import { update, insert, select } from '../api.js';
+import { update, insert, select, downloadBlob, uploadFile } from '../api.js';
+import { shrink } from '../image.js';
 import { TABLES, resolveLayout, setFieldDefs } from '../layouts.js';
 
 // The field definitions (table `fields`), read once; without it (offline, or before the table existed) the code layouts stand in.
@@ -19,8 +20,27 @@ export const read = (ctx, path) => { const { src, col, rest } = split(path); ret
 const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
 const NUM = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
+// Photo fields: the file is in the private "closet" bucket (like the asset photo); the field holds its path.
+// Location fields hold { lat, lng } (WGS 84).
+const fmtLoc = v => `${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)}`;
+export const isLoc = v => v && typeof v === 'object' && Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng));
+function thumb(path, label) {
+  const img = h('img.lv-photo', { alt: label, loading: 'lazy' });
+  downloadBlob('closet', path).then(b => { img.src = URL.createObjectURL(b); }).catch(() => img.replaceWith(h('span.lv-empty', 'Photo not found')));
+  return img;
+}
+export function parseLoc(raw) {
+  const m = String(raw).trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) throw new Error('Type the place as latitude, longitude (e.g. 42.5584, -70.8800)');
+  const lat = Number(m[1]), lng = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Latitude goes up to 90 and longitude up to 180');
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+}
+
 function shown(f, v) {
   if (empty(v)) return h('span.lv-empty', '—');
+  if (f.type === 'photo') return typeof v === 'string' ? thumb(v, f.label) : h('span.lv-empty', '—');
+  if (f.type === 'location') return isLoc(v) ? fmtLoc(v) : String(v);
   if (f.type === 'bool') return v ? 'Yes' : 'No';
   if (f.type === 'choice') return humanize(String(v).replace(/_/g, ' '));
   if (f.type === 'usd') return money(Math.round(Number(v) * 100));
@@ -40,6 +60,8 @@ function input(f, v, id) {
     ...[...new Set([...(f.values || []), ...(v != null && v !== '' ? [String(v)] : [])])].map(k => h('option', { value: k, selected: String(v ?? '') === k }, humanize(k.replace(/_/g, ' '))))]);
   if (f.type === 'bool') return h('select', { id }, [['', '—'], ['true', 'Yes'], ['false', 'No']].map(([k, l]) => h('option', { value: k, selected: String(v ?? '') === k }, l)));
   if (f.type === 'note') return h('textarea', { id, rows: 3 }, v ?? '');
+  if (f.type === 'photo') return h('span.muted', { id }, typeof v === 'string' ? 'Change the photo with its button in the panel.' : 'Add the photo with its button in the panel.');
+  if (f.type === 'location') return h('input', { id, type: 'text', inputmode: 'decimal', value: isLoc(v) ? fmtLoc(v) : '', placeholder: 'latitude, longitude', autocomplete: 'off' });
   if (f.type === 'list' || f.type === 'records') {
     const lines = (v || []).map(x => f.type === 'list' ? String(x) : (f.cols || []).map(([k]) => x[k] ?? '').join(SEP));
     return h('textarea', { id, rows: Math.max(3, lines.length + 1) }, lines.join('\n'));
@@ -51,6 +73,7 @@ function input(f, v, id) {
     inputmode: num ? 'decimal' : null, value: shownV, autocomplete: 'off' });
 }
 function parse(f, el, old) {
+  if (f.type === 'photo') return old;   // photos change with their own button, never by typing
   const raw = el.value.trim();
   if (f.type === 'bool') return raw === '' ? null : raw === 'true';
   if (f.type === 'choice') return raw || null;
@@ -66,6 +89,7 @@ function parse(f, el, old) {
     return l.length ? l : null;
   }
   if (raw === '') return null;
+  if (f.type === 'location') return parseLoc(raw);
   if (['int', 'num', 'year', 'usd', 'cents'].includes(f.type)) {
     const n = Number(raw.replace(/[$,]/g, ''));
     if (!Number.isFinite(n)) throw new Error(`${f.label} must be a number`);
@@ -156,6 +180,37 @@ export function editInPlace(dd, f, ctx, { tables = TABLES, done } = {}) {
   if (el.select && el.type !== 'date' && el.type !== 'number') el.select();
 }
 const MULTI = new Set(['list', 'records']);
+
+// "Here": the phone's location, if he allows it, saved into a location field
+function here(f, ctx, dd, after, tables = TABLES) {
+  if (!navigator.geolocation) return toast('This device can’t share its location', { error: true });
+  dd.classList.add('saving');
+  navigator.geolocation.getCurrentPosition(async p => {
+    try { await saveChanges(ctx, [[f.path, { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }]], tables); toast(`${f.label} saved`); after(); }
+    catch (e) { toast(`${f.label} not saved: ${e.message}`, { error: true }); }
+    dd.classList.remove('saving');
+  }, e => { dd.classList.remove('saving'); toast(e.code === 1 ? 'Location is off for Otto: allow it in Settings' : `No location: ${e.message}`, { error: true }); },
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+
+// a photo field: its picture, and a button to add / change it (old photos are kept in storage, like the asset photo)
+function photoField(f, ctx, v, after, tables = TABLES) {
+  const { src, col, rest } = split(f.path);
+  const fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': `Choose a photo for ${f.label}`, onChange: async () => {
+    const file = fileIn.files[0]; if (!file) return;
+    const id = ctx[src]?.id; if (!id) return toast(`Save the ${src} first`, { error: true });
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const blob = await shrink(file);
+      const path = `${src}s/${id}/${[col, ...rest].join('-').replace(/[^\w-]/g, '_')}-${Date.now()}.jpg`;
+      await uploadFile('closet', path, blob, 'image/jpeg');
+      await saveChanges(ctx, [[f.path, path]], tables);
+      toast(`${f.label} saved`); after();
+    } catch (e) { toast(`${f.label} not saved: ${e.message}`, { error: true }); btn.disabled = false; btn.textContent = v ? 'Change photo' : 'Add photo'; }
+  } });
+  const btn = h('button.btn.ghost.sm', { type: 'button', 'aria-label': `${v ? 'Change' : 'Add'} the photo for ${f.label}`, onClick: () => fileIn.click() }, icon('camera', 14), v ? 'Change photo' : 'Add photo');
+  return h('span.lv-photo-field', typeof v === 'string' ? thumb(v, f.label) : null, btn, fileIn);
+}
 const LINK = { url: v => v, email: v => `mailto:${v}`, phone: v => `tel:${String(v).replace(/[^\d+]/g, '')}` };
 // a value that can be tapped to edit it
 export function editableValue(f, ctx, opts = {}) {
@@ -163,6 +218,11 @@ export function editableValue(f, ctx, opts = {}) {
   const go = () => MULTI.has(f.type) && opts.openForm ? opts.openForm() : editInPlace(dd, f, ctx, { ...opts, done: saved => { draw(); if (saved) opts.onSaved?.(); } });
   const draw = () => {
     const v = read(ctx, f.path);
+    if (f.type === 'photo') return clear(dd, photoField(f, ctx, v, () => { draw(); opts.onSaved?.(); }, opts.tables));
+    if (f.type === 'location') return clear(dd, h('span.lv-loc',
+      h('button.lv-value', { type: 'button', 'aria-label': `${f.label}: edit`, title: 'Tap to edit', onClick: go }, shown(f, v)),
+      isLoc(v) ? h('a.btn.ghost.sm', { href: '#/map/map', 'aria-label': `Show ${f.label} on the map`, onClick: () => setTimeout(() => import('../map.js').then(M => M.flyTo(Number(v.lng), Number(v.lat), 18)), 150) }, icon('map', 14), 'Map') : null,
+      h('button.btn.ghost.sm', { type: 'button', 'aria-label': `Set ${f.label} to where I am`, onClick: () => here(f, ctx, dd, () => { draw(); opts.onSaved?.(); }, opts.tables) }, icon('locate', 14), 'Here')));
     // a link stays a link (tap opens / mails / calls); its own small button edits it
     if (LINK[f.type] && !empty(v)) return clear(dd, h('span.lv-link', h('a', { href: LINK[f.type](v), ...(f.type === 'url' ? { target: '_blank', rel: 'noopener' } : {}) }, String(v)),
       h('button.icon-btn.sm', { type: 'button', 'aria-label': `Edit ${f.label}`, title: 'Edit', onClick: go }, icon('edit', 14))));

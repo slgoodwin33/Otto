@@ -7,9 +7,10 @@ import { h, clear, toast, icon } from '../util.js';
 import { select, insert, update, countRows } from '../api.js';
 import { TYPES, SIDE, TABLES } from '../layouts.js';
 import { loadFieldDefs } from './layout-view.js';
+import { typesSection } from './admin-types.js';
 
 const TYPE_LABEL = { text: 'Text', note: 'Note (several lines)', int: 'Whole number', num: 'Number', year: 'Year', date: 'Date', bool: 'Yes / no',
-  choice: 'Choice', usd: 'Dollars', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone', list: 'List', records: 'Rows' };
+  choice: 'Choice', usd: 'Dollars', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone', list: 'List', records: 'Rows', photo: 'Photo', location: 'Location (on the map)' };
 export const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s]/g, '').trim().replace(/\s+/g, '_').replace(/^(\d)/, '_$1').slice(0, 48);
 
 // Where a new field of this scope stores its value
@@ -137,5 +138,5 @@ export function structurePage() {
   };
   load();
   return h('div.page', h('h2.page-title', 'Structure'),
-    h('p.muted', 'Every field, defined once: its label, type, unit and choices. Layouts place fields; panels, tables and imports read them from here. Nothing is deleted: hide a field to stop showing it.'), body);
+    h('p.muted', 'Every field, defined once: its label, type, unit and choices. Layouts place fields; panels, tables and imports read them from here. Nothing is deleted: hide a field to stop showing it.'), body, typesSection());
 }

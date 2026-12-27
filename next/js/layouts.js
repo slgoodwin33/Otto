@@ -20,7 +20,7 @@
 
 export const SIDE = { asset_vehicles: 'vehicle', asset_electronics: 'electronics', asset_instruments: 'instrument', asset_clothing: 'clothing' };
 export const TABLES = { asset: 'assets', task: 'todos', ...Object.fromEntries(Object.entries(SIDE).map(([t, k]) => [k, t])) };
-export const TYPES = ['text', 'note', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'url', 'email', 'phone', 'list', 'records'];
+export const TYPES = ['text', 'note', 'int', 'num', 'year', 'date', 'bool', 'choice', 'usd', 'cents', 'url', 'email', 'phone', 'list', 'records', 'photo', 'location'];
 
 const F = (path, label, type = 'text', unit = null, extra = {}) => ({ path, label, type, unit, ...extra });
 const S = (k) => `vehicle.specs.${k}`;

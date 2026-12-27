@@ -88,6 +88,11 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/flights.js` | Live flights: while the Live flights layer is on, asks the `flights-live` Edge Function to pull OpenSky for the view (15 s close in, 90 s wide), reloads the layer, shows the status line. |
 | `tests/photo_test.mjs` | Asset photos: whole photo for tall and wide, full screen on tap, History "Photo changed" (also `IPAD=1`). |
 | `js/layouts.js`, `js/ui/layout-view.js` | Record layouts: the starter layouts of every asset class and activity (seeded into the database by `tools/layouts-sql.mjs`, the fallback when a row has none) and the renderer that draws and edits any layout. Admin › Layouts edits them. Test: `tests/layout_test.mjs`. |
+| `js/parcels.js`, `js/ui/parcels-ui.js` | Parcels I visit: looking up visited parcels, a parcel's visits, a visit's parcel (Wrong parcel?). Test: `tests/parcels_test.mjs`. |
+| `js/remote.js` | Outside-service layers (ArcGIS REST features / tiles, XYZ, WMS) and ArcGIS queries by box. Test: `tests/remote_layers_test.mjs`. |
+| `js/zip.js`, `vendor/shp.esm.min.js` | Zip writer for Export everything; shapefile reader (shpjs, MIT) for Import. Tests: `tests/gis_import_test.mjs` (fixture `tests/fixtures/zz_hydrants_stateplane.zip`). |
+| `js/ui/admin-types.js` | Structure › classes, groups and types. Test: `tests/structure_test.mjs`. |
+| `js/image.js` | `shrink` a photo to a 1600 px JPEG (asset photo, photo fields). Test: `tests/field_types_test.mjs`. |
 | `js/ui/admin-layouts.js` | Admin › Layouts: drag-to-arrange editor with a live preview, JSON for typing. Test: `tests/layout_test.mjs`. |
 | `js/ui/admin-structure.js`, `js/ui/admin-layers.js`, `js/ui/admin-gis.js`, `js/settings.js` | Admin › Structure (table `fields`), Admin › Layers (table `layer_sources`, export), GIS file import as a layer (`gis_features`), settings that follow you (`app_settings`). Tests: `tests/structure_test.mjs`, `tests/admin_layers_test.mjs`, `tests/gis_import_test.mjs`, `tests/settings_key_test.mjs`. |
 | `tests/map3d_test.mjs` | The map tilting into 3D like Apple Maps: starts flat, tilt turns on terrain and buildings, compass, flat again. |

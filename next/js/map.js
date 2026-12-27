@@ -5,7 +5,8 @@
 import { BASEMAPS, DEFAULT_VIEW } from './config.js';
 import { select, insert, update, remove } from './api.js';
 import { SOURCES, buildQuery, toFeatures, applyLayerSources } from './sources.js';
-import { debounce } from './util.js';
+import { debounce, toast } from './util.js';
+import { arcgisQueryBox } from './remote.js';
 import { token, tokens } from './tokens.js';
 import { effectiveTheme, onThemeChange } from './theme.js';
 
@@ -72,6 +73,7 @@ export async function initMap(container) {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
     viewListeners.forEach(fn => fn());
+    for (const k of enabled) { const s = SOURCES[getLayer(k)?.source]; if (s?.remote && !s.raster) loadLayer(k); }   // outside feature layers: what's in view
   }, 200));
   map.on('click', onClick);
   await loadCatalog();
@@ -92,7 +94,7 @@ function fromRow(r) {
     key: `ms_${r.id}`, id: r.id, code: r.code, kind: r.kind, title: r.name, source: d.source, where: d.where || [],
     style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1, ...(d.style?.by ? { by: d.style.by } : {}) },
     group: groupFor(d, src), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
-    geometry_type: src?.geometry === 'point' ? 'point' : src?.geojson ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
+    geometry_type: src?.raster ? 'raster' : src?.geometry === 'point' ? 'point' : src?.geojson || src?.geometry === 'polygon' ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
   };
 }
 
@@ -371,7 +373,7 @@ export function legendFor(l, fmtValue = v => String(v)) {
 
 // ───────────── layers on the map ─────────────
 const srcId = key => `L-${key}`;
-const SUBS = ['fill', 'line', 'pt', 'label'];
+const SUBS = ['raster', 'fill', 'line', 'pt', 'label'];
 const clickable = () => catalog.flatMap(l => ['fill', 'line', 'pt'].map(s => `${srcId(l.key)}-${s}`)).filter(id => map.getLayer(id));
 
 function addAll() {
@@ -392,6 +394,14 @@ function addMapLayer(l) {
   if (!l.spatial) return;
   const id = srcId(l.key);
   if (SUBS.some(s => map.getLayer(`${id}-${s}`))) return;
+  const vis0 = enabled.has(l.key) ? 'visible' : 'none', rs = SOURCES[l.source];
+  if (rs?.raster) {   // an outside service's tiles (XYZ, WMS, ArcGIS MapServer): a picture over the base map, under our features
+    if (!map.getSource(id)) map.addSource(id, { type: 'raster', tiles: rs.tiles, tileSize: 256, ...(rs.attribution ? { attribution: rs.attribution } : {}) });
+    const under = catalog.map(c => `${srcId(c.key)}-fill`).find(x => map.getLayer(x)) || catalog.map(c => `${srcId(c.key)}-pt`).find(x => map.getLayer(x)) || (map.getLayer('highlight-fill') ? 'highlight-fill' : undefined);
+    map.addLayer({ id: `${id}-raster`, type: 'raster', source: id, ...(rs.minZoom != null ? { minzoom: Number(rs.minZoom) } : {}), ...(rs.maxZoom != null ? { maxzoom: Number(rs.maxZoom) } : {}),
+      layout: { visibility: vis0 }, paint: { 'raster-opacity': Number(l.definition?.style?.opacity ?? 0.85) } }, under);
+    return;
+  }
   if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
   const vis = enabled.has(l.key) ? 'visible' : 'none';
   const dark = basemap !== 'light' && basemap !== 'streets';
@@ -448,7 +458,8 @@ function onClick(e) {
     const tag = `${l?.entity}:${id}`;
     if (!l?.entity || seen.has(tag)) continue;
     seen.add(tag);
-    out.push({ entity: l.entity, id, layerKey: key, layerTitle: l.title, props: f.properties || {} });
+    const rs = SOURCES[l.source];
+    out.push({ entity: l.entity, id, layerKey: key, layerTitle: l.title, props: f.properties || {}, ...(rs?.remote ? { labels: Object.fromEntries(rs.fields.map(x => [x.key, x.label])) } : {}) });
   }
   if (out.length) featureHandler(out, e.lngLat);
 }
@@ -474,6 +485,9 @@ export async function loadLayer(key) {
   const ctl = new AbortController(); inflight.set(key, ctl);
   try {
     // work layers list every matching record (the table), and draw the ones with a location; layers are map-only
+    if (src.raster) { const fc = { type: 'FeatureCollection', features: [], rows: [] }; data.set(key, fc); emit(); return; }
+    if (src.remote) return await loadRemote(key, l, src, ctl);
+    if (src.parcels) findParcels(key);   // new visits' parcels, looked up in the background; the layer reloads when some are found
     const extra = src.live ? viewFilter() : {};   // live layers (planes): only what's in view
     const { data: rows } = await select(src.table, buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra }), { signal: ctl.signal });
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
@@ -484,6 +498,37 @@ export async function loadLayer(key) {
   } catch (err) {
     if (err.name !== 'AbortError') { console.warn('layer', key, err); data.set(key, { type: 'FeatureCollection', features: [], rows: [], error: err.message }); emit(); }
   }
+}
+
+// Parcels I visit: look up the parcels of visits that have none (js/parcels.js), then draw again
+function findParcels(key) {
+  import('./parcels.js').then(P => P.syncParcels()).then(r => {
+    if (r.skipped) return;
+    if (r.found) { toast(`${r.found} new parcel${r.found === 1 ? '' : 's'} you visited`); loadLayer(key); }
+    else if (r.errors.length && !r.looked) toast(`Parcels: couldn't reach the parcel service (${r.errors[0]})`, { error: true });
+  }).catch(e => console.warn('parcels', e));
+}
+
+// An outside ArcGIS feature layer: what's in view, from its zoom (few enough features); asked again when the map moves.
+async function loadRemote(key, l, src, ctl) {
+  const fc = { type: 'FeatureCollection', features: [], rows: [] };
+  const b = map?.getBounds();
+  if (!b || map.getZoom() < Number(src.minZoom ?? 14)) { fc.zoomIn = Number(src.minZoom ?? 14); }
+  else {
+    const got = await arcgisQueryBox(src.url, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => Math.round(v * 1e5) / 1e5), { signal: ctl.signal });
+    got.features.forEach((f, i) => {
+      const p = f.properties || {};
+      const id = p.OBJECTID ?? p.objectid ?? p.FID ?? f.id ?? i + 1;
+      const title = String(p[src.titleField] ?? Object.values(p).find(v => typeof v === 'string' && v.trim()) ?? `#${id}`);
+      fc.features.push({ type: 'Feature', id, geometry: f.geometry, properties: { ...Object.fromEntries(Object.entries(p).filter(([, v]) => v == null || typeof v !== 'object')), id, title } });
+    });
+    fc.rows = fc.features.map(f => f.properties);
+    fc.more = got.more;
+  }
+  if (ctl.signal.aborted) return;
+  data.set(key, fc);
+  if (map && styleReady) { if (!map.getSource(srcId(key))) addMapLayer(l); map.getSource(srcId(key))?.setData(fc); }
+  emit();
 }
 
 export function highlight(geometry) {   // one geometry, a list (attribute-table selection), or null

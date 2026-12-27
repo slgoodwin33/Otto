@@ -3,7 +3,8 @@
 // is offered. The map layers made from it (map_sets) keep their own style and filter; this page is about the sources.
 // Nothing is deleted: a source is hidden instead (layers already made from it keep working).
 import { h, clear, toast, icon } from '../util.js';
-import { select, update } from '../api.js';
+import { select, update, insert } from '../api.js';
+import { describeArcgis, arcgisLayerUrl } from '../remote.js';
 import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
 import { exportSource } from './admin-gis.js';
@@ -73,7 +74,7 @@ export function layersAdminPage() {
         h('label.check', hidden, ' Hidden: not offered in Add layer (layers already made from it keep working)'),
         src?.fields?.length ? h('p.muted.st-used', `Fields: ${src.fields.map(f => f.label).join(', ')}`) : null,
         msg, h('div.row-actions', h('button.btn.primary', { type: 'submit' }, 'Save'), h('button.btn.ghost', { type: 'button', onClick: shut }, 'Cancel')),
-        src ? h('div.row-actions.ls-export', h('span.muted', 'Export'),
+        src && !src.remote ? h('div.row-actions.ls-export', h('span.muted', 'Export'),
           ['geojson', 'csv'].filter(f => f === 'csv' || r.spatial).map(f => h('button.btn.ghost.sm', { type: 'button', 'aria-label': `Export ${r.label} as ${f === 'csv' ? 'CSV' : 'GeoJSON'}`,
             onClick: async () => { try { const n = await exportSource(r.key, f); toast(`${r.label}: ${n} rows exported`); } catch (e) { toast(e.message, { error: true }); } } },
             f === 'csv' ? 'CSV' : 'GeoJSON'))) : null));
@@ -82,11 +83,60 @@ export function layersAdminPage() {
     shut();
     return li;
   };
-  const draw = () => clear(body,
+  // Add an outside layer: an ArcGIS REST layer or service, XYZ tiles, or WMS. It draws from that service; nothing is copied.
+  const addForm = () => {
+    const msg = h('p.form-msg', { role: 'alert' }), found = h('p.muted.small', { 'aria-live': 'polite' });
+    const kind = h('select#ol-kind', { onChange: () => { wmsBox.hidden = kind.value !== 'wms'; hint.textContent = HINT[kind.value]; found.textContent = ''; seen = null; } },
+      [['arcgis', 'ArcGIS REST (FeatureServer / MapServer)'], ['xyz', 'Tiles (XYZ)'], ['wms', 'WMS']].map(([v, t]) => h('option', { value: v }, t)));
+    const HINT = { arcgis: 'A layer (ending in /FeatureServer/0 or /MapServer/3) gives features you can tap; a whole MapServer gives a picture.',
+      xyz: 'A tile address with {z}, {x} and {y}, e.g. https://…/{z}/{x}/{y}.png', wms: 'The WMS address (without ?service=…) and the layer names it lists.' };
+    const hint = h('span.form-hint', HINT.arcgis);
+    const url = h('input#ol-url', { type: 'url', inputmode: 'url', placeholder: 'https://', autocomplete: 'off', onChange: () => { seen = null; found.textContent = ''; } });
+    const name = h('input#ol-name');
+    const folder = h('input#ol-folder', { list: 'ls-folders', value: 'Outside services' });
+    const layers = h('input#ol-layers', { placeholder: 'e.g. 0,1' });
+    const wmsBox = h('div.form-field', { hidden: true }, h('label', { for: 'ol-layers' }, 'WMS layers'), layers);
+    let seen = null;
+    const check = async () => {
+      msg.textContent = ''; found.textContent = 'Asking the service…';
+      try { seen = await describeArcgis(url.value.trim());
+        if (!name.value.trim() && seen.name) name.value = seen.name;
+        found.textContent = seen.mode === 'features' ? `A feature layer: ${seen.geometry}s, ${seen.fields.length} fields. Shows from zoom 14 (change it after).` : 'A map service: drawn as a picture.';
+        return true;
+      } catch (e) { found.textContent = ''; msg.textContent = `The service didn't answer: ${e.message}`; return false; }
+    };
+    return h('details.ol-add', h('summary', icon('plus', 14), 'Add an outside layer'),
+      h('form.ol-form', { noValidate: true, onSubmit: async e => {
+        e.preventDefault(); msg.textContent = '';
+        const u = url.value.trim(), k = kind.value;
+        if (!/^https:\/\//i.test(u)) { msg.textContent = 'The address has to start with https://'; return url.focus(); }
+        if (k === 'xyz' && !/\{z\}/.test(u)) { msg.textContent = 'A tile address needs {z}, {x} and {y} in it.'; return url.focus(); }
+        if (k === 'wms' && !layers.value.trim()) { msg.textContent = 'Name the WMS layers to draw.'; return layers.focus(); }
+        if (k === 'arcgis' && !seen && !(await check())) return;
+        if (!name.value.trim()) { msg.textContent = 'Give it a name.'; return name.focus(); }
+        const key = `ext_${Date.now().toString(36)}`;
+        const definition = k === 'arcgis' && seen?.mode === 'features' ? { mode: 'features', geometry: seen.geometry, fields: seen.fields, title: seen.title, attribution: seen.attribution }
+          : k === 'wms' ? { mode: 'tiles', layers: layers.value.trim() } : { mode: 'tiles', attribution: seen?.attribution || '' };
+        try {
+          await insert('layer_sources', { key, label: name.value.trim(), kind: k, url: u, folder: folder.value.trim() || 'Outside services', spatial: true, definition,
+            min_zoom: k === 'arcgis' && arcgisLayerUrl(u) ? 14 : null, sort: (rows.at(-1)?.sort ?? 0) + 10, notes: 'Added in Admin › Layers' });
+          await M.loadCatalog();
+          const lk = await M.addLayer('layer', { name: name.value.trim(), source: key, group: folder.value.trim() || 'Outside services' });
+          if (lk) M.setLayer(lk, true);
+          toast(`${name.value.trim()} added to the map`); load();
+        } catch (e) { msg.textContent = `Not added: ${e.message}`; }
+      } },
+        h('div.form-grid', h('div.form-field', h('label', { for: 'ol-kind' }, 'Kind'), kind), h('div.form-field', h('label', { for: 'ol-url' }, 'Address'), url, hint)),
+        wmsBox, found,
+        h('div.form-grid', h('div.form-field', h('label', { for: 'ol-name' }, 'Name'), name), h('div.form-field', h('label', { for: 'ol-folder' }, 'Folder in Add layer'), folder)),
+        msg, h('div.row-actions', h('button.btn.primary', { type: 'submit' }, 'Add to the map'),
+          h('button.btn.ghost', { type: 'button', onClick: () => { if (kind.value === 'arcgis') check(); } }, 'Check the address'))));
+  };
+  const draw = () => clear(body, addForm(),
     h('datalist#ls-folders', folders().map(f => h('option', { value: f }))),
     rows.length ? h('ul.st-list', { 'aria-label': 'Layer sources' }, rows.map(item))
       : h('p.empty-note', 'No layer sources in the database yet. The app uses the ones built in.'));
   load();
   return h('div.page', h('h2.page-title', 'Layers'),
-    h('p.muted', 'Every kind of layer Otto can draw, and where its data comes from. Tap one to rename it, move it to another folder in Add layer, set the zooms it shows at, or hide it. Import a GIS file in Import to add one.'), body);
+    h('p.muted', 'Every kind of layer Otto can draw, and where its data comes from. Tap one to rename it, move it to another folder in Add layer, set the zooms it shows at, or hide it. Add an outside service (ArcGIS, tiles, WMS) here, or import a GIS file in Import.'), body);
 }

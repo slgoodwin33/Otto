@@ -919,7 +919,7 @@ dd.saving { opacity: .6; }
 .st-label { font-weight: var(--weight-semibold); display: inline-flex; gap: var(--space-2); align-items: center; }
 .st-type { color: var(--text-muted); font-size: var(--text-sm); text-align: right; }
 .st-key { grid-column: 1 / -1; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
-.st-edit { padding: var(--space-3) var(--space-2) var(--space-4); display: grid; gap: var(--space-3); }
+.st-edit, .ol-form { padding: var(--space-3) var(--space-2) var(--space-4); display: grid; gap: var(--space-3); }
 .st-edit-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .st-edit textarea { width: 100%; box-sizing: border-box; font: inherit; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
 .st-used, .st-where { margin: 0; font-size: var(--text-sm); }
@@ -956,3 +956,34 @@ dd.saving { opacity: .6; }
 .le-preview .lv-section { margin-bottom: var(--space-3); }
 .le-json { margin-top: var(--space-4); }
 .le-json summary { cursor: pointer; color: var(--accent); }
+/* Admin › Layers › Add an outside layer */
+.ol-add { margin-bottom: var(--space-4); }
+.ol-add > summary { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; color: var(--accent); font-weight: var(--weight-semibold); min-height: 44px; }
+/* Admin › Structure › Classes, groups and types */
+.types-admin { margin-top: var(--space-5); }
+.ty-class { border-top: 1px solid var(--line); padding: var(--space-2) 0; }
+.ty-class > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); cursor: pointer; min-height: 44px; align-content: center; }
+.ty-groups, .ty-types { list-style: none; margin: 0; padding: 0; }
+.ty-groups { padding-left: var(--space-3); }
+.ty-group { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.ty-group-head, .ty-type { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.ty-types { padding-left: var(--space-4); }
+.ty-name { flex: 1; min-width: 0; display: grid; text-align: left; background: none; border: 0; padding: var(--space-2) var(--space-1); color: inherit; font: inherit; cursor: pointer; border-radius: var(--radius-xs); min-height: 44px; }
+.ty-name:hover { background: var(--bg-hover); }
+.ty-order { display: flex; gap: var(--space-1); }
+.ty-edit, .ty-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.ty-edit input, .ty-add input { flex: 1 1 10rem; min-width: 0; }
+.ty-edit select { flex: 1 1 8rem; min-width: 0; }
+.ty-add { padding-left: var(--space-4); }
+/* photo and location fields in the side panel */
+.lv-photo { display: block; max-width: 100%; max-height: var(--field-photo-max-h); border-radius: var(--radius-sm); object-fit: contain; background: var(--bg-hover); }
+.lv-photo-field { display: grid; gap: var(--space-2); justify-items: start; }
+.lv-loc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.lv-loc > .lv-value { flex: 1 0 100%; }
+.lv-loc > .btn { white-space: nowrap; }
+/* Parcels I visit: a parcel's visits, a visit's parcel */
+.pv-list, .vp-pick { list-style: none; margin: 0; padding: 0; }
+.pv-list li { border-top: 1px solid var(--line); }
+.pv-list a { display: grid; padding: var(--space-2) 0; color: inherit; text-decoration: none; min-height: 44px; align-content: center; }
+.vp-pick { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.vp-pick .btn { width: 100%; justify-content: flex-start; text-align: left; }

@@ -211,7 +211,7 @@ async function boot() {
     const { mod, page } = parse();
     const open = hit => nav(`#/${mod.key}/${page.key}/${hit.entity}:${hit.id}`);
     // the record panel stays open and swaps to the dot he tapped (Samuel's spec)
-    if (current.rec) open(hits[0]);
+    if (current.rec && hits[0].entity !== 'remote') open(hits[0]);
     if (window.matchMedia('(max-width: 899px)').matches && document.body.dataset.side === 'layers') setSide(null);   // make room for the popup on iPhone
     showPopup(M.getMap(), hits, lngLat, open);
   });

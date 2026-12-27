@@ -66,6 +66,37 @@ try {
   ok((await page.textContent('.st-add .form-msg')).includes('already'), 'the same field twice is refused');
   await scan('structure-vehicle');
   await page.screenshot({ path: path.join(shots, `${tag}-structure-2.png`), fullPage: true });
+
+  // classes, groups and types
+  const tyClass = '.ty-class:has(summary strong:text-is("Furniture"))';
+  await page.click(`${tyClass} summary`);
+  ok((await page.textContent(`${tyClass} summary`)).includes('1 group'), 'each class says how many groups, types and assets it holds');
+  await page.click(`${tyClass} .ty-add:not(.ty-group .ty-add) button`).catch(() => {});
+  await page.fill(`${tyClass} > form.ty-add input`, 'ZZ Tables');
+  await page.click(`${tyClass} > form.ty-add button`);
+  await page.waitForFunction(() => /ZZ Tables/.test(document.querySelector('.types-admin')?.textContent || ''));
+  const gNew = fixtures.asset_groups.find(g => g.name === 'ZZ Tables');
+  ok(gNew?.class_id === 2, 'a group is added to its class');
+  const grp = `${tyClass} .ty-group:has(strong:text-is("ZZ Tables"))`;
+  await page.fill(`${grp} form.ty-add input`, 'ZZ Desk');
+  await page.click(`${grp} form.ty-add button`);
+  await page.waitForFunction(() => /ZZ Desk/.test(document.querySelector('.types-admin')?.textContent || ''));
+  const tNew = fixtures.asset_types.find(t => t.name === 'ZZ Desk');
+  ok(tNew?.group_id === gNew?.id, 'a type is added to its group');
+  await page.click(`${tyClass} button[aria-label="Edit the type ZZ Desk"]`);
+  await page.fill(`${tyClass} .ty-edit input`, 'ZZ Writing desk');
+  await page.selectOption(`${tyClass} .ty-edit select`, { label: 'Seating' });
+  ok(await page.$$eval(`${tyClass} .ty-edit select option`, o => o.length) === 2, 'a type can move only to groups of its own class');
+  await page.click(`${tyClass} .ty-edit button[type=submit]`);
+  await page.waitForFunction(() => !document.querySelector('.ty-edit'));
+  ok(tNew.name === 'ZZ Writing desk' && tNew.group_id === 2, 'renamed and moved to another group');
+  await page.click(`${tyClass} button[aria-label="Move group ZZ Tables up"]`);
+  await page.waitForFunction(id => true, null);
+  await page.waitForTimeout(300);
+  ok(gNew.sort < fixtures.asset_groups.find(g => g.id === 2).sort, 'groups reorder');
+  ok(!(await page.$('.types-admin button[aria-label^="Rename the class"]')), 'class names are not renamed here');
+  await scan('structure-types');
+  await page.screenshot({ path: path.join(shots, `${tag}-structure-types.png`), fullPage: true });
   ok(!calls.some(c => c.method === 'DELETE'), 'nothing deleted');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) {

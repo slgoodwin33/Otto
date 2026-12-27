@@ -8,6 +8,7 @@
 //   History      field-by-field changes from public.change_log
 import { h, clear, icon, humanize, money, date, dateTime, toast } from '../util.js';
 import { select, downloadBlob, uploadFile, update } from '../api.js';
+import { shrink } from '../image.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
@@ -46,7 +47,7 @@ function value(k, v) {
 
 // Edit in place (Samuel, Dec 26): a record's own fields can be tapped and edited, with the input their type calls for.
 // Read-only: data that comes from elsewhere (bank, health, live feeds, views), codes, links to other records, timestamps.
-const READONLY = new Set(['gis_feature', 'aircraft', 'visit', 'bill', 'sleep', 'daily', 'workout', 'import_batch', 'account', 'card']);
+const READONLY = new Set(['parcel', 'gis_feature', 'aircraft', 'visit', 'bill', 'sleep', 'daily', 'workout', 'import_batch', 'account', 'card']);
 const WRITE = {   // where an entity's fields are saved, and (only) which ones, when not all
   asset: { table: 'assets', only: ['status', 'owner', 'notes', 'location_note', 'condition', 'estimated_value', 'purchase_price', 'acquired_date',
     'brand', 'model', 'color', 'category', 'sub_category', 'domain_tag'] },
@@ -141,14 +142,6 @@ function workItem(t) {
 }
 
 // ───────────── asset photo (header). Stored in the private "closet" bucket at assets/<id>/…; the path is in assets.attributes.photo_path
-async function shrink(file, max = 1600) {
-  const img = await createImageBitmap(file).catch(() => null);
-  if (!img) return file;
-  const k = Math.min(1, max / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.85));
-}
 function fullPhoto(url, title) {
   const close = () => dlg.close();
   const dlg = h('dialog.photo-full', { 'aria-label': `Photo of ${title}`, onClose: () => dlg.remove(), onClick: e => { if (e.target === dlg) close(); } },
@@ -350,6 +343,8 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     { key: 'details', label: 'Details', load: async () => entity === 'card' ? [cardDetails(row)] : [
       entity === 'account' ? await accountDetails(row, nav).catch(e => h('p.muted', `Could not load its transactions: ${e.message}`)) : null,
       generalFields(),
+      entity === 'parcel' ? await import('./parcels-ui.js').then(m => m.parcelVisitsBlock(row, nav)).catch(e => h('p.muted', `Could not load its visits: ${e.message}`)) : null,
+      entity === 'visit' ? await import('./parcels-ui.js').then(m => m.visitParcelBlock(row, nav)).catch(() => null) : null,
       await layoutBlock(),
       await taskBlock(),
       own.length || extraAttrs.length ? h('section.block', h('h3', `${row.type_def?.name || row.asset_type || 'Type'} fields`),

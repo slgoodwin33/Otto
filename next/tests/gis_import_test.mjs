@@ -25,6 +25,23 @@ try {
   await page.waitForFunction(() => document.querySelector('.gis-import .form-msg')?.textContent);
   ok((await page.textContent('.gis-import .form-msg')).includes('WGS 84'), 'State Plane coordinates are refused, saying what to do');
 
+  // a zipped shapefile in Mass State Plane feet: converted to longitude / latitude with its .prj
+  const zip = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'zz_hydrants_stateplane.zip'));
+  await page.setInputFiles('#gis-file', { name: 'zz_hydrants_sp.zip', mimeType: 'application/zip', buffer: zip });
+  await page.waitForFunction(() => /2 features/.test(document.querySelector('.gis-import p[role=status]')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  ok((await page.textContent('.gis-import p[role=status]')).includes('2 features · point'), `a zipped shapefile is read: ${await page.textContent('.gis-import p[role=status]')}`);
+  const shpXY = await page.evaluate(async () => { const m = await import('/js/ui/admin-gis.js');
+    const b = await (await fetch('/tests/fixtures/zz_hydrants_stateplane.zip')).arrayBuffer().catch(() => null); return b ? (await m.readShapefileZip(b)).features.map(f => f.geometry.coordinates) : null; }).catch(e => String(e));
+  ok(Array.isArray(shpXY) && Math.abs(shpXY[0][0] + 70.8802) < 1e-5 && Math.abs(shpXY[0][1] - 42.5578) < 1e-5, `State Plane feet become longitude / latitude: ${JSON.stringify(shpXY)}`);
+  ok(await page.inputValue('#gis-title') === 'NAME', 'its dbf fields are read');
+  const kml = '<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>ZZ Spot</name><description>ZZ <b>note</b></description>' +
+    '<ExtendedData><Data name="zz_kind"><value>bench</value></Data></ExtendedData><Point><coordinates>-70.88,42.55,0</coordinates></Point></Placemark>' +
+    '<Placemark><name>ZZ Path</name><LineString><coordinates>-70.88,42.55 -70.87,42.56</coordinates></LineString></Placemark></Document></kml>';
+  await page.setInputFiles('#gis-file', { name: 'zz_spots.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: Buffer.from(kml) });
+  await page.waitForFunction(() => /2 features/.test(document.querySelector('.gis-import p[role=status]')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  ok((await page.textContent('.gis-import p[role=status]')).includes('mixed') && (await page.textContent('.gis-import p[role=status]')).includes('3 fields'), `KML is read (name, description, extended data): ${await page.textContent('.gis-import p[role=status]')}`);
+  await page.fill('#gis-name', '');
+
   await page.setInputFiles('#gis-file', { name: 'zz_hydrants.geojson', mimeType: 'application/geo+json', buffer: Buffer.from(fc([[-70.88, 42.55], [-70.87, 42.56], [-70.86, 42.57]])) });
   await page.waitForFunction(() => /3 features/.test(document.querySelector('.gis-import p[role=status]')?.textContent || ''));
   ok(await page.inputValue('#gis-name') === 'zz hydrants' && await page.inputValue('#gis-title') === 'NAME', 'the name and the field to name features by are filled in');
@@ -60,6 +77,22 @@ try {
   await page.click('table[aria-label="GIS layer imports"] button:has-text("Undo")');
   await page.waitForSelector('table[aria-label="GIS layer imports"] .muted');
   ok(fixtures.gis_features.filter(f => f.layer_key === ls.key).length === 0 && ls.hidden === true && /^Undone/.test(ls.notes), 'Undo removes only its features and hides the source');
+
+  // Export everything: one zip any unzip tool opens
+  await page.goto('http://localhost:8765/index.html#/admin/import');
+  await page.waitForSelector('.export-all button');
+  await scan('export-all');
+  const [zdl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('.export-all button')]);
+  const zpath = path.join(shots, `${tag}-export.zip`); await zdl.saveAs(zpath);
+  const { execFileSync } = await import('node:child_process');
+  const listing = execFileSync('python3', ['-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps({n:z.read(n).decode()[:4000] if n.endswith((".txt",".json")) else len(z.read(n)) for n in z.namelist()}))', zpath]).toString();
+  const z = JSON.parse(listing);
+  ok(zdl.suggestedFilename().startsWith('otto-export-') && z['README.txt']?.includes('Otto export'), `a zip with a README: ${Object.keys(z).length} files`);
+  ok(Object.keys(z).some(n => /^map layers\/places\.geojson$/.test(n)) && Object.keys(z).some(n => /^map layers\/places\.csv$/.test(n)), 'map layers come as GeoJSON and CSV');
+  ok(Object.keys(z).some(n => n.startsWith('tables/')), 'tables without locations come as CSV');
+  ok(JSON.parse(z['setup/fields.json'] || '[]').some(f => f.key === 'asset.brand'), 'the setup (fields, layer sources, layouts) is included');
+  ok(/Done: \d+ files/.test(await page.textContent('.export-all p[role=status]')), 'it says what it made');
+  fs.rmSync(zpath, { force: true });
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) {
   ok(false, 'crashed: ' + e.message.split('\n')[0]);

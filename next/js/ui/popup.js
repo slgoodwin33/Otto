@@ -54,7 +54,8 @@ export function showPopup(map, hits, lngLat, openRecord) {
     const fieldsEl = h('dl.pop-fields', h('dt.sr-only', 'Status'), h('dd.muted', 'Loading…'));
     const title = h('h2.pop-title', { id: titleId }, String(hit.props.title || hit.props.code || `#${hit.id}`));
     const code = h('p.pop-code', [hit.layerTitle, hit.props.code].filter(Boolean).join(' · '));
-    const actions = h('div.pop-actions',
+    const remote = hit.entity === 'remote';   // an outside service's feature: its own fields, no record in OTTO
+    const actions = h('div.pop-actions', remote ? null :
       h('button.btn.primary.sm', { type: 'button', onClick: () => { closePopup(); openRecord(hit); } }, 'Open record'));
     const pager = list.length > 1 ? h('div.pop-pager', { role: 'group', 'aria-label': 'Features here' },
       h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Previous feature here', dataset: { dir: 'prev' }, onClick: () => { i = (i - 1 + list.length) % list.length; show('[data-dir=prev]'); } }, icon('left', 16)),
@@ -64,6 +65,12 @@ export function showPopup(map, hits, lngLat, openRecord) {
     clear(box, title, code, fieldsEl, h('div.pop-foot', actions, pager));
     (focusSel ? box.querySelector(focusSel) : actions.querySelector('button'))?.focus({ preventScroll: true });
     fit();
+    if (remote) {
+      const lab = hit.labels || {};
+      const rows = Object.entries(hit.props).filter(([k, v]) => !['id', 'title'].includes(k) && v != null && v !== '' && !/^(shape|st_|objectid$|fid$|globalid$)/i.test(k));
+      clear(fieldsEl, rows.length ? rows.slice(0, 12).flatMap(([k, v]) => [h('dt', lab[k] || k.replace(/_/g, ' ')), h('dd', String(v))]) : [h('dt.sr-only', 'Fields'), h('dd.muted', 'No fields.')]);
+      fit(); return;
+    }
     if (!meta) { clear(fieldsEl); return; }
     try {
       const { data } = await select(meta.table, { select: meta.select || '*', id: `eq.${hit.id}`, limit: 1 });

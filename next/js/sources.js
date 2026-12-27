@@ -1,3 +1,4 @@
+import { remoteSource } from './remote.js';
 // Every record type on Personal Database that can be a layer, a work layer or an attribute table.
 // A source says where its rows are (table + select), how to title them, where they sit on the map
 // (lat/lng columns, possibly inside an embed; or none: then it is table-only), and which fields
@@ -48,6 +49,16 @@ export const SOURCES = {
     select: 'id,code,place,arrived_at,left_at,minutes,status,source,lat,lon', order: 'arrived_at.desc', lat: 'lat', lng: 'lon',
     sub: r => r.arrived_at?.slice(0, 10) || '',
     fields: [F('place', 'Place'), F('arrived_at', 'Arrived', 'datetime'), F('minutes', 'Minutes', 'num'), F('status', 'Status', 'choice')]
+  },
+  // Parcels I visit (TD-00193): only parcels a visit falls in, counts computed in the database. Hidden until its
+  // layer_sources row exists (migration 20261227000000_visited_parcels); js/parcels.js finds new visits' parcels.
+  parcels: {
+    label: 'Parcels I visit', group: 'Places', entity: 'parcel', table: 'v_parcels_visited', title: 'address', fallbackTitle: 'source_id', hidden: true, parcels: true,
+    select: 'id,source,source_id,address,town,state,use_code,lot_acres,visit_count,confirmed_count,first_visit,last_visit,place_name,geojson',
+    order: 'visit_count.desc', geojson: 'geojson', spatial: true,
+    sub: r => [r.town, `${r.visit_count} visit${r.visit_count === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
+    fields: [F('address', 'Address'), F('town', 'Town', 'choice'), F('visit_count', 'Visits', 'num'), F('confirmed_count', 'Confirmed visits', 'num'),
+      F('first_visit', 'First visit', 'datetime'), F('last_visit', 'Last visit', 'datetime'), F('use_code', 'Use code', 'choice'), F('lot_acres', 'Lot (acres)', 'num')]
   },
   places: {
     label: 'Places', group: 'Places', entity: 'place', table: 'locations', title: 'name',
@@ -202,10 +213,10 @@ export function gisSource(r) {
 }
 export function applyLayerSources(rows) {
   for (const r of rows || []) {
-    const base = r.kind === 'gis' ? gisSource(r) : SOURCES[r.key];
-    if (!base) continue;   // outside services (xyz, wms…) come with Admin › Layers' next step
+    const base = r.kind === 'gis' ? gisSource(r) : ['xyz', 'wms', 'arcgis'].includes(r.kind) ? remoteSource(r) : SOURCES[r.key];
+    if (!base) continue;
     SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: r.folder || base.group, hidden: !!r.hidden,
-      minZoom: r.min_zoom ?? undefined, maxZoom: r.max_zoom ?? undefined, rank: r.sort ?? 0 });
+      minZoom: r.min_zoom ?? base.minZoom ?? undefined, maxZoom: r.max_zoom ?? undefined, rank: r.sort ?? 0 });
   }
 }
 

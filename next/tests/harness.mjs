@@ -63,11 +63,12 @@ export const fixtures = {
     { id: 2, key: 'asset.purchase_price', label: 'Price paid', type: 'usd', unit: null, digits: null, options: {}, hidden: false, sort: 2, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null },
     { id: 3, key: 'asset.condition', label: 'Condition', type: 'choice', unit: null, digits: null, options: { values: ['excellent', 'good', 'fair', 'poor'] }, hidden: false, sort: 3, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null }],
   // what the database holds since Dec 26: one row per source in js/sources.js (seeded from it), definitions trimmed
-  layer_sources: Object.entries(SOURCES).map(([key, s], i) => ({ id: i + 1, key, label: s.label, folder: s.group, kind: 'table', definition: { table: s.table },
+  layer_sources: Object.entries(SOURCES).filter(([, s]) => !s.hidden).map(([key, s], i) =>   // a source hidden in code (parcels) has no row until its migration
+    ({ id: i + 1, key, label: s.label, folder: s.group, kind: 'table', definition: { table: s.table },
     url: null, spatial: s.spatial !== false, min_zoom: null, max_zoom: null, hidden: false, sort: (i + 1) * 10, import_batch_id: null, notes: null })),
   app_settings: [], gis_features: [],
-  asset_groups: [{ id: 1, name: 'Car', class_id: 1 }, { id: 2, name: 'Seating', class_id: 2 }, { id: 3, name: 'Strings', class_id: 3 }, { id: 4, name: 'Tops', class_id: 4 }],
-  asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [],
+  asset_groups: [{ id: 1, code: 'GP-00001', name: 'Car', class_id: 1, sort: 100 }, { id: 2, code: 'GP-00002', name: 'Seating', class_id: 2, sort: 100 }, { id: 3, code: 'GP-00003', name: 'Strings', class_id: 3, sort: 100 }, { id: 4, code: 'GP-00004', name: 'Tops', class_id: 4, sort: 100 }],
+  asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [], sort: 100,
     group: { name: inventory[id - 1].asset_group, class: { name: inventory[id - 1].asset_class } } })),
   activities: [{ id: 1, code: 'AV-00001', name: 'Repair', default_every_months: null, active: true, sort: 0, layout: null, service_kind: 'repair' },
     { id: 2, code: 'AV-00002', name: 'Oil change', default_every_months: 5, active: true, sort: 1, layout: null, service_kind: 'oil' },

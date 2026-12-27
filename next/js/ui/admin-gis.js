@@ -12,14 +12,14 @@ const CHUNK = 400;
 
 // GeoJSON text → { features, properties: [{key, label, type}], geometry } or throws a plain-language error
 export function readGeoJSON(text) {
-  let j;
-  try { j = JSON.parse(text); } catch { throw new Error('This isn\'t a GeoJSON file (it isn\'t valid JSON).'); }
+  let j = text;
+  if (typeof text === 'string') try { j = JSON.parse(text); } catch { throw new Error('This isn\'t a GeoJSON file (it isn\'t valid JSON).'); }
   const features = (j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : j.type && j.coordinates ? [{ type: 'Feature', geometry: j, properties: {} }] : [])
     .filter(f => f?.geometry?.type && f.geometry.coordinates);
   if (!features.length) throw new Error('No features with a geometry in this file.');
   const first = JSON.stringify(features[0].geometry.coordinates).match(/-?\d+(\.\d+)?/g)?.slice(0, 2).map(Number) || [];
   if (j.crs?.properties?.name && !/4326|CRS84/i.test(j.crs.properties.name) || Math.abs(first[0]) > 180 || Math.abs(first[1]) > 90)
-    throw new Error('The coordinates aren\'t longitude / latitude. Export the file in WGS 84 (EPSG:4326) and try again (State Plane feet won\'t place right).');
+    throw new Error('The coordinates aren\'t longitude / latitude. Export the GeoJSON in WGS 84 (EPSG:4326), or zip the shapefile with its .prj and import the zip: Otto converts State Plane itself.');
   const keys = new Map();
   for (const f of features.slice(0, 500)) for (const [k, v] of Object.entries(f.properties || {})) {
     if (!keys.has(k)) keys.set(k, []);
@@ -33,11 +33,63 @@ export function readGeoJSON(text) {
   return { features, properties, geometry, mixed: types.size > 1 };
 }
 
+// A zipped shapefile (.shp + .dbf + .prj): read in the browser by shpjs, which turns its coordinates into WGS 84 using the .prj.
+// Several shapefiles in one zip: the first with features (the others are named in the message).
+export async function readShapefileZip(buf) {
+  const { default: shp } = await import('../../vendor/shp.esm.min.js');
+  let out;
+  try { out = await shp(buf); } catch (e) { throw new Error(`Couldn't read this zip as a shapefile: ${e.message}`); }
+  const list = (Array.isArray(out) ? out : [out]).filter(fc => fc?.features?.length);
+  if (!list.length) throw new Error('No shapefile with features in this zip (it needs the .shp and .dbf; the .prj to place it right).');
+  const parsed = readGeoJSON(list[0]);
+  if (list.length > 1) parsed.note = `This zip holds ${list.length} shapefiles; importing ${list[0].fileName || 'the first'}. Import the others one at a time.`;
+  return parsed;
+}
+
+// KML (Google Earth / My Maps): placemarks with a point, line or polygon, their name, description and extended data
+export function readKML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('This isn\'t a KML file (it isn\'t valid XML).');
+  const coords = el => (el?.textContent || '').trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number)).filter(c => c.length === 2 && c.every(Number.isFinite));
+  const geomOf = el => {
+    const parts = [];
+    for (const g of el.querySelectorAll('Point, LineString, Polygon')) {
+      if (g.tagName === 'Point') parts.push({ type: 'Point', coordinates: coords(g.querySelector('coordinates'))[0] });
+      else if (g.tagName === 'LineString') parts.push({ type: 'LineString', coordinates: coords(g.querySelector('coordinates')) });
+      else parts.push({ type: 'Polygon', coordinates: [g.querySelector('outerBoundaryIs coordinates'), ...g.querySelectorAll('innerBoundaryIs coordinates')].filter(Boolean).map(coords) });
+    }
+    const ok = parts.filter(p => p.coordinates?.length);
+    if (ok.length <= 1) return ok[0] || null;
+    const t = ok[0].type;
+    return ok.every(p => p.type === t) ? { type: `Multi${t}`, coordinates: ok.map(p => p.coordinates) } : { type: 'GeometryCollection', geometries: ok };
+  };
+  const features = [...doc.getElementsByTagName('Placemark')].map(pm => {
+    const props = {};
+    const name = pm.getElementsByTagName('name')[0]?.textContent?.trim(); if (name) props.name = name;
+    const desc = pm.getElementsByTagName('description')[0]?.textContent?.trim(); if (desc) props.description = desc.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const d of pm.querySelectorAll('ExtendedData Data')) props[d.getAttribute('name')] = d.querySelector('value')?.textContent ?? null;
+    for (const d of pm.querySelectorAll('ExtendedData SimpleData')) props[d.getAttribute('name')] = d.textContent;
+    return { type: 'Feature', geometry: geomOf(pm), properties: props };
+  }).filter(f => f.geometry && f.geometry.type !== 'GeometryCollection');
+  return readGeoJSON({ type: 'FeatureCollection', features });
+}
+
+// Any GIS file he picks → parsed features (GeoJSON, zipped shapefile, KML)
+export async function readGISFile(f) {
+  const n = f.name.toLowerCase();
+  if (n.endsWith('.zip')) return readShapefileZip(await f.arrayBuffer());
+  if (n.endsWith('.kml')) return readKML(await f.text());
+  if (n.endsWith('.kmz')) throw new Error('A KMZ is a zipped KML: unzip it and import the .kml inside.');
+  if (n.endsWith('.shp')) throw new Error('Zip the shapefile first: the .shp, .dbf, .shx and .prj together in one .zip.');
+  return readGeoJSON(await f.text());
+}
+const KIND_OF = n => /\.zip$/i.test(n) ? ['zip', 'application/zip'] : /\.kml$/i.test(n) ? ['kml', 'application/vnd.google-earth.kml+xml'] : ['geojson', 'application/geo+json'];
+
 // Admin › Import: "A GIS file as a map layer"
 export function gisImportSection() {
   const box = h('section.block.gis-import');
   const msg = h('p.form-msg', { role: 'alert' }), progress = h('p.muted', { role: 'status' });
-  const file = h('input#gis-file', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json' });
+  const file = h('input#gis-file', { type: 'file', accept: '.geojson,.json,.zip,.kml,application/geo+json,application/json,application/zip,application/vnd.google-earth.kml+xml' });
   const name = h('input#gis-name', { placeholder: 'e.g. Beverly parcels' });
   const folder = h('input#gis-folder', { value: 'Imported' });
   const title = h('select#gis-title');
@@ -46,15 +98,16 @@ export function gisImportSection() {
     msg.textContent = ''; parsed = null; clear(title);
     const f = file.files[0]; if (!f) return;
     try {
-      parsed = readGeoJSON(await f.text());
-      if (!name.value) name.value = f.name.replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ');
+      progress.textContent = 'Reading…';
+      parsed = await readGISFile(f);
+      if (!name.value) name.value = f.name.replace(/\.(geo)?json$|\.zip$|\.kml$/i, '').replace(/[_-]+/g, ' ');
       clear(title, h('option', { value: '' }, '(number only)'), parsed.properties.map(p => h('option', { value: p.key, selected: /^(name|title|label)$/i.test(p.key) }, p.key)));
-      progress.textContent = `${parsed.features.length.toLocaleString()} features · ${parsed.geometry}${parsed.mixed ? ' (mixed: drawn as shapes)' : ''} · ${parsed.properties.length} fields`;
+      progress.textContent = `${parsed.features.length.toLocaleString()} features · ${parsed.geometry}${parsed.mixed ? ' (mixed: drawn as shapes)' : ''} · ${parsed.properties.length} fields${parsed.note ? `. ${parsed.note}` : ''}`;
     } catch (e) { msg.textContent = e.message; progress.textContent = ''; }
   });
   const go = async e => {
     e.preventDefault();
-    if (!parsed) { msg.textContent = 'Choose a GeoJSON file first.'; return file.focus(); }
+    if (!parsed) { msg.textContent = 'Choose a GIS file first.'; return file.focus(); }
     if (!name.value.trim()) { msg.textContent = 'Give the layer a name.'; return name.focus(); }
     const btn = box.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = '';
     const f = file.files[0], key = `gis_${Date.now().toString(36)}`;
@@ -63,7 +116,8 @@ export function gisImportSection() {
       await insert('layer_sources', { key, label: name.value.trim(), folder: folder.value.trim() || 'Imported', kind: 'gis', spatial: true, sort: 1000,
         definition: { properties: props, title: title.value || null, geometry: parsed.geometry, file_name: f.name, features: parsed.features.length } });
       progress.textContent = 'Keeping the original file…';
-      try { await uploadFile('gis', `${key}/${gisKey(f.name)}.geojson`, f, 'application/geo+json'); }
+      const [ext, mime] = KIND_OF(f.name);
+      try { await uploadFile('gis', `${key}/${gisKey(f.name.replace(/\.[^.]+$/, ''))}.${ext}`, f, mime); }
       catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
       let n = 0;
       for (let i = 0; i < parsed.features.length; i += CHUNK) {
@@ -80,7 +134,7 @@ export function gisImportSection() {
     btn.disabled = false;
   };
   return clear(box, h('h3', 'A GIS file as a map layer'),
-    h('p.muted', 'GeoJSON in WGS 84 (longitude / latitude). Each feature keeps all its fields. The original file is kept too.'),
+    h('p.muted', 'A zipped shapefile (with its .prj: State Plane is converted), KML, or GeoJSON in WGS 84. Each feature keeps all its fields. The original file is kept too.'),
     h('form', { onSubmit: go },
       h('div.form-field', h('label', { for: 'gis-file' }, 'File'), file),
       h('div.form-grid', h('div.form-field', h('label', { for: 'gis-name' }, 'Layer name'), name), h('div.form-field', h('label', { for: 'gis-folder' }, 'Folder'), folder)),
@@ -125,12 +179,68 @@ function save(text, name, type) {
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-export async function exportSource(key, format) {
+const EXPORT_MAX = 50000;
+const fileBase = src => gisKey(src.label).toLowerCase();
+// A source's rows as files: CSV always, GeoJSON too when it's on the map
+async function sourceFiles(key, formats = ['csv', 'geojson']) {
   const src = SOURCES[key];
-  if (!src) throw new Error('Unknown layer source');
-  const { data } = await select(src.table, buildQuery(src, [], { limit: 50000, spatialOnly: false }));
-  const stamp = new Date().toISOString().slice(0, 10), base = `otto-${gisKey(src.label).toLowerCase()}-${stamp}`;
-  if (format === 'geojson') save(JSON.stringify(toFeatures(src, data)), `${base}.geojson`, 'application/geo+json');
-  else save(toCSV((data || []).map(({ geojson, ...r }) => r)), `${base}.csv`, 'text/csv');
-  return data?.length || 0;
+  if (!src || src.remote) throw new Error(src?.remote ? 'An outside service layer stays with that service' : 'Unknown layer source');
+  const { data } = await select(src.table, buildQuery(src, [], { limit: EXPORT_MAX, spatialOnly: false }));
+  const rows = data || [], out = [];
+  if (formats.includes('geojson') && src.spatial) out.push({ ext: 'geojson', type: 'application/geo+json', data: JSON.stringify(toFeatures(src, rows)) });
+  if (formats.includes('csv')) out.push({ ext: 'csv', type: 'text/csv', data: toCSV(rows.map(({ geojson, ...r }) => r)) });
+  return { src, rows: rows.length, full: rows.length >= EXPORT_MAX, files: out };
+}
+export async function exportSource(key, format) {
+  const { src, rows, files } = await sourceFiles(key, [format]);
+  const f = files[0];
+  if (!f) throw new Error('This layer has no locations to export as GeoJSON');
+  save(f.data, `otto-${fileBase(src)}-${new Date().toISOString().slice(0, 10)}.${f.ext}`, f.type);
+  return rows;
+}
+
+// Admin › Export everything: one zip with every layer source in Otto's database (CSV, + GeoJSON when on the map) and how
+// Otto is set up (fields, layer sources, layouts). Made in the browser; nothing leaves his device but the download.
+export async function exportEverything(onProgress = () => {}) {
+  const { makeZip } = await import('../zip.js');
+  const stamp = new Date().toISOString().slice(0, 10), files = [], notes = [];
+  const keys = Object.keys(SOURCES).filter(k => !SOURCES[k].remote && SOURCES[k].table);
+  let i = 0;
+  for (const k of keys) {
+    onProgress(`Layer ${++i} of ${keys.length}: ${SOURCES[k].label}…`);
+    try {
+      const r = await sourceFiles(k);
+      const folder = r.src.spatial ? 'map layers' : 'tables';
+      for (const f of r.files) files.push({ name: `${folder}/${fileBase(r.src)}.${f.ext}`, data: f.data });
+      notes.push(`${r.src.label}: ${r.rows.toLocaleString()} rows${r.full ? ` (the first ${EXPORT_MAX.toLocaleString()} only)` : ''}`);
+    } catch (e) { notes.push(`${SOURCES[k].label}: not exported (${e.message})`); }
+  }
+  onProgress('How Otto is set up…');
+  const setup = [['fields', 'key,label,type,unit,digits,options,scope,entity,asset_class_id,asset_type_id,activity_id,hidden,sort'], ['layer_sources', '*'],
+    ['asset_classes', 'id,name,side_table,layout'], ['asset_types', 'id,name,group_id,layout'], ['activities', 'id,name,service_kind,layout']];
+  for (const [t, sel] of setup) {
+    try { const { data } = await select(t, { select: sel, order: 'id.asc' }); files.push({ name: `setup/${t}.json`, data: JSON.stringify(data || [], null, 2) }); }
+    catch (e) { notes.push(`setup/${t}: not exported (${e.message})`); }
+  }
+  files.unshift({ name: 'README.txt', data: `Otto export, ${new Date().toLocaleString()}\n\n` +
+    'map layers/: each layer source with locations, as GeoJSON (WGS 84) and CSV.\ntables/: sources without locations, as CSV.\n' +
+    'setup/: fields, layer sources and layouts, as JSON.\nOutside-service layers (ArcGIS, tiles, WMS) stay with their service and are not included.\n\n' + notes.join('\n') + '\n' });
+  const blob = makeZip(files);
+  const a = h('a', { href: URL.createObjectURL(blob), download: `otto-export-${stamp}.zip` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return { files: files.length, bytes: blob.size, notes };
+}
+
+export function exportEverythingSection() {
+  const status = h('p.muted', { role: 'status' });
+  const btn = h('button.btn.primary', { type: 'button', onClick: async () => {
+    btn.disabled = true;
+    try { const r = await exportEverything(t => { status.textContent = t; });
+      status.textContent = `Done: ${r.files} files, ${(r.bytes / 1048576).toFixed(1)} MB. ${r.notes.filter(n => /not exported|only\)/.test(n)).join(' · ')}`.trim(); }
+    catch (e) { status.textContent = `Stopped: ${e.message}`; }
+    btn.disabled = false;
+  } }, icon('download', 16), 'Export everything');
+  return h('section.block.export-all', h('h3', 'Export everything'),
+    h('p.muted', 'One zip: every layer and table as CSV (and GeoJSON for what\'s on the map), plus how Otto is set up (fields, layer sources, layouts). It downloads to this device.'),
+    btn, status);
 }
