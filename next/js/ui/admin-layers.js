@@ -185,9 +185,11 @@ export function layersAdminPage() {
       for (const f of files.files) {
         try {
           const parsed = await readGISFile(f);
-          const keyField = parsed.properties.find(x => /^(parcel_?id|loc_?id|map_?par_?id|pid|gis_?id)$/i.test(x.key))?.key || '';
+          // a parcel-style key means parcels; gis_id is only an ID (every layer has one), so it picks the match field, never the class
+          const parcelKey = parsed.properties.find(x => /^(parcel_?id|loc_?id|map_?par_?id|pid)$/i.test(x.key))?.key || '';
+          const keyField = parcelKey || parsed.properties.find(x => /^gis_?id$/i.test(x.key))?.key || '';
           items.push({ file: f, parsed, name: f.name.replace(/\.(geo)?json$|\.zip$|\.kml$/i, '').replace(/[_-]+/g, ' '),
-            title: parsed.properties.find(x => /^(address|name|title|label)$/i.test(x.key))?.key || '', featureClass: /parcel/i.test(f.name) || keyField ? 'parcels' : null, match: keyField, appendTo: null });
+            title: parsed.properties.find(x => /^(address|name|title|label)$/i.test(x.key))?.key || '', featureClass: /parcel/i.test(f.name) || parcelKey ? 'parcels' : null, match: keyField, appendTo: null });
         } catch (e) { items.push({ file: f, error: e.message }); }
       }
       const good = items.filter(it => it.parsed).length;

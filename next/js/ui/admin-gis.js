@@ -96,6 +96,14 @@ async function saveBatch(rows, onProgress) {
     catch (err) { if (tries >= 3 || /permission|violates|invalid/i.test(err.message)) throw err; onProgress(`Connection hiccup, trying again (${tries})…`); await new Promise(r => setTimeout(r, 1500 * tries)); }
   }
 }
+// Every imported feature has an ID field (Samuel, Dec 28: "every layer should get an ID field"): a file's own gis_id is kept;
+// a feature without one gets a new UUID, and a feature replacing a matched one keeps that one's gis_id, so the ID never changes.
+export const ID_FIELD = 'gis_id';
+const withId = (props, keep) => { const p = { ...(props || {}) }; if (p[ID_FIELD] == null || p[ID_FIELD] === '') p[ID_FIELD] = keep || crypto.randomUUID(); return p; };
+const idFirst = list => {   // the ID field first in the layer's field list (the file's own, or a new one)
+  const own = list.find(p => p.key === ID_FIELD);
+  return [{ type: 'text', ...own, key: ID_FIELD, label: own?.label && own.label !== ID_FIELD.replace(/_/g, ' ') ? own.label : 'GIS ID' }, ...list.filter(p => p.key !== ID_FIELD)];
+};
 export async function importLayer({ file, parsed, name, folder, title, featureClass = null, append = null, onProgress = () => {}, turnOn = true }) {
   const total = parsed.features.length;
   if (append) {
@@ -109,15 +117,16 @@ export async function importLayer({ file, parsed, name, folder, title, featureCl
     const fresh = [], replace = [];
     for (const ft of parsed.features) {
       const k = match ? ft.properties?.[match] : null, old = k != null && k !== '' ? existing.get(String(k)) : null;
-      if (!old) fresh.push({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} });
-      else if (JSON.stringify(old.geojson) !== JSON.stringify(ft.geometry) || JSON.stringify(old.properties) !== JSON.stringify(ft.properties || {})) replace.push([old.id, ft]);
+      if (!old) fresh.push({ layer_key: key, geojson: ft.geometry, properties: withId(ft.properties) });
+      else { const props = withId(ft.properties, old.properties?.[ID_FIELD]);
+        if (JSON.stringify(old.geojson) !== JSON.stringify(ft.geometry) || JSON.stringify(old.properties) !== JSON.stringify(props)) replace.push([old.id, { geometry: ft.geometry, properties: props }]); }
     }
     let n = 0;
     for (let i = 0; i < fresh.length; i += CHUNK) { await saveBatch(fresh.slice(i, i + CHUNK), onProgress); n += Math.min(CHUNK, fresh.length - i); onProgress(`Added ${n.toLocaleString()} of ${fresh.length.toLocaleString()} new features…`); }
     for (const [i, [id, ft]] of replace.entries()) { await update('gis_features', id, { geojson: ft.geometry, properties: ft.properties || {} }); if (i % 25 === 0) onProgress(`Replaced ${i + 1} of ${replace.length}…`); }
     const { data: [src] } = await select('layer_sources', { select: 'id,definition', key: `eq.${key}` });
     const props = new Map((src?.definition?.properties || []).map(p => [p.key, p]));
-    for (const p of parsed.properties) if (!props.has(p.key)) props.set(p.key, p);
+    for (const p of idFirst(parsed.properties)) if (!props.has(p.key)) props.set(p.key, p);
     if (src) await update('layer_sources', src.id, { definition: { ...src.definition, properties: [...props.values()], features: Number(src.definition?.features || 0) + fresh.length }, updated_at: new Date().toISOString() });
     await M.loadCatalog();
     onProgress(`Done: ${fresh.length.toLocaleString()} added, ${replace.length.toLocaleString()} replaced, ${(total - fresh.length - replace.length).toLocaleString()} already the same.`);
@@ -126,14 +135,14 @@ export async function importLayer({ file, parsed, name, folder, title, featureCl
   const key = `gis_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   await insert('layer_sources', { key, label: name, folder: folder || 'Imported', kind: 'gis', spatial: true, sort: 1000, feature_class: featureClass || 'imported',
     min_zoom: total > BY_VIEW_OVER ? BY_VIEW_ZOOM : total > 5000 ? 12 : null,   // a big layer draws from about town size; one over 20,000 is read by view from zoom 13
-    definition: { properties: parsed.properties.map(p => ({ ...p })), title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
+    definition: { properties: idFirst(parsed.properties).map(p => ({ ...p })), title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
   onProgress('Keeping the original file…');
   const [ext, mime] = KIND_OF(file.name);
   try { await uploadFile('gis', `${key}/${gisKey(file.name.replace(/\.[^.]+$/, ''))}.${ext}`, file, mime); }
   catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
   let n = 0;
   for (let i = 0; i < total; i += CHUNK) {
-    await saveBatch(parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} })), onProgress);
+    await saveBatch(parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: withId(ft.properties) })), onProgress);
     n = Math.min(i + CHUNK, total); onProgress(`Saved ${n.toLocaleString()} of ${total.toLocaleString()} features…`);
   }
   await M.loadCatalog();
