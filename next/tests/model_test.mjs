@@ -87,7 +87,7 @@ try {
   await page.waitForSelector('.feat-pop .pop-actions button:has-text("View 3D model")');
   ok((await page.textContent('.feat-pop')).includes('ZZ Guitar'), 'tapping the asset shows its popup');
   const btns = await page.$$eval('.feat-pop .pop-actions button', b => b.map(x => x.textContent));
-  ok(btns.join(',') === 'Open record,View 3D model', `popup buttons: ${btns.join(' · ')}`);
+  ok(btns.join(',') === 'Open record,Move,View 3D model', `popup buttons: ${btns.join(' · ')}`);
   await scan('popup');
   await shot('03-popup');
   await page.click('.feat-pop button:has-text("View 3D model")');

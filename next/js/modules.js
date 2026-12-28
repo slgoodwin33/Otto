@@ -242,6 +242,7 @@ export const MODULES = [
       { key: 'structure', label: 'Structure', kind: 'admin', view: 'structure' },
       { key: 'layouts', label: 'Layouts', kind: 'admin', view: 'layouts' },
       { key: 'layers', label: 'Layers', kind: 'admin', view: 'layers' },
+      { key: 'libraries', label: 'Libraries', kind: 'admin', view: 'libraries' },
       { key: 'automations', label: 'Automations', kind: 'admin', view: 'automations' },
       { key: 'asset-types', label: 'Asset types', kind: 'table', entity: 'asset_type', table: 'asset_types',
         select: 'id,code,name,field_defs,group:asset_groups(name,class:asset_classes(name))', order: 'name.asc', search: ['name'],

@@ -1,3 +1,4 @@
+import { groupOfClass, labelOf } from './libraries.js';
 import { remoteSource } from './remote.js';
 // Every record type on Personal Database that can be a layer, a work layer or an attribute table.
 // A source says where its rows are (table + select), how to title them, where they sit on the map
@@ -62,8 +63,16 @@ export const SOURCES = {
   },
   places: {
     label: 'Places', group: 'Places', entity: 'place', table: 'locations', title: 'name',
-    select: 'id,code,name,address,lat,lng,radius_m', order: 'name.asc', lat: 'lat', lng: 'lng', sub: r => r.address || '',
-    fields: [F('name', 'Name'), F('address', 'Address')]
+    select: 'id,code,name,address,lat,lng,radius_m,place_type', order: 'name.asc', lat: 'lat', lng: 'lng', sub: r => [labelOf('place_types', r.place_type), r.address].filter(Boolean).join(' · '),
+    fields: [F('name', 'Name'), F('address', 'Address'), F('place_type', 'Type')]
+  },
+  // Landmarks (B6, Dec 28: "For dad's house, this should be a layer of my landmarks"): My places with a type other than Home or
+  // Work (Family, Friends, Landmark, Historic site, Trailhead, Favourite…), named and coloured by type. No second copy of a place.
+  landmarks: {
+    label: 'Landmarks', group: 'Landmarks', entity: 'place', table: 'locations', title: 'name',
+    select: 'id,code,name,address,lat,lng,radius_m,place_type', order: 'name.asc', lat: 'lat', lng: 'lng', fixed: { place_type: 'not.in.(home,work)' },
+    sub: r => [labelOf('place_types', r.place_type), r.address].filter(Boolean).join(' · '),
+    fields: [F('name', 'Name'), F('place_type', 'Type'), F('address', 'Address')]
   },
   people: {
     label: 'People', group: 'People', entity: 'person', table: 'people', title: 'name',
@@ -201,6 +210,7 @@ function condParam(source, c) {
 // ───── Layer sources from the database (table layer_sources, Dec 26; Admin › Layers) ─────
 // A source in this file keeps its query and code (sub…); the database says its name, folder, zoom range, order and whether it
 // is offered. An imported GIS file (kind gis) is a source only the database knows: its features are rows of gis_features.
+export const BY_VIEW_OVER = 20000, BY_VIEW_ZOOM = 13;
 export const gisKey = s => String(s).replace(/[^\w]/g, '_').slice(0, 40) || 'field';
 export function gisSource(r) {
   const d = r.definition || {};
@@ -209,13 +219,15 @@ export function gisSource(r) {
     select: ['id', 'geojson', ...props.map(p => `${p.alias}:properties->>${p.key}`)].join(','), order: 'id.asc', limit: 250000,   // every feature (read in pages; a town of parcels is ~10,000)
     fixed: { layer_key: `eq.${r.key}` }, geojson: 'geojson', title: props.find(p => p.key === d.title)?.alias || 'id', spatial: true,
     geometry: d.geometry || 'point',
-    fields: props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}` })) };
+    // a big layer (the combined parcels) is read for the view only (gis_features_in_view, B5); a smaller one whole, kept on the phone
+    byView: d.by_view ?? (Number(d.features) > BY_VIEW_OVER),
+    fields: props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}`, prop: p.key })) };
 }
 export function applyLayerSources(rows) {
   for (const r of rows || []) {
     const base = r.kind === 'gis' ? gisSource(r) : ['xyz', 'wms', 'arcgis'].includes(r.kind) ? remoteSource(r) : SOURCES[r.key];
     if (!base) continue;
-    SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: r.folder || base.group, hidden: !!r.hidden,
+    SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: groupOfClass(r.feature_class) || r.folder || base.group, hidden: !!r.hidden, featureClass: r.feature_class || null,
       minZoom: r.min_zoom ?? base.minZoom ?? undefined, maxZoom: r.max_zoom ?? undefined, rank: r.sort ?? 0 });
   }
 }
@@ -243,6 +255,30 @@ export function buildQuery(source, where = [], { limit = 2000, spatialOnly = tru
   }
   if (extra.and && q.and) extra = { ...extra, and: `(${q.and.slice(1, -1)},${extra.and.slice(1, -1)})` };
   return { ...q, ...extra, select: sel };
+}
+
+// The same conditions, checked in the browser (a layer read by view gets its rows from a function, not a filtered query)
+export function matchRow(source, where, r) {
+  return (where || []).every(c => {
+    if (!c?.field || !c.op) return true;
+    const f = source.fields.find(x => x.key === c.field) || { type: 'text' };
+    let v = r[c.field], want = c.value;
+    if (f.type === 'money' && want !== '' && want != null) want = Math.round(Number(want) * 100);
+    if (['date', 'datetime'].includes(f.type)) want = resolveDate(want);
+    const num = x => x !== '' && x != null && Number.isFinite(Number(x));
+    const cmp = num(v) && num(want) ? Number(v) - Number(want) : String(v ?? '').localeCompare(String(want ?? ''));
+    const low = x => String(x ?? '').toLowerCase();
+    switch (c.op) {
+      case 'eq': return num(v) && num(want) ? Number(v) === Number(want) : low(v) === low(want);
+      case 'neq': return num(v) && num(want) ? Number(v) !== Number(want) : low(v) !== low(want);
+      case 'contains': return low(v).includes(low(want));
+      case 'gt': case 'after': return v != null && v !== '' && cmp > 0;
+      case 'lt': case 'before': return v != null && v !== '' && cmp < 0;
+      case 'empty': return v == null || v === '';
+      case 'filled': return v != null && v !== '';
+      default: return true;
+    }
+  });
 }
 
 const dig = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);

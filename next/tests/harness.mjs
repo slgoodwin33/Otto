@@ -67,6 +67,19 @@ export const fixtures = {
     ({ id: i + 1, key, label: s.label, folder: s.group, kind: 'table', definition: { table: s.table },
     url: null, spatial: s.spatial !== false, min_zoom: null, max_zoom: null, hidden: false, sort: (i + 1) * 10, import_batch_id: null, notes: null })),
   app_settings: [], gis_features: [],
+  // B1 (Dec 28): libraries, seeded like Personal Database (Feature classes, Place types)
+  libraries: [{ id: 1, key: 'feature_classes', name: 'Feature classes', kind: 'coded', min_value: null, max_value: null, description: 'What every asset and layer is', sort: 0 },
+    { id: 2, key: 'place_types', name: 'Place types', kind: 'coded', min_value: null, max_value: null, description: 'What a place in My places is', sort: 1 }],
+  library_values: [
+    ...['Vehicle', 'Electronics', 'Musical Instrument', 'Clothing', 'Accessory', 'Jewelry', 'Furniture', 'Sporting Goods', 'Appliance'].map((n, i) =>
+      ({ id: 10 + i, library_id: 1, code: n.toLowerCase().replace(/[^a-z0-9]+/g, '_'), label: n, sort: i, active: true, color: null, icon: null, parent_id: null, asset_class_id: i + 1 })),
+    { id: 30, library_id: 1, code: 'land', label: 'Land', sort: 100, active: true, color: null, icon: null, parent_id: null, asset_class_id: null },
+    { id: 31, library_id: 1, code: 'parcels', label: 'Parcels', sort: 101, active: true, color: null, icon: null, parent_id: 30, asset_class_id: null },
+    { id: 32, library_id: 1, code: 'boundaries', label: 'Boundaries', sort: 102, active: true, color: null, icon: null, parent_id: 30, asset_class_id: null },
+    { id: 33, library_id: 1, code: 'landmarks', label: 'Landmarks', sort: 110, active: true, color: null, icon: null, parent_id: null, asset_class_id: null },
+    { id: 34, library_id: 1, code: 'imported', label: 'Imported', sort: 150, active: true, color: null, icon: null, parent_id: null, asset_class_id: null },
+    ...['Home', 'Family', 'Friends', 'Work', 'Landmark', 'Historic site', 'Trailhead', 'Favourite'].map((n, i) =>
+      ({ id: 40 + i, library_id: 2, code: n.toLowerCase().replace(/[^a-z0-9]+/g, '_'), label: n, sort: i, active: true, color: null, icon: null, parent_id: null, asset_class_id: null }))],
   asset_groups: [{ id: 1, code: 'GP-00001', name: 'Car', class_id: 1, sort: 100 }, { id: 2, code: 'GP-00002', name: 'Seating', class_id: 2, sort: 100 }, { id: 3, code: 'GP-00003', name: 'Strings', class_id: 3, sort: 100 }, { id: 4, code: 'GP-00004', name: 'Tops', class_id: 4, sort: 100 }],
   asset_types: [1, 2, 3, 4].map(id => ({ id, code: `TY-0000${id}`, name: inventory[id - 1].asset_type, group_id: id, field_defs: [], sort: 100,
     group: { name: inventory[id - 1].asset_group, class: { name: inventory[id - 1].asset_class } } })),
@@ -143,6 +156,10 @@ export const fixtures = {
   flight_pulls: [],
   zones: [], calendar_events: [], courses: [], drone_invoices: [], interactions: [], gifts: []
 };
+// columns added Dec 28 (B2 fields.library_id, B3 feature_class, B6 locations.place_type / geojson)
+fixtures.fields.forEach(f => { f.library_id ??= null; });
+fixtures.layer_sources.forEach(r => { r.feature_class ??= null; });
+fixtures.locations.forEach(r => { r.place_type ??= null; r.geojson ??= null; });
 let nextId = 100;
 
 // PostgREST filters the app uses, on fixture rows (dotted keys read embedded rows; a missing embed fails the test, like !inner).
@@ -167,12 +184,15 @@ function test(v, expr) {
     case 'in': r = arg.replace(/^\(|\)$/g, '').split(',').includes(String(v)); break;
     default: r = true;
   }
+  if (not && v == null && op !== 'is') return false;   // SQL: NULL is neither in nor not in a list (not.in, not.ilike leave it out)
   return not ? !r : r;
 }
 // select=alias:column renames (top level only; embeds come ready-made in the fixtures)
 function applyAliases(rows, sel) {
-  const al = String(sel || '').split(/,(?![^(]*\))/).map(x => /^(\w+):(\w+)$/.exec(x.trim())).filter(Boolean);
-  return al.length ? rows.map(r => { const o = { ...r }; for (const [, a, c] of al) o[a] = r[c]; return o; }) : rows;
+  // and JSON paths, like PostgREST: k:properties->>parcel_id (->> gives text)
+  const al = String(sel || '').split(/,(?![^(]*\))/).map(x => /^(\w+):(\w+(?:->>?\w+)*)$/.exec(x.trim())).filter(Boolean);
+  const read = (r, c) => { const v = dig(r, c.replace(/->>?/g, '.')); return /->>/.test(c) && v != null && typeof v !== 'object' ? String(v) : v; };
+  return al.length ? rows.map(r => { const o = { ...r }; for (const [, a, c] of al) o[a] = read(r, c); return o; }) : rows;
 }
 function filterRows(rows, query) {
   return rows.filter(r => {
@@ -272,6 +292,11 @@ async function fakeSupabase(route) {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ Key: p.slice('/storage/v1/object/'.length) }) });
   }
 
+  if (p === '/rest/v1/rpc/gis_features_in_view') {   // B5: the features of a layer touching the box (by their first point), at most 8,000
+    const inBox = g => { const c = JSON.stringify(g?.coordinates || []).match(/-?\d+\.?\d*/g)?.map(Number) || []; return c[0] >= body.p_west && c[0] <= body.p_east && c[1] >= body.p_south && c[1] <= body.p_north; };
+    const rows = (fixtures.gis_features || []).filter(f => f.layer_key === body.p_layer && inBox(f.geojson)).slice(0, 8000);
+    return json(rows.map(f => ({ id: f.id, geojson: f.geojson, properties: f.properties })));
+  }
   if (p === '/rest/v1/rpc/eval_formula') {
     const f = String(body.formula || '').toLowerCase().replace(/\b[a-z_]\w*\b/g, k => (k in (body.vals || {}) ? `(${body.vals[k]})` : k)).replace(/\^/g, '**');
     try { return json(/^[\d.+\-*/() ]*(sqrt|abs|round)?[\d.+\-*/() a-z]*$/.test(f) ? Function(`"use strict";const {sqrt,abs,round}=Math;return (${f})`)() : null); } catch { return json(null); }

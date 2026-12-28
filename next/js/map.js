@@ -3,11 +3,12 @@
 // source from sources.js + conditions + a style. Rows are read with the user's session and turned into
 // GeoJSON here in the browser (Personal Database stores plain lat/lng columns).
 import { BASEMAPS, DEFAULT_VIEW } from './config.js';
-import { select, selectAll, PAGE_ROWS, insert, update, remove } from './api.js';
+import { select, selectAll, PAGE_ROWS, rpc, insert, update, remove } from './api.js';
 import { cacheGet, cachePut } from './cache.js';
-import { SOURCES, buildQuery, toFeatures, applyLayerSources } from './sources.js';
+import { SOURCES, buildQuery, toFeatures, applyLayerSources, matchRow, BY_VIEW_ZOOM } from './sources.js';
 import { debounce, toast } from './util.js';
 import { arcgisQueryBox } from './remote.js';
+import { loadLibraries, groupOfClass, valuesOf } from './libraries.js';
 import { token, tokens } from './tokens.js';
 import { effectiveTheme, onThemeChange } from './theme.js';
 
@@ -74,7 +75,7 @@ export async function initMap(container) {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
     viewListeners.forEach(fn => fn());
-    for (const k of enabled) { const s = SOURCES[getLayer(k)?.source]; if (s?.remote && !s.raster) loadLayer(k); }   // outside feature layers: what's in view
+    for (const k of enabled) { const s = SOURCES[getLayer(k)?.source]; if ((s?.remote && !s.raster) || s?.byView) loadLayer(k); }   // outside feature layers and big imported ones: what's in view
   }, 200));
   map.on('click', onClick);
   await loadCatalog();
@@ -82,8 +83,10 @@ export async function initMap(container) {
 }
 
 // ───────────── catalog (public.map_sets) ─────────────
-function groupFor(d, src) {
+function groupFor(d, src, fc) {
   if (d.group) return d.group;
+  const byClass = groupOfClass(fc);   // B3: the layer's feature class (Land, Vehicle…)
+  if (byClass) return byClass;
   const cls = (d.where || []).find(c => c.field === 'asset_class' && c.op === 'eq');
   if (src?.key === 'assets') return cls?.value || 'Assets';
   return src?.group || 'Other';
@@ -94,7 +97,7 @@ function fromRow(r) {
   return {
     key: `ms_${r.id}`, id: r.id, code: r.code, kind: r.kind, title: r.name, source: d.source, where: d.where || [],
     style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1, ...(d.style?.by ? { by: d.style.by } : {}) },
-    group: groupFor(d, src), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
+    featureClass: r.feature_class || src?.featureClass || null, group: groupFor(d, src, r.feature_class || src?.featureClass), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
     geometry_type: src?.raster ? 'raster' : src?.geometry === 'point' ? 'point' : src?.geojson || src?.geometry === 'polygon' ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
   };
 }
@@ -102,10 +105,11 @@ function fromRow(r) {
 export async function loadCatalog() {
   const before = catalog.map(l => l.key);
   let rows = [];
+  await loadLibraries();   // feature classes name the groups (B3)
   try { const { data: ls } = await select('layer_sources', { select: '*', order: 'sort.asc,id.asc' }); applyLayerSources(ls); }
   catch (e) { console.warn('layer_sources', e.message); }   // before the table existed, or offline: the sources in code
   try {
-    ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition,sort', kind: 'in.(layer,work_layer)', order: 'sort.asc,id.asc' }));
+    ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition,sort,feature_class', kind: 'in.(layer,work_layer)', order: 'sort.asc,id.asc' }));
   } catch (e) { console.warn('map_sets', e); }
   // an archived layer (definition.archived, Samuel, Dec 27: "clear the layers") is kept in the database, off the panel; its records stay
   catalog = (rows || []).filter(r => !r.definition?.archived).map(fromRow).filter(l => SOURCES[l.source]);
@@ -128,7 +132,11 @@ export async function addLayer(kind, def) {
   const src = SOURCES[def.source];
   const sort = catalog.filter(l => l.kind === kind).length;
   const color = def.style?.color || PALETTE[catalog.length % PALETTE.length];
+  // its feature class (B3): given, the source's, or the asset class it shows
+  const cls = (def.where || []).find(c => c.field === 'asset_class' && c.op === 'eq')?.value;
+  const featureClass = def.featureClass || src?.featureClass || (cls && valuesOf('feature_classes').find(v => v.label === cls)?.code) || null;
   const row = await insert('map_sets', { kind, name: def.name || src?.label || 'Layer', sort, ...(src?.rank !== undefined ? { source_key: def.source } : {}),   // rank: the source is in layer_sources
+    ...(featureClass ? { feature_class: featureClass } : {}),
     definition: { source: def.source, where: def.where || [], style: { color, symbol: def.style?.symbol || 'circle', size: def.style?.size || 1 },
       ...(def.group ? { group: def.group } : {}) } });
   await loadCatalog();
@@ -139,7 +147,7 @@ export async function updateLayer(key, patch) {
   if (!l) return;
   const definition = { ...l.definition, ...(patch.definition || {}) };
   await update('map_sets', l.id, { ...(patch.name ? { name: patch.name } : {}), definition, updated_at: new Date().toISOString() });
-  const fresh = fromRow({ id: l.id, code: l.code, kind: l.kind, name: patch.name || l.title, definition, sort: l.sort });
+  const fresh = fromRow({ id: l.id, code: l.code, kind: l.kind, name: patch.name || l.title, definition, sort: l.sort, feature_class: l.featureClass });
   catalog = catalog.map(x => (x.key === key ? fresh : x));
   removeMapLayers(key);
   if (styleReady) addMapLayer(fresh);
@@ -487,7 +495,11 @@ function setVisibility(key) {
 }
 
 // Every feature under the tap (several layers, stacked points): the popup pages through them.
+// while a shape is being edited (js/ui/edit-shape.js), taps on the map belong to the editor, not to the popups
+let editingShape = false;
+export function setEditing(on) { editingShape = !!on; }
 function onClick(e) {
+  if (editingShape) return;
   const ids = clickable();
   if (!ids.length) return;
   const pad = 6;
@@ -529,6 +541,7 @@ export async function loadLayer(key) {
     // work layers list every matching record (the table), and draw the ones with a location; layers are map-only
     if (src.raster) { const fc = { type: 'FeatureCollection', features: [], rows: [] }; data.set(key, fc); emit(); return; }
     if (src.remote) return await loadRemote(key, l, src, ctl);
+    if (src.byView) return await loadByView(key, l, src, ctl);
     if (src.parcels) findParcels(key);   // new visits' parcels, looked up in the background; the layer reloads when some are found
     const extra = src.live ? viewFilter() : {};   // live layers (planes): only what's in view
     const q = buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra });
@@ -574,6 +587,25 @@ function findParcels(key) {
     if (r.found) { toast(`${r.found} new parcel${r.found === 1 ? '' : 's'} you visited`); loadLayer(key); }
     else if (r.errors.length && !r.looked) toast(`Parcels: couldn't reach the parcel service (${r.errors[0]})`, { error: true });
   }).catch(e => console.warn('parcels', e));
+}
+
+// A big imported layer (B5, Dec 28: the combined parcels): the features in view, simplified for the zoom, at most 8,000
+// (gis_features_in_view). Its conditions are checked here. Below its zoom it asks for nothing and says to zoom in.
+async function loadByView(key, l, src, ctl) {
+  let fc = { type: 'FeatureCollection', features: [], rows: [] };
+  const b = map?.getBounds(), z = map?.getZoom() ?? 0, minZ = Number(src.minZoom ?? BY_VIEW_ZOOM);
+  if (!b || z < minZ) fc.zoomIn = minZ;
+  else {
+    const box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => Math.round(v * 1e5) / 1e5);
+    const got = await rpc('gis_features_in_view', { p_layer: src.key, p_west: box[0], p_south: box[1], p_east: box[2], p_north: box[3], p_zoom: Math.floor(z) }, { signal: ctl.signal }) || [];
+    const rows = got.map(r => { const o = { id: r.id, geojson: r.geojson }; for (const f of src.fields) o[f.key] = r.properties?.[f.prop] ?? null; return o; })
+      .filter(r => matchRow(src, l.where, r));
+    fc = toFeatures(src, rows); fc.rows = rows; fc.more = got.length >= 8000; fc.byView = true;
+  }
+  if (ctl.signal.aborted) return;
+  data.set(key, fc);
+  if (map && styleReady) { if (!map.getSource(srcId(key))) addMapLayer(l); map.getSource(srcId(key))?.setData(fc); }
+  emit();
 }
 
 // An outside ArcGIS feature layer: what's in view, from its zoom (few enough features); asked again when the map moves.

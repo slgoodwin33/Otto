@@ -9,7 +9,7 @@ import * as M from '../map.js';
 import { SOURCES } from '../sources.js';
 import { conditionEditor, rampSwatch } from './layerpanel.js';
 
-export const GROUP_ORDER = ['Places', 'Live', 'People', 'Money', 'Plan', 'Docs', 'Assets', 'Body', 'Work'];
+export const GROUP_ORDER = ['Places', 'Land', 'Landmarks', 'Historic', 'Trails and roads', 'Water', 'Live', 'People', 'Money', 'Plan', 'Docs', 'Assets', 'Body', 'Work'];
 const ORDER = GROUP_ORDER;
 const WORK_SOURCES = new Set(['tasks', 'bills', 'subscriptions', 'projects', 'documents', 'vehicle_services']);
 export const kindFor = srcKey => (WORK_SOURCES.has(srcKey) || !SOURCES[srcKey]?.spatial ? 'work_layer' : 'layer');

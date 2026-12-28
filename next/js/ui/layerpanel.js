@@ -408,7 +408,7 @@ export function layerPanel({ nav, title = 'Layers' }) {
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
       h('label', { for: id }, !l.spatial ? h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)) : l.style.by ? rampSwatch(l.style.by) : M.symbolSwatch(l.style.symbol, l.style.color, 16),
         h('span.layer-text', h('span.layer-name', l.title), sub ? h('span.layer-sub', { title: sub }, sub) : null)),
-      h('span.layer-n', fc?.error ? '!' : n != null ? String(n) : ''),
+      h('span.layer-n', fc?.zoomIn && M.isEnabled(l.key) ? { title: `Zoom in to see it (from zoom ${fc.zoomIn})` } : {}, fc?.error ? '!' : fc?.zoomIn && M.isEnabled(l.key) ? h('span.small', `zoom ${fc.zoomIn}+`) : n != null ? String(n) + (fc?.more ? '+' : '') : ''),
       h('button.icon-btn.sm.disclose', { type: 'button', 'aria-expanded': String(open), 'aria-label': `${l.title}: style and filter`, title: 'Style and filter',
         onClick: () => { editing = open ? null : l.key; draw(); } }, icon('sliders', 18)),
       menuButton(`More for ${l.title}`, () => [

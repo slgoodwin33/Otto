@@ -17,6 +17,7 @@ import { accountDetails } from './money.js';
 import { cardDetails } from './cards.js';
 import { layoutForAsset, activityLayout, SIDE } from '../layouts.js';
 import { layoutView, editableValue, loadFieldDefs } from './layout-view.js';
+import { loadLibraries, libraryOf } from '../libraries.js';
 import { modelBlock, openViewer } from './viewer3d.js';
 
 const HIDDEN = new Set(['id', 'details', 'layout', 'geom', 'geojson', 'search', 'content', 'attributes', 'definition', 'plaid_transaction_id', 'plaid_pending_transaction_id',
@@ -55,10 +56,13 @@ const WRITE = {   // where an entity's fields are saved, and (only) which ones, 
 };
 const CHOICES = { task: { status: ['open', 'done', 'cancelled'], priority: ['low', 'medium', 'high'] },
   asset: { status: ['owned', 'sold', 'lost', 'disposed'], condition: ['excellent', 'good', 'fair', 'poor'] } };
-const ALWAYS = { task: ['status', 'priority', 'due_date', 'notes'], asset: ['status', 'notes', 'location_note'] };   // shown even when empty, to fill in
+// lookup fields of a record's own columns: tied to a library (B6, Dec 28: a place's type; Dad's house is Family)
+const LOOKUPS = { place: { place_type: 'place_types' } };
+const ALWAYS = { task: ['status', 'priority', 'due_date', 'notes'], asset: ['status', 'notes', 'location_note'], place: ['place_type'] };   // shown even when empty, to fill in
 const writeTable = entity => READONLY.has(entity) ? null : WRITE[entity]?.table || (/^v_/.test(ENTITIES[entity]?.table || 'v_') ? null : ENTITIES[entity].table);
 function fieldFor(entity, k, v) {
-  const values = CHOICES[entity]?.[k];
+  const values = CHOICES[entity]?.[k], lib = LOOKUPS[entity]?.[k];
+  if (lib) return { path: `row.${k}`, label: k === 'place_type' ? 'Type' : label(k), type: 'lookup', library: libraryOf(lib)?.id ?? lib };
   const type = values ? 'choice' : k in PHONES ? 'phone' : /(^|_)email$/.test(k) ? 'email' : /(^|_)(url|website)$/.test(k) ? 'url'
     : /^(notes|description)$/.test(k) ? 'note' : k.endsWith('_cents') ? 'cents' : /^(estimated_value|purchase_price)$/.test(k) ? 'usd'
     : /_(on|date)$|^birthday$/.test(k) ? 'date' : typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'num')
@@ -280,7 +284,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   let row;
   try {
     const [{ data }] = await Promise.all([select(meta.table, { select: meta.select || '*', id: `eq.${id}`, limit: 1 }),
-      entity === 'asset' || entity === 'task' ? loadFieldDefs() : null]);
+      entity === 'asset' || entity === 'task' ? loadFieldDefs() : LOOKUPS[entity] ? loadLibraries() : null]);
     row = data?.[0];
     if (row && entity === 'gis_feature') {   // an imported GIS feature: its own fields, then which layer it is in
       const src = SOURCES[row.layer_key];

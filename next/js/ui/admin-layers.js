@@ -7,7 +7,17 @@ import { select, update, insert } from '../api.js';
 import { describeArcgis, arcgisLayerUrl } from '../remote.js';
 import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
-import { exportSource } from './admin-gis.js';
+import { exportSource, readGISFile, importLayer } from './admin-gis.js';
+import { loadLibraries, valuesOf, pathLabel } from '../libraries.js';
+
+// The Feature classes library as a dropdown: top values, children indented under them (Land › Parcels)
+export function featureClassSelect(attrs, current) {
+  const vals = valuesOf('feature_classes', { all: true }).filter(v => v.active || v.code === current);
+  const tops = vals.filter(v => !v.parent_id);
+  return h('select', attrs, h('option', { value: '' }, '— none —'),
+    tops.flatMap(t => [h('option', { value: t.code, selected: t.code === current }, t.label),
+      ...vals.filter(c => c.parent_id === t.id).map(c => h('option', { value: c.code, selected: c.code === current }, `${t.label} › ${c.label}`))]));
+}
 
 const KIND = { table: 'Otto table', gis: 'Imported file', xyz: 'Tiles (XYZ)', wms: 'WMS', arcgis: 'ArcGIS REST', geojson: 'GeoJSON address' };
 const where = (r, src) => r.kind === 'table' ? (src?.table || r.definition?.table || '') : r.kind === 'gis' ? 'gis_features' : r.url || '';
@@ -17,6 +27,7 @@ export function layersAdminPage() {
   let rows = [], uses = new Map();
   const load = async () => {
     try {
+      await loadLibraries();
       const [{ data: ls }, { data: sets }] = await Promise.all([
         select('layer_sources', { select: '*', order: 'sort.asc,id.asc' }),
         select('map_sets', { select: 'id,source_key', kind: 'in.(layer,work_layer)' })]);
@@ -41,12 +52,18 @@ export function layersAdminPage() {
   const item = (r, i) => {
     const li = h('li.st-field', { dataset: { ls: r.id } });
     const src = SOURCES[r.key];
+    const fcSel = featureClassSelect({ 'aria-label': `Feature class of ${r.label}`, class: 'ls-fc',
+      onChange: e => save(r, { feature_class: e.target.value || null }, `${r.label}: ${pathLabel('feature_classes', e.target.value) || 'no feature class'}`) }, r.feature_class);
+    const n = r.kind === 'gis' ? Number(r.definition?.features) : null;
     const shut = () => clear(li, h('div.ls-line',
       h('button.st-row.ls-row', { type: 'button', 'aria-expanded': 'false', onClick: open },
         h('span.st-label', r.label, r.hidden ? h('span.badge', 'Hidden') : null),
         h('span.st-type', r.folder || '—'),
         h('span.st-key', `${KIND[r.kind] || r.kind} · ${where(r, src)} · ${r.spatial ? 'on the map' : 'table only'} · ${uses.get(r.key) || 0} layer${uses.get(r.key) === 1 ? '' : 's'}`,
-          r.min_zoom != null || r.max_zoom != null ? ` · zoom ${r.min_zoom ?? 0}–${r.max_zoom ?? 24}` : '')),
+          n ? ` · ${n.toLocaleString()} features${r.definition?.geometry ? ` (${r.definition.geometry})` : ''}` : '',
+          r.min_zoom != null || r.max_zoom != null ? ` · zoom ${r.min_zoom ?? 0}–${r.max_zoom ?? 24}` : '',
+          r.kind === 'gis' && r.created_at ? ` · uploaded ${new Date(r.created_at).toLocaleDateString()}` : '')),
+      fcSel,
       h('div.ls-order',
         h('button.icon-btn.sm', { type: 'button', 'aria-label': `Move ${r.label} up`, disabled: i === 0, onClick: () => move(i, -1) }, icon('up', 16)),
         h('button.icon-btn.sm', { type: 'button', 'aria-label': `Move ${r.label} down`, disabled: i === rows.length - 1, onClick: () => move(i, 1) }, icon('down', 16)))));
@@ -132,11 +149,79 @@ export function layersAdminPage() {
         msg, h('div.row-actions', h('button.btn.primary', { type: 'submit' }, 'Add to the map'),
           h('button.btn.ghost', { type: 'button', onClick: () => { if (kind.value === 'arcgis') check(); } }, 'Check the address'))));
   };
-  const draw = () => clear(body, addForm(),
+  // Upload (B4, Samuel Dec 27: "upload multiple layers at once … a bulk upload"): pick several files; each is read and shown
+  // before anything is saved (name, geometry, features, fields, feature class, name-by, or why it can't be read); Upload all
+  // loads them one after another, a file that fails is marked and the rest carry on. "Add to" puts a file into a layer that's
+  // already there, matching on a key field (parcel_id) so a town can be added or replaced later without doubles.
+  const uploadForm = () => {
+    const files = h('input#lu-files', { type: 'file', multiple: true, accept: '.geojson,.json,.zip,.kml,application/geo+json,application/json,application/zip,application/vnd.google-earth.kml+xml' });
+    const list = h('ul.lu-list', { 'aria-label': 'Files to upload' }), status = h('p.muted', { role: 'status' });
+    const go = h('button.btn.primary', { type: 'button', hidden: true }, icon('layers', 16), 'Upload all');
+    let items = [];
+    const gisLayers = () => rows.filter(r => r.kind === 'gis' && !r.hidden);
+    const itemRow = (it, i) => {
+      const id = `lu-${i}`;
+      if (it.error) return h('li.lu-item.is-bad', h('strong', it.file.name), h('span.form-msg', ` Can't be read: ${it.error}`));
+      const p = it.parsed;
+      const name = h('input', { id: `${id}-name`, value: it.name, onInput: e => { it.name = e.target.value; } });
+      const fc = featureClassSelect({ id: `${id}-fc`, onChange: e => { it.featureClass = e.target.value || null; } }, it.featureClass);
+      const title = h('select', { id: `${id}-title`, onChange: e => { it.title = e.target.value; } }, h('option', { value: '' }, '(number only)'),
+        p.properties.map(x => h('option', { value: x.key, selected: x.key === it.title }, x.key)));
+      const match = h('select', { id: `${id}-match`, onChange: e => { it.match = e.target.value; } }, h('option', { value: '' }, '(add every feature)'),
+        p.properties.map(x => h('option', { value: x.key, selected: x.key === it.match }, `match on ${x.key}`)));
+      const matchBox = h('div.form-field', { hidden: !it.appendTo }, h('label', { for: match.id }, 'Replace features with the same'), match);
+      const into = h('select', { id: `${id}-into`, onChange: e => { it.appendTo = e.target.value || null; matchBox.hidden = !it.appendTo; nameBox.hidden = !!it.appendTo; } },
+        h('option', { value: '' }, 'A new layer'), gisLayers().map(r => h('option', { value: r.key, selected: r.key === it.appendTo }, `Add to ${r.label}`)));
+      const nameBox = h('div.form-field', { hidden: !!it.appendTo }, h('label', { for: name.id }, 'Layer name'), name);
+      return h('li.lu-item', { dataset: { file: it.file.name } },
+        h('p.lu-head', h('strong', it.file.name), h('span.muted', ` · ${p.features.length.toLocaleString()} features · ${p.geometry} · ${p.properties.length} fields${p.note ? ` · ${p.note}` : ''}`)),
+        h('div.form-grid', h('div.form-field', h('label', { for: into.id }, 'Goes into'), into), nameBox),
+        h('div.form-grid', h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Name features by'), title)),
+        matchBox, it.out ? h('p', { class: it.failed ? 'form-msg' : 'muted', role: 'status' }, it.out) : null);
+    };
+    const drawList = () => { clear(list, items.map(itemRow)); go.hidden = !items.some(it => it.parsed && !it.done); };
+    files.addEventListener('change', async () => {
+      items = []; status.textContent = 'Reading…';
+      for (const f of files.files) {
+        try {
+          const parsed = await readGISFile(f);
+          const keyField = parsed.properties.find(x => /^(parcel_?id|loc_?id|map_?par_?id|pid|gis_?id)$/i.test(x.key))?.key || '';
+          items.push({ file: f, parsed, name: f.name.replace(/\.(geo)?json$|\.zip$|\.kml$/i, '').replace(/[_-]+/g, ' '),
+            title: parsed.properties.find(x => /^(address|name|title|label)$/i.test(x.key))?.key || '', featureClass: /parcel/i.test(f.name) || keyField ? 'parcels' : null, match: keyField, appendTo: null });
+        } catch (e) { items.push({ file: f, error: e.message }); }
+      }
+      const good = items.filter(it => it.parsed).length;
+      status.textContent = `${good} of ${items.length} file${items.length === 1 ? '' : 's'} ready${good < items.length ? ' (the others are marked)' : ''}. Check each, then Upload all.`;
+      drawList();
+    });
+    go.addEventListener('click', async () => {
+      go.disabled = true; let ok = 0, bad = 0;
+      for (const it of items) {
+        if (!it.parsed || it.done) continue;
+        if (!it.appendTo && !it.name.trim()) { it.out = 'Give it a layer name.'; it.failed = true; bad++; drawList(); continue; }
+        try {
+          const n = await importLayer({ file: it.file, parsed: it.parsed, name: it.name.trim(), folder: 'Imported', title: it.title, featureClass: it.featureClass,
+            append: it.appendTo ? { key: it.appendTo, match: it.match || null } : null,
+            onProgress: t => { it.out = t; it.failed = false; const el = list.querySelector(`[data-file="${CSS.escape(it.file.name)}"] [role=status]`); if (el) el.textContent = t; else drawList(); } });
+          if (it.appendTo && it.featureClass) { const r = rows.find(x => x.key === it.appendTo); if (r && !r.feature_class) await update('layer_sources', r.id, { feature_class: it.featureClass }); }
+          it.done = true; it.out = it.appendTo ? it.out : `Done: ${n.toLocaleString()} features, now a layer on the map.`; ok++;
+        } catch (e) { it.out = `Stopped: ${e.message}. Import history can undo what was saved; the other files carry on.`; it.failed = true; bad++; }
+        drawList();
+      }
+      status.textContent = `${ok} uploaded${bad ? `, ${bad} not (marked below)` : ''}.`;
+      toast(`${ok} layer file${ok === 1 ? '' : 's'} uploaded${bad ? `, ${bad} not` : ''}`, bad ? { error: true } : undefined);
+      go.disabled = false; load();
+    });
+    return h('section.block.lu', h('h3', 'Upload layers'),
+      h('p.muted', 'GeoJSON (WGS 84), a zipped shapefile or KML: one file or several at once. Each is checked before anything is saved.'),
+      h('div.form-field', h('label', { for: 'lu-files' }, 'Files'), files), status, list, go);
+  };
+  let upload = null;   // made once: its review and results stay when the list below reloads
+  const draw = () => clear(body, upload ||= uploadForm(), addForm(),
     h('datalist#ls-folders', folders().map(f => h('option', { value: f }))),
     rows.length ? h('ul.st-list', { 'aria-label': 'Layer sources' }, rows.map(item))
       : h('p.empty-note', 'No layer sources in the database yet. The app uses the ones built in.'));
   load();
   return h('div.page', h('h2.page-title', 'Layers'),
-    h('p.muted', 'Every kind of layer Otto can draw, and where its data comes from. Tap one to rename it, move it to another folder in Add layer, set the zooms it shows at, or hide it. Add an outside service (ArcGIS, tiles, WMS) here, or import a GIS file in Import.'), body);
+    h('p.muted', 'Every layer Otto can draw: what it is, its feature class, where its data comes from. Upload GIS files here (several at once), add an outside service, or tap a layer to rename it, change its folder or zooms, or hide it.'), body);
 }

@@ -94,6 +94,9 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/admin-types.js` | Structure › classes, groups and types. Test: `tests/structure_test.mjs`. |
 | `js/cache.js` | IndexedDB copy of big imported layers (read again only when they change). Test: `tests/big_layer_test.mjs`. |
 | `js/ui/legend.js` | The map legend: layers that are on and how they're drawn. Test: `tests/gis_test.mjs`. |
+| `js/libraries.js`, `js/ui/admin-libraries.js` | Libraries (coded value lists such as Feature classes and Place types; table `libraries` / `library_values`) and Admin › Libraries; lookup fields. Test: `tests/libraries_test.mjs`. |
+| `js/ui/edit-shape.js` | Editing shapes on the map (drag points, + adds one, Delete point, Undo / Redo, Save, Undo after saving); Move a point; a place's Outline. Test: `tests/edit_shape_test.mjs` (also place types and the Landmarks layer). |
+| `tests/bulk_upload_test.mjs`, `tests/by_view_test.mjs` | Admin › Layers bulk upload (several files, add to a layer, replace by a field); big layers loaded by view through `gis_features_in_view`. |
 | `js/calc.js` | Calculated fields: a small formula parser (no eval): `{field.key}`, + − × ÷ ^, round / abs / min / max / days_since / years_since / days_between; a missing value gives — . Test: `tests/linked_calc_test.mjs` (also linked-record fields and the heading cone). |
 | `js/image.js` | `shrink` a photo to a 1600 px JPEG (asset photo, photo fields). Test: `tests/field_types_test.mjs`. |
 | `js/ui/admin-layouts.js` | Admin › Layouts: drag-to-arrange editor with a live preview, JSON for typing. Test: `tests/layout_test.mjs`. |

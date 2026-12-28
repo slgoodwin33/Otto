@@ -963,6 +963,15 @@ body.record-open:not(.record-floating) .basemap-panel { right: calc(var(--record
 .ls-line { display: flex; align-items: center; gap: var(--space-2); }
 .ls-line .st-row { flex: 1; min-width: 0; }
 .ls-order { display: flex; flex-direction: column; }
+/* Admin › Layers (B4): each layer's feature class right on its row; on a phone it drops under the name */
+.ls-fc { flex: 0 0 auto; width: auto; max-width: 40%; min-height: 44px; }
+@media (max-width: 640px) { .ls-line { flex-wrap: wrap; } .ls-line .st-row { flex-basis: 100%; } .ls-fc { flex: 1; max-width: none; } }
+/* Upload layers: one card per file, checked before saving */
+.lu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.lu-item { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+.lu-item.is-bad { border-color: var(--danger); }
+.lu-head { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.lu .btn.primary { margin-top: var(--space-3); }
 .ls-export { align-items: center; }
 .gis-import form { display: grid; gap: var(--space-3); }
 /* Admin › Layouts: arrange (drag by the grip, or the arrows) beside a live preview */
@@ -1021,3 +1030,23 @@ body.record-open:not(.record-floating) .basemap-panel { right: calc(var(--record
 .pv-list a { display: grid; padding: var(--space-2) 0; color: inherit; text-decoration: none; min-height: 44px; align-content: center; }
 .vp-pick { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
 .vp-pick .btn { width: 100%; justify-content: flex-start; text-align: left; }
+
+/* Shape editing (B7): the edit bar over the map, a handle on every point, a + between points */
+.edit-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); z-index: 60;
+  width: min(560px, calc(100vw - 2 * var(--space-3))); background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-3); padding: var(--space-3); display: grid; gap: var(--space-2); }
+.edit-title { margin: 0; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.edit-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.edit-tools .btn { min-height: 44px; }
+.edit-tools [data-act=save] { margin-left: auto; }
+.edit-status { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.edit-vertex { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 3px solid var(--accent); background: var(--bg-surface); box-shadow: var(--shadow-1); cursor: grab; touch-action: none; }
+.edit-vertex::before { content: ''; position: absolute; inset: -11px; }   /* a 44 px target for a finger */
+.edit-vertex[aria-pressed=true] { background: var(--accent); transform: scale(1.2); }
+.edit-vertex:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.edit-mid { width: 16px; height: 16px; border-radius: 50%; padding: 0; border: 2px solid var(--accent); background: var(--bg-surface); opacity: 0.85; cursor: copy; position: relative; }
+.edit-mid::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--text-xs); line-height: 1; color: var(--accent); }
+.edit-mid::after { content: ''; position: absolute; inset: -14px; }
+.edit-undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: var(--space-3);
+  background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); padding: var(--space-2) var(--space-3); }
+@media (max-width: 640px) { body.is-editing-shape #layersPanel, body.is-editing-shape .record-panel { display: none; } }

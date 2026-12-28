@@ -5,7 +5,7 @@
 // Export: any layer source as GeoJSON (with its geometry) or CSV (its columns), straight from the database.
 import { h, clear, toast, icon, dateTime } from '../util.js';
 import { select, selectAll, insert, insertMany, update, uploadFile, removeWhere } from '../api.js';
-import { SOURCES, buildQuery, toFeatures, gisKey } from '../sources.js';
+import { SOURCES, buildQuery, toFeatures, gisKey, BY_VIEW_OVER, BY_VIEW_ZOOM } from '../sources.js';
 import * as M from '../map.js';
 
 const CHUNK = 400;
@@ -85,6 +85,62 @@ export async function readGISFile(f) {
 }
 const KIND_OF = n => /\.zip$/i.test(n) ? ['zip', 'application/zip'] : /\.kml$/i.test(n) ? ['kml', 'application/vnd.google-earth.kml+xml'] : ['geojson', 'application/geo+json'];
 
+// One GIS file → a layer (Admin › Import, and Admin › Layers' upload, one file or several): a layer_sources row of kind gis with
+// its feature class, the original kept in bucket gis, its features saved 400 at a time (each batch tried again on a hiccup).
+// append = { key, match }: add the file to a layer that's already there instead; a feature whose match field (e.g. parcel_id) is
+// already in the layer replaces that one's shape and fields (only if they differ), the rest are added, so nothing is doubled.
+// Returns how many features were saved or replaced; throws with a plain reason (Import history can undo what was saved).
+async function saveBatch(rows, onProgress) {
+  for (let tries = 1; ; tries++) {   // a phone connection can drop one batch of many: try it again before stopping
+    try { return await insertMany('gis_features', rows); }
+    catch (err) { if (tries >= 3 || /permission|violates|invalid/i.test(err.message)) throw err; onProgress(`Connection hiccup, trying again (${tries})…`); await new Promise(r => setTimeout(r, 1500 * tries)); }
+  }
+}
+export async function importLayer({ file, parsed, name, folder, title, featureClass = null, append = null, onProgress = () => {}, turnOn = true }) {
+  const total = parsed.features.length;
+  if (append) {
+    const { key, match } = append;
+    let existing = new Map();
+    if (match) {
+      onProgress('Reading what the layer already has…');
+      const { data } = await selectAll('gis_features', { select: `id,k:properties->>${match},geojson,properties`, layer_key: `eq.${key}`, order: 'id.asc', limit: 250000 });
+      existing = new Map(data.filter(r => r.k != null && r.k !== '').map(r => [String(r.k), r]));
+    }
+    const fresh = [], replace = [];
+    for (const ft of parsed.features) {
+      const k = match ? ft.properties?.[match] : null, old = k != null && k !== '' ? existing.get(String(k)) : null;
+      if (!old) fresh.push({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} });
+      else if (JSON.stringify(old.geojson) !== JSON.stringify(ft.geometry) || JSON.stringify(old.properties) !== JSON.stringify(ft.properties || {})) replace.push([old.id, ft]);
+    }
+    let n = 0;
+    for (let i = 0; i < fresh.length; i += CHUNK) { await saveBatch(fresh.slice(i, i + CHUNK), onProgress); n += Math.min(CHUNK, fresh.length - i); onProgress(`Added ${n.toLocaleString()} of ${fresh.length.toLocaleString()} new features…`); }
+    for (const [i, [id, ft]] of replace.entries()) { await update('gis_features', id, { geojson: ft.geometry, properties: ft.properties || {} }); if (i % 25 === 0) onProgress(`Replaced ${i + 1} of ${replace.length}…`); }
+    const { data: [src] } = await select('layer_sources', { select: 'id,definition', key: `eq.${key}` });
+    const props = new Map((src?.definition?.properties || []).map(p => [p.key, p]));
+    for (const p of parsed.properties) if (!props.has(p.key)) props.set(p.key, p);
+    if (src) await update('layer_sources', src.id, { definition: { ...src.definition, properties: [...props.values()], features: Number(src.definition?.features || 0) + fresh.length }, updated_at: new Date().toISOString() });
+    await M.loadCatalog();
+    onProgress(`Done: ${fresh.length.toLocaleString()} added, ${replace.length.toLocaleString()} replaced, ${(total - fresh.length - replace.length).toLocaleString()} already the same.`);
+    return fresh.length + replace.length;
+  }
+  const key = `gis_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  await insert('layer_sources', { key, label: name, folder: folder || 'Imported', kind: 'gis', spatial: true, sort: 1000, feature_class: featureClass || 'imported',
+    min_zoom: total > BY_VIEW_OVER ? BY_VIEW_ZOOM : total > 5000 ? 12 : null,   // a big layer draws from about town size; one over 20,000 is read by view from zoom 13
+    definition: { properties: parsed.properties.map(p => ({ ...p })), title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
+  onProgress('Keeping the original file…');
+  const [ext, mime] = KIND_OF(file.name);
+  try { await uploadFile('gis', `${key}/${gisKey(file.name.replace(/\.[^.]+$/, ''))}.${ext}`, file, mime); }
+  catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
+  let n = 0;
+  for (let i = 0; i < total; i += CHUNK) {
+    await saveBatch(parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} })), onProgress);
+    n = Math.min(i + CHUNK, total); onProgress(`Saved ${n.toLocaleString()} of ${total.toLocaleString()} features…`);
+  }
+  await M.loadCatalog();
+  if (turnOn) { const layerKey = await M.addLayer('layer', { name, source: key }); if (layerKey) M.setLayer(layerKey, true); }
+  return n;
+}
+
 // Admin › Import: "A GIS file as a map layer"
 export function gisImportSection() {
   const box = h('section.block.gis-import');
@@ -110,28 +166,9 @@ export function gisImportSection() {
     if (!parsed) { msg.textContent = 'Choose a GIS file first.'; return file.focus(); }
     if (!name.value.trim()) { msg.textContent = 'Give the layer a name.'; return name.focus(); }
     const btn = box.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = '';
-    const f = file.files[0], key = `gis_${Date.now().toString(36)}`;
+    const f = file.files[0];
     try {
-      const props = parsed.properties.map(p => ({ ...p, key: p.key }));
-      await insert('layer_sources', { key, label: name.value.trim(), folder: folder.value.trim() || 'Imported', kind: 'gis', spatial: true, sort: 1000,
-        min_zoom: parsed.features.length > 5000 ? 12 : null,   // a big layer (a town of parcels) draws from about town size
-        definition: { properties: props, title: title.value || null, geometry: parsed.geometry, file_name: f.name, features: parsed.features.length } });
-      progress.textContent = 'Keeping the original file…';
-      const [ext, mime] = KIND_OF(f.name);
-      try { await uploadFile('gis', `${key}/${gisKey(f.name.replace(/\.[^.]+$/, ''))}.${ext}`, f, mime); }
-      catch (err) { console.warn('gis upload', err); }   // the layer still works; the original just isn't kept
-      let n = 0;
-      for (let i = 0; i < parsed.features.length; i += CHUNK) {
-        const rows = parsed.features.slice(i, i + CHUNK).map(ft => ({ layer_key: key, geojson: ft.geometry, properties: ft.properties || {} }));
-        for (let tries = 1; ; tries++) {   // a phone connection can drop one batch of many: try it again before stopping
-          try { await insertMany('gis_features', rows); break; }
-          catch (err) { if (tries >= 3 || /permission|violates|invalid/i.test(err.message)) throw err; progress.textContent = `Connection hiccup, trying again (${tries})…`; await new Promise(r => setTimeout(r, 1500 * tries)); }
-        }
-        n = Math.min(i + CHUNK, parsed.features.length); progress.textContent = `Saved ${n.toLocaleString()} of ${parsed.features.length.toLocaleString()} features…`;
-      }
-      await M.loadCatalog();
-      const layerKey = await M.addLayer('layer', { name: name.value.trim(), source: key });
-      if (layerKey) M.setLayer(layerKey, true);
+      const n = await importLayer({ file: f, parsed, name: name.value.trim(), folder: folder.value.trim(), title: title.value, onProgress: t => { progress.textContent = t; } });
       toast(`${name.value.trim()}: ${n.toLocaleString()} features, now a layer on the map`);
       progress.textContent = `Done: ${n.toLocaleString()} features. It's in the Layers panel, and in Admin › Layers.`;
       file.value = ''; parsed = null; name.value = '';

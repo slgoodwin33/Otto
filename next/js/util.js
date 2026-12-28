@@ -68,6 +68,9 @@ export function toast(msg, { error = false } = {}) {
 // Inline SVG icons (stroke = currentColor).
 const ICONS = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.3-4.3',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'm15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13',
+  shape: 'M4 7l6-3 10 4-2 10-9 2-5-6zM4 7v0',
   // layer groups (Samuel, Dec 27: an icon for every layer group): asset classes, then layer types
   car: 'M5 17h14v-5l-2-5H7l-2 5v5zm0-5h14M7 17v2m10-2v2M8 14.5h.01M16 14.5h.01',
   music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
@@ -132,7 +135,7 @@ export function groupIcon(name = '') {
   const n = String(name).toLowerCase();
   for (const [re, ic] of [[/vehicle|car|truck/, 'car'], [/music|instrument/, 'music'], [/furniture/, 'sofa'], [/electronic|computer/, 'laptop'],
     [/cloth|closet/, 'shirt'], [/sport/, 'ball'], [/jewel/, 'gem'], [/accessor/, 'watch'], [/applian/, 'appliance'], [/^assets?$/, 'box'],
-    [/place|parcel|landmark/, 'pin'], [/live|flight/, 'plane'], [/people|contact/, 'people'], [/money|spend|bank/, 'money'], [/plan|calendar/, 'calendar'],
+    [/^land$|parcel|boundar|zoning/, 'layers'], [/place|landmark|histor|trail/, 'pin'], [/live|flight/, 'plane'], [/people|contact/, 'people'], [/money|spend|bank/, 'money'], [/plan|calendar/, 'calendar'],
     [/doc/, 'doc'], [/body|health/, 'heart'], [/work|task/, 'work']]) if (re.test(n)) return ic;
   return 'folder';
 }

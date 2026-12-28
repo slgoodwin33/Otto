@@ -1,5 +1,6 @@
 // Map popup: tap a feature → a quick look (its fields) and "Open record" (the record panel), plus
 // "View 3D model" when the asset has one. Stacked points: arrows in the bottom corner page through them.
+import { editShape, canEdit, SHAPES } from './edit-shape.js';
 import { h, clear, icon } from '../util.js';
 import { select } from '../api.js';
 import { ENTITIES } from '../modules.js';
@@ -58,7 +59,12 @@ export function showPopup(map, hits, lngLat, openRecord) {
     const code = h('p.pop-code', [hit.layerTitle, hit.props.code].filter(Boolean).join(' · '));
     const remote = hit.entity === 'remote';   // an outside service's feature: its own fields, no record in OTTO
     const actions = h('div.pop-actions', remote ? null :
-      h('button.btn.primary.sm', { type: 'button', onClick: () => { closePopup(); openRecord(hit); } }, 'Open record'));
+      h('button.btn.primary.sm', { type: 'button', onClick: () => { closePopup(); openRecord(hit); } }, 'Open record'),
+      // B7: change where it is or its outline, right on the map
+      !remote && canEdit(hit.entity) ? (SHAPES[hit.entity].point
+        ? [h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { mode: 'point', title: title.textContent }); } }, 'Move'),
+          SHAPES[hit.entity].footprint ? h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { mode: 'footprint', title: title.textContent }); } }, 'Outline') : null]
+        : h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { title: title.textContent }); } }, 'Edit shape')) : null);
     const pager = list.length > 1 ? h('div.pop-pager', { role: 'group', 'aria-label': 'Features here' },
       h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Previous feature here', dataset: { dir: 'prev' }, onClick: () => { i = (i - 1 + list.length) % list.length; show('[data-dir=prev]'); } }, icon('left', 16)),
       h('span.pop-count', { 'aria-live': 'polite' }, `${i + 1} of ${list.length}`),

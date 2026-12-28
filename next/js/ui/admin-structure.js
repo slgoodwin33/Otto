@@ -10,10 +10,14 @@ import { loadFieldDefs, LINKABLE } from './layout-view.js';
 import { ENTITIES } from '../modules.js';
 import { compile, CALC_FUNCTIONS } from '../calc.js';
 import { typesSection } from './admin-types.js';
+import { loadLibraries, libraries, codeFor } from '../libraries.js';
 
-const TYPE_LABEL = { text: 'Text', note: 'Note (several lines)', int: 'Whole number', num: 'Number', year: 'Year', date: 'Date', bool: 'Yes / no',
-  choice: 'Choice', usd: 'Dollars', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone', list: 'List', records: 'Rows', photo: 'Photo', location: 'Location (on the map)',
-  record: 'Linked record', calc: 'Calculated' };
+// Field types like ArcGIS Pro / OpenGov (Samuel, Dec 26; B2, Dec 28): Lookup is tied to a library (Admin › Libraries)
+export const TYPE_LABEL = { text: 'Text', note: 'Long text', int: 'Whole number', num: 'Decimal', year: 'Year', date: 'Date', datetime: 'Date and time', bool: 'Yes / no',
+  lookup: 'Lookup (library)', choice: 'Choice (its own list)', usd: 'Money (dollars)', cents: 'Money (cents)', url: 'Web address', email: 'Email', phone: 'Phone',
+  list: 'List', records: 'Rows', photo: 'Photo', location: 'Location (on the map)', record: 'Linked record', calc: 'Calculated' };
+const TYPE_ORDER = ['text', 'note', 'int', 'num', 'usd', 'cents', 'date', 'datetime', 'year', 'bool', 'lookup', 'record', 'calc', 'photo', 'location', 'list', 'records', 'choice', 'url', 'email', 'phone'];
+const typeOptions = cur => [...TYPE_ORDER, ...TYPES.filter(t => !TYPE_ORDER.includes(t))].filter(t => TYPES.includes(t)).map(t => h('option', { value: t, selected: t === cur }, TYPE_LABEL[t] || t));
 export const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s]/g, '').trim().replace(/\s+/g, '_').replace(/^(\d)/, '_$1').slice(0, 48);
 
 // Where a new field of this scope stores its value
@@ -66,12 +70,30 @@ export function structurePage() {
     const open = async () => {
       const id = `st-${f.id}`, msg = h('p.form-msg', { role: 'alert' }), used = h('p.muted.st-used', 'Counting records that hold a value…');
       const label = h('input', { id: `${id}-label`, value: f.label, required: true });
-      const type = h('select', { id: `${id}-type` }, TYPES.map(t => h('option', { value: t, selected: t === f.type }, TYPE_LABEL[t] || t)));
+      const type = h('select', { id: `${id}-type` }, typeOptions(f.type));
+      await loadLibraries();
+      const library = h('select', { id: `${id}-library` }, h('option', { value: '' }, 'Choose a library…'),
+        libraries().libs.filter(l => l.kind === 'coded').map(l => h('option', { value: String(l.id), selected: l.id === f.library_id }, l.name)));
+      const libraryBox = h('div.form-field', h('label', { for: library.id }, 'Library'), library, h('span.form-hint', 'Its values are managed in Admin › Libraries.'));
       const unit = h('input', { id: `${id}-unit`, value: f.unit ?? '', placeholder: 'e.g. mi, hp, in' });
       const values = h('textarea', { id: `${id}-values`, rows: 4, placeholder: 'One choice per line' }, (f.options?.values || []).join('\n'));
       const help = h('input', { id: `${id}-help`, value: f.help ?? '', placeholder: 'A short hint shown with the field' });
       const hidden = h('input', { id: `${id}-hidden`, type: 'checkbox', checked: !!f.hidden });
-      const choiceBox = h('div.form-field', h('label', { for: values.id }, 'Choices'), values);
+      // a choice with its own values can become a library (ArcGIS: a domain): the values are copied, the field points at it
+      const toLibrary = h('button.btn.ghost.sm', { type: 'button', hidden: f.type !== 'choice' || !(f.options?.values || []).length, onClick: async () => {
+        if (!confirm(`Make a library "${f.label}" from its ${(f.options?.values || []).length} choices? The field becomes a lookup on it; records keep their values.`)) return;
+        try {
+          const taken = new Set(libraries().libs.map(l => l.key));
+          let key = codeFor(f.label); for (let i = 2; taken.has(key); i++) key = `${codeFor(f.label)}_${i}`;
+          const lib = await insert('libraries', { key, name: f.label, kind: 'coded', description: `Made from the field ${f.key}`, sort: 100 });
+          const { insertMany } = await import('../api.js');
+          await insertMany('library_values', (f.options.values || []).map((v, i) => ({ library_id: lib.id, code: String(v), label: humanize(String(v).replace(/_/g, ' ')), sort: i * 10, active: true })));
+          const patch = { type: 'lookup', library_id: lib.id, updated_at: new Date().toISOString() };
+          await update('fields', f.id, patch); Object.assign(f, patch);
+          await loadFieldDefs(true); toast(`${f.label} is now a lookup on its own library`); shut();
+        } catch (err) { msg.textContent = `Not made: ${err.message}`; }
+      } }, 'Make this a library');
+      const choiceBox = h('div.form-field', h('label', { for: values.id }, 'Choices'), values, toLibrary);
       // a linked record: which kind it links to; a calculated field: its formula, checked as it's typed
       const target = h('select', { id: `${id}-target` }, h('option', { value: '' }, 'Choose…'),
         LINKABLE.map(k => h('option', { value: k, selected: f.options?.target === k }, ENTITIES[k]?.label || humanize(k))));
@@ -87,7 +109,7 @@ export function structurePage() {
       formula.setAttribute('aria-describedby', fHint.id);
       formula.addEventListener('input', checkFormula); checkFormula();
       const formulaBox = h('div.form-field.wide', h('label', { for: formula.id }, 'Formula'), formula, fHint);
-      const sync = () => { choiceBox.hidden = type.value !== 'choice'; targetBox.hidden = type.value !== 'record'; formulaBox.hidden = type.value !== 'calc'; };
+      const sync = () => { libraryBox.hidden = type.value !== 'lookup'; choiceBox.hidden = type.value !== 'choice'; targetBox.hidden = type.value !== 'record'; formulaBox.hidden = type.value !== 'calc'; };
       type.addEventListener('change', sync); sync();
       let inUse = 0;
       const cf = countFilter(f.key);
@@ -102,6 +124,8 @@ export function structurePage() {
         if (patch.type === 'choice' && !patch.options.values.length) { msg.textContent = 'A choice needs at least one value.'; return values.focus(); }
         if (patch.options.values === undefined) delete patch.options.values;
         delete patch.options.target; delete patch.options.formula;
+        patch.library_id = patch.type === 'lookup' ? Number(library.value) || null : f.library_id ?? null;
+        if (patch.type === 'lookup' && !patch.library_id) { msg.textContent = 'Choose the library this lookup uses.'; return library.focus(); }
         if (patch.type === 'record') { if (!target.value) { msg.textContent = 'Choose what kind of record it links to.'; return target.focus(); } patch.options.target = target.value; }
         if (patch.type === 'calc') { const bad = formula.value.trim() ? checkFormula() : 'A calculated field needs a formula.'; if (bad) { msg.textContent = bad; return formula.focus(); } patch.options.formula = formula.value.trim(); }
         if (patch.type !== f.type && inUse && !confirm(`${inUse} record${inUse === 1 ? '' : 's'} already hold a value for ${f.label}. Changing its type from ${TYPE_LABEL[f.type]} to ${TYPE_LABEL[patch.type]} doesn't convert them. Change it?`)) return;
@@ -113,7 +137,7 @@ export function structurePage() {
         h('div.st-edit-head', h('code.st-key', f.key), h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Close without saving', onClick: shut }, icon('close', 16))),
         h('div.form-field', h('label', { for: label.id }, 'Label'), label),
         h('div.form-grid', h('div.form-field', h('label', { for: type.id }, 'Type'), type), h('div.form-field', h('label', { for: unit.id }, 'Unit'), unit)),
-        choiceBox, targetBox, formulaBox,
+        libraryBox, choiceBox, targetBox, formulaBox,
         h('div.form-field', h('label', { for: help.id }, 'Help'), help),
         h('label.check', hidden, ' Hidden (its values stay; it stops showing in panels)'),
         used, msg,
@@ -128,7 +152,7 @@ export function structurePage() {
     if (current.kind === 'record') return h('p.muted', 'Every asset and every task have the columns their tables have. Add a field to an asset class, a type or an activity.');
     const msg = h('p.form-msg', { role: 'alert' });
     const label = h('input', { id: 'st-new-label', placeholder: 'e.g. Tire brand', required: true });
-    const type = h('select', { id: 'st-new-type' }, TYPES.map(t => h('option', { value: t }, TYPE_LABEL[t] || t)));
+    const type = h('select', { id: 'st-new-type' }, typeOptions('text'));
     const where = h('p.muted.st-where');
     const show = () => { const k = keyFor(current, label.value); where.textContent = k ? `Stored as ${k}` : ''; };
     label.addEventListener('input', show);
@@ -139,7 +163,7 @@ export function structurePage() {
       if (fields.some(f => f.key === key)) { msg.textContent = `There is already a field stored as ${key}.`; return; }
       const row = { key, label: label.value.trim(), type: type.value, scope: current.kind, options: type.value === 'choice' ? { values: [] } : {},
         asset_class_id: current.classId ?? null, asset_type_id: current.typeId ?? null, activity_id: current.actId ?? null, sort: fields.length + 1 };
-      if (row.type === 'choice') row.type = 'text';   // a choice gets its values next; it starts as text until they're there
+      if (row.type === 'choice' || row.type === 'lookup') row.type = 'text';   // a choice gets its values / a lookup its library next; text until then
       try { await insert('fields', row); await loadFieldDefs(true); toast(`${row.label} added. Add it to a layout to show it in panels.`); await load(); }
       catch (err) { msg.textContent = `Not added: ${err.message}`; }
     } }, h('h3', 'Add a field'),

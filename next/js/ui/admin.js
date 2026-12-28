@@ -16,6 +16,7 @@ import { layoutsPage, newFieldRow } from './admin-layouts.js';
 export { newFieldRow };
 import { structurePage } from './admin-structure.js';
 import { layersAdminPage } from './admin-layers.js';
+import { librariesPage } from './admin-libraries.js';
 import { gisImportSection, gisHistorySection, exportEverythingSection } from './admin-gis.js';
 
 const BATCH = 400;
@@ -35,6 +36,7 @@ export function renderAdmin(mod, page, nav) {
     case 'layouts': return layoutsPage();
     case 'structure': return structurePage();
     case 'layers': return layersAdminPage();
+    case 'libraries': return librariesPage();
     case 'automations': return automationsPage(nav);
     case 'history': return historyPage();
     default: return h('p.muted', 'Nothing here yet.');

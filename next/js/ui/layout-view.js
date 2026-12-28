@@ -7,6 +7,7 @@ import { shrink } from '../image.js';
 import { TABLES, resolveLayout, setFieldDefs } from '../layouts.js';
 import { ENTITIES, routeFor } from '../modules.js';
 import { evaluate } from '../calc.js';
+import { loadLibraries, valuesOf, labelOf } from '../libraries.js';
 
 // Linked-record fields (type record) hold the id of another record; options.target says which kind. These kinds can be linked to:
 export const LINKABLE = ['asset', 'person', 'place', 'project', 'task', 'document', 'trip', 'account', 'card', 'subscription', 'recipe', 'food', 'course', 'zone', 'listing'];
@@ -32,8 +33,8 @@ export const calcValue = (f, ctx) => (f.formula && ctx ? evaluate(f.formula, k =
 // The field definitions (table `fields`), read once; without it (offline, or before the table existed) the code layouts stand in.
 let fieldsLoad = null;
 export function loadFieldDefs(force = false) {
-  if (!fieldsLoad || force) fieldsLoad = select('fields', { select: 'key,label,type,unit,digits,options,hidden', order: 'sort.asc' })
-    .then(({ data }) => { setFieldDefs(data); return data || []; }).catch(e => { console.warn('fields', e.message); fieldsLoad = null; return []; });
+  if (!fieldsLoad || force) fieldsLoad = Promise.all([select('fields', { select: 'key,label,type,unit,digits,options,hidden,library_id', order: 'sort.asc' }), loadLibraries(force)])
+    .then(([{ data }]) => { setFieldDefs(data); return data || []; }).catch(e => { console.warn('fields', e.message); fieldsLoad = null; return []; });
   return fieldsLoad;
 }
 
@@ -68,6 +69,8 @@ function shown(f, v, ctx) {
   if (f.type === 'location') return isLoc(v) ? fmtLoc(v) : String(v);
   if (f.type === 'bool') return v ? 'Yes' : 'No';
   if (f.type === 'choice') return humanize(String(v).replace(/_/g, ' '));
+  if (f.type === 'lookup') return labelOf(f.library, v);
+  if (f.type === 'datetime') { const d = new Date(v); return isNaN(d) ? String(v) : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   if (f.type === 'usd') return money(Math.round(Number(v) * 100));
   if (f.type === 'cents') return money(Number(v));
   if (f.type === 'date') { const d = new Date(`${v}T12:00:00`); return isNaN(d) ? String(v) : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
@@ -92,6 +95,15 @@ function input(f, v, id) {
   }
   if (f.type === 'choice') return h('select', { id }, [h('option', { value: '' }, '—'),
     ...[...new Set([...(f.values || []), ...(v != null && v !== '' ? [String(v)] : [])])].map(k => h('option', { value: k, selected: String(v ?? '') === k }, humanize(k.replace(/_/g, ' '))))]);
+  if (f.type === 'lookup') {   // the library's active values; a retired one still shows while it's the value
+    const vals = valuesOf(f.library, { all: true }).filter(x => x.active || x.code === String(v ?? ''));
+    return h('select', { id }, h('option', { value: '' }, '—'), vals.map(x => h('option', { value: x.code, selected: x.code === String(v ?? '') }, x.active ? x.label : `${x.label} (retired)`)));
+  }
+  if (f.type === 'datetime') {
+    const d = v ? new Date(v) : null, pad = n => String(n).padStart(2, '0');
+    const local = d && !isNaN(d) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+    return h('input', { id, type: 'datetime-local', value: local });
+  }
   if (f.type === 'bool') return h('select', { id }, [['', '—'], ['true', 'Yes'], ['false', 'No']].map(([k, l]) => h('option', { value: k, selected: String(v ?? '') === k }, l)));
   if (f.type === 'note') return h('textarea', { id, rows: 3 }, v ?? '');
   if (f.type === 'photo') return h('span.muted', { id }, typeof v === 'string' ? 'Change the photo with its button in the panel.' : 'Add the photo with its button in the panel.');
@@ -111,7 +123,8 @@ function parse(f, el, old) {
   if (f.type === 'photo') return old;   // photos change with their own button, never by typing
   const raw = el.value.trim();
   if (f.type === 'bool') return raw === '' ? null : raw === 'true';
-  if (f.type === 'choice') return raw || null;
+  if (f.type === 'choice' || f.type === 'lookup') return raw || null;
+  if (f.type === 'datetime') { if (!raw) return null; const d = new Date(raw); if (isNaN(d)) throw new Error(`${f.label}: that isn't a date and time`); return d.toISOString(); }
   if (f.type === 'email' && raw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) throw new Error(`${f.label}: that isn't an email address`);
   if (f.type === 'url' && raw && !/^https?:\/\/\S+$/i.test(raw)) throw new Error(`${f.label}: start the address with https://`);
   if (f.type === 'list') { const l = raw.split('\n').map(s => s.trim()).filter(Boolean); return l.length ? l : null; }

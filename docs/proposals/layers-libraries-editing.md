@@ -8,7 +8,7 @@ Samuel, Dec 27 (relayed from his chat, his words):
 - "For dad's house, this should be a layer of my landmarks or something like that."
 - "The parcels layer should be all the parcels of the towns I care about … we'll practice uploading with that layer."
 
-**Status:** a design only; nothing here is applied. Every step adds; nothing is dropped, renamed or deleted. Each step is its own migration and its own build, so he can say yes to some and not others.
+**Status (Dec 28):** all six database steps applied on Samuel's yes (migrations `20261228100000`–`100500`; B4 bulk upload needed none) and the app parts shipped in build next-2026-12-28.1. Not done yet: drawing a place's footprint on the map layer (it can be drawn and saved; the Landmarks layer still draws points). Was: a design only; nothing here was applied. Every step adds; nothing is dropped, renamed or deleted. Each step is its own migration and its own build, so he can say yes to some and not others.
 
 ## Already shipped without a database change (build next-2026-12-27.4)
 - Big layers load whole. The API gives at most 1,000 rows per request, so the map reads them in pages. An imported layer is kept on the phone (IndexedDB) and downloaded again only when its row count or highest id changes. An import over 5,000 features draws from zoom 12, and a failed batch is retried.
