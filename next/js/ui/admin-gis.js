@@ -190,7 +190,7 @@ export function gisImportSection() {
     h('form', { onSubmit: go },
       h('div.form-field', h('label', { for: 'gis-file' }, 'File'), file),
       h('div.form-grid', h('div.form-field', h('label', { for: 'gis-name' }, 'Layer name'), name), h('div.form-field', h('label', { for: 'gis-folder' }, 'Folder'), folder)),
-      h('div.form-field', h('label', { for: 'gis-title' }, 'Name features by'), title),
+      h('div.form-field', h('label', { for: 'gis-title' }, 'Display field'), title),
       progress, msg, h('button.btn.primary', { type: 'submit' }, icon('layers', 16), 'Import as a layer')));
 }
 

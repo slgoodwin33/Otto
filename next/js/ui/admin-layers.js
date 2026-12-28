@@ -183,16 +183,16 @@ export function layersAdminPage() {
         : featureClassSelect({ id: `${id}-fc`, onChange: e => { if (e.target.value === NEW_CLASS) { it.adding = true; drawList(); } else it.featureClass = e.target.value || null; } }, it.featureClass, { allowNew: true });
       const title = h('select', { id: `${id}-title`, onChange: e => { it.title = e.target.value; } }, h('option', { value: '' }, '(number only)'),
         p.properties.map(x => h('option', { value: x.key, selected: x.key === it.title }, x.key)));
-      const match = h('select', { id: `${id}-match`, onChange: e => { it.match = e.target.value; } }, h('option', { value: '' }, '(add every feature)'),
+      const match = h('select', { id: `${id}-match`, onChange: e => { it.match = e.target.value; } }, h('option', { value: '' }, '(append all as new features)'),
         p.properties.map(x => h('option', { value: x.key, selected: x.key === it.match }, `match on ${x.key}`)));
-      const matchBox = h('div.form-field', { hidden: !it.appendTo }, h('label', { for: match.id }, 'Replace features with the same'), match);
+      const matchBox = h('div.form-field', { hidden: !it.appendTo }, h('label', { for: match.id }, 'Update features that match on'), match);
       const into = h('select', { id: `${id}-into`, onChange: e => { it.appendTo = e.target.value || null; matchBox.hidden = !it.appendTo; nameBox.hidden = !!it.appendTo; } },
         h('option', { value: '' }, 'A new layer'), gisLayers().map(r => h('option', { value: r.key, selected: r.key === it.appendTo }, `Add to ${r.label}`)));
       const nameBox = h('div.form-field', { hidden: !!it.appendTo }, h('label', { for: name.id }, 'Layer name'), name);
       return h('li.lu-item', { dataset: { file: it.file.name } },
         h('p.lu-head', h('strong', it.file.name), h('span.muted', ` · ${p.features.length.toLocaleString()} features · ${p.geometry} · ${p.properties.length} fields${p.note ? ` · ${p.note}` : ''}`)),
         h('div.form-grid', h('div.form-field', h('label', { for: into.id }, 'Goes into'), into), nameBox),
-        h('div.form-grid', it.adding ? h('div.form-field', h('p.form-label', 'Feature class'), fc) : h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Name features by'), title)),
+        h('div.form-grid', it.adding ? h('div.form-field', h('p.form-label', 'Feature class'), fc) : h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Display field'), title)),
         matchBox, it.out ? h('p', { class: it.failed ? 'form-msg' : 'muted', role: 'status' }, it.out) : null);
     };
     const drawList = () => { clear(offerSlot, offerBox()); clear(list, items.map(itemRow)); go.hidden = !items.some(it => it.parsed && !it.done); };

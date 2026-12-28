@@ -45,3 +45,6 @@ Sessions are named `OTTO: Lead`, `OTTO: Money`, `OTTO: Plan`… and use the same
 ## 6. Starting a module session
 "Read CLAUDE.md, docs/AGENTS.md and docs/DESIGN.md. You are OTTO: <Module>. Work on branch otto/<module>, in your module's own files,
 hand off to the lead session when tests pass."
+
+## Words on screen
+Every session uses the ArcGIS Pro / ArcGIS Online terms in `docs/DESIGN.md` §2.5 (feature, feature class, layer, field, pop-up, vertex…). This is wording only: table and column names stay unless Samuel approves a change.

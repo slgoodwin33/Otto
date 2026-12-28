@@ -119,6 +119,34 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Shape editor | `js/ui/edit-shape.js`; `.edit-bar` (bottom toolbar: Undo, Redo, Here / Add points, Delete point, Cancel, Save; `role=toolbar`), `.edit-vertex` (a handle, 44 px target, arrow keys nudge), `.edit-mid` (+ between points), `.edit-undo` (Undo after saving) | On iPhone the bottom sheets fold away while editing (`body.is-editing-shape`). Map taps go to the editor (`setEditing` in `map.js`). |
 | Map helpers | `js/map.js` (`ensureLayers`, `fitGeometry`, `fitGeometries`, `highlight`, `onStyle`), `js/car.js` | Map colours come from tokens (§1, §1.6). |
 
+## 2.5 Words (Samuel, Dec 28: "We'll use the ESRI ArcPro Agol terminology like feature class, layer, feature")
+
+On screen, OTTO uses the words of ArcGIS Pro and ArcGIS Online. Every session follows this list. It covers wording only: table and column names stay as they are unless Samuel approves a change.
+
+| Say | Meaning in OTTO | Not |
+|---|---|---|
+| **Feature** | one row with a shape on the map (a lot, a hydrant, an asset with a location) | "item", "thing", "dot" |
+| **Record** | a row with no shape (a bill, a task without a place) | |
+| **Feature class** | a kind of feature that shares fields: Vehicle, Land › Parcels, Water… (`asset_classes` + the Feature classes list; `layer_sources.feature_class`) | "asset class" (since build next-2026-12-28.4) |
+| Asset group, asset type | the two levels under a feature class, as in the ArcGIS Utility Network | |
+| **Layer** | how a feature class (or a filtered part of one) is drawn on the map: symbols, filter, zoom range, on / off | "set", "overlay" |
+| Group layer | a heading of layers in the Layers panel | |
+| **Attribute table** | the table of a layer's features (the bottom panel) | "data grid" |
+| **Field**, alias | a column; the alias is the label shown | "property", "attribute" on its own |
+| **Display field** | the field that names a feature in its pop-up and lists | "Name features by" (until .5) |
+| **Pop-up** | the box when a feature is tapped | "callout", "tooltip" |
+| **Basemap** | the map under the layers | "background" |
+| **Symbology** / style | how a layer is drawn; "Style" is the Map Viewer word on buttons | |
+| **Filter** | a layer's conditions (a definition query in Pro) | |
+| **Vertex**, vertices | the points of a line or polygon being edited ("Edit vertices", "Delete vertex") | "point", for a corner of a shape |
+| **Append**, matching field | adding a file's features to a layer that's there; features with the same value in the matching field are updated | "replace" |
+| **OBJECTID** / **GlobalID** | the row number (`id`) and the permanent ID set by the database (`gis_features.global_id`, shown as "GlobalID") | |
+| Domain | a list of allowed values for a field. In OTTO these are **Libraries** (Admin › Libraries), Samuel's own word: keep "Library" until he decides | |
+
+**One clash, kept for now:** in ArcGIS Pro a **layout** is a print page. In OTTO, Admin › Layouts arranges a record's fields in the side panel; the ArcGIS word for that is closer to a **form** (Field Maps / Map Viewer "Forms") or pop-up configuration. Recommendation: rename the screen to **Forms** when Samuel agrees. The tables (`asset_classes.layout`…) keep their names either way.
+
+Checked against Esri's own terms from knowledge of ArcGIS Pro 3.x / ArcGIS Online. Esri's documentation site isn't reachable from the code sessions, so look up any new word there before adding it here.
+
 ## 3. Layout and behaviour rules
 - The header (OTTO menu · page tabs · search · Ask Otto · account) is the same everywhere. Every module but Map is a full page.
 - Panels, the attribute table and the record panel sit flush to the screen edge they come from. The map's button panel floats.

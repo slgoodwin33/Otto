@@ -222,7 +222,7 @@ export function gisSource(r) {
     // a big layer (the combined parcels) is read for the view only (gis_features_in_view, B5); a smaller one whole, kept on the phone
     byView: d.by_view ?? (Number(d.features) > BY_VIEW_OVER),
     fields: [...props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}`, prop: p.key })),
-      { key: 'global_id', label: 'Global ID', type: 'text', col: 'global_id' }] };
+      { key: 'global_id', label: 'GlobalID', type: 'text', col: 'global_id' }] };
 }
 export function applyLayerSources(rows) {
   for (const r of rows || []) {

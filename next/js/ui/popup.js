@@ -64,7 +64,7 @@ export function showPopup(map, hits, lngLat, openRecord) {
       !remote && canEdit(hit.entity) ? (SHAPES[hit.entity].point
         ? [h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { mode: 'point', title: title.textContent }); } }, 'Move'),
           SHAPES[hit.entity].footprint ? h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { mode: 'footprint', title: title.textContent }); } }, 'Outline') : null]
-        : h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { title: title.textContent }); } }, 'Edit shape')) : null);
+        : h('button.btn.ghost.sm', { type: 'button', onClick: () => { closePopup(); editShape(hit.entity, hit.id, { title: title.textContent }); } }, 'Edit vertices')) : null);
     const pager = list.length > 1 ? h('div.pop-pager', { role: 'group', 'aria-label': 'Features here' },
       h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Previous feature here', dataset: { dir: 'prev' }, onClick: () => { i = (i - 1 + list.length) % list.length; show('[data-dir=prev]'); } }, icon('left', 16)),
       h('span.pop-count', { 'aria-live': 'polite' }, `${i + 1} of ${list.length}`),

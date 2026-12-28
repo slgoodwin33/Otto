@@ -63,7 +63,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
   const shapeOf = type === 'MultiPolygon' ? geom.coordinates : null;
   let ps = geom ? structuredClone(paths(geom)) : [[]];
   const original = geom ? structuredClone(geom) : null;
-  if (ps.flat().length > MAX_HANDLES) { toast(`This shape has ${ps.flat().length} points: edit it in a desktop GIS and upload it again.`, { error: true }); return; }
+  if (ps.flat().length > MAX_HANDLES) { toast(`This feature has ${ps.flat().length} vertices: edit it in ArcGIS Pro and upload it again.`, { error: true }); return; }
   const drawing = () => !ps[0].length || (type === 'Polygon' && ps.length === 1 && ps[0].length < 3) || (type === 'LineString' && ps[0].length < 2);
   const past = [], future = [];
   let sel = null;   // [path, index] of the chosen point
@@ -83,7 +83,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
     map.getSource(SRC)?.setData(fc());
     markers.splice(0).forEach(m => m.remove());
     ps.forEach((path, pi) => path.forEach((c, i) => {
-      const el = h('button.edit-vertex', { type: 'button', 'aria-label': `Point ${i + 1} of ${path.length}${ps.length > 1 ? `, ring ${pi + 1}` : ''}`, 'aria-pressed': String(!!sel && sel[0] === pi && sel[1] === i) });
+      const el = h('button.edit-vertex', { type: 'button', 'aria-label': `${type === 'Point' ? 'Point' : `Vertex ${i + 1} of ${path.length}`}${ps.length > 1 ? `, part ${pi + 1}` : ''}`, 'aria-pressed': String(!!sel && sel[0] === pi && sel[1] === i) });
       el.addEventListener('click', e => { e.stopPropagation(); sel = [pi, i]; redraw(); bar.querySelector('[data-act=delete]')?.focus(); });
       el.addEventListener('keydown', e => {   // arrow keys nudge the point (about a metre at street zoom)
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -102,7 +102,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
       const closed = type === 'Polygon' || type === 'MultiPolygon';
       if (type !== 'Point' && path.length > 1 && (closed || i < path.length - 1)) {
         const n = path[(i + 1) % path.length], mid = [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2];
-        const add = h('button.edit-mid', { type: 'button', 'aria-label': `Add a point after point ${i + 1}` });
+        const add = h('button.edit-mid', { type: 'button', 'aria-label': `Add a vertex after vertex ${i + 1}` });
         add.addEventListener('click', e => { e.stopPropagation(); keep(); path.splice(i + 1, 0, round(mid)); sel = [pi, i + 1]; redraw(); });
         markers.push(new maplibregl.Marker({ element: add }).setLngLat(mid).addTo(map));
       }
@@ -115,7 +115,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
   const del = () => {
     if (!sel) return;
     const [pi, i] = sel, path = ps[pi], min = type === 'Point' ? 1 : type.includes('Polygon') ? 3 : 2;
-    if (path.length <= min) { status.textContent = `A ${type.includes('Polygon') ? 'shape' : 'line'} needs at least ${min} points.`; return; }
+    if (path.length <= min) { status.textContent = `A ${type.includes('Polygon') ? 'polygon' : 'line'} needs at least ${min} vertices.`; return; }
     keep(); path.splice(i, 1); sel = null; redraw();
   };
   // a tap on the map adds a point while drawing, or moves a single point there
@@ -144,7 +144,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
   };
   const save = async () => {
     const min = type === 'Point' ? 1 : type.includes('Polygon') ? 3 : 2;
-    if (ps.some(p => p.length < min)) { status.textContent = `Add at least ${min} points first.`; return; }
+    if (ps.some(p => p.length < min)) { status.textContent = `Add at least ${min} ${min === 1 ? 'point' : 'vertices'} first.`; return; }
     const g = rebuild(type, ps, shapeOf);
     const btn = bar.querySelector('[data-act=save]'); btn.disabled = true; status.textContent = 'Saving…';
     try {
@@ -163,13 +163,13 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
   const status = h('p.edit-status', { role: 'status', 'aria-live': 'polite' });
   const btn = (act, label, ic, onClick, kind = 'ghost', extra = {}) => h(`button.btn.sm.${kind}`, { type: 'button', dataset: { act }, onClick, ...extra }, ic ? icon(ic, 16) : null, label);
   const bar = h('div.edit-bar', { role: 'toolbar', 'aria-label': `Editing ${title || 'the shape'}` },
-    h('p.edit-title', mode === 'point' ? `Moving ${title}` : mode === 'footprint' ? `Outline of ${title}` : `Editing ${title}`),
+    h('p.edit-title', mode === 'point' ? `Moving ${title}` : mode === 'footprint' ? `Outline of ${title}` : `Editing vertices of ${title}`),
     h('div.edit-tools',
       btn('undo', 'Undo', 'undo', undo),
       btn('redo', 'Redo', 'redo', redo),
       type === 'Point' ? btn('here', 'Here', 'pin', here)
-        : [btn('add', 'Add points', 'plus', () => { bar.classList.toggle('is-adding'); syncBar(); }, 'ghost', { 'aria-pressed': 'false' }),
-          btn('delete', 'Delete point', null, del)],
+        : [btn('add', 'Add vertices', 'plus', () => { bar.classList.toggle('is-adding'); syncBar(); }, 'ghost', { 'aria-pressed': 'false' }),
+          btn('delete', 'Delete vertex', null, del)],
       btn('cancel', 'Cancel', null, cancel),
       btn('save', 'Save', null, save, 'primary')),
     status);
@@ -179,7 +179,7 @@ export async function editShape(entity, id, { mode, title = '' } = {}) {
     const d = bar.querySelector('[data-act=delete]'); if (d) d.disabled = !sel;
     const a = bar.querySelector('[data-act=add]'); if (a) a.setAttribute('aria-pressed', String(bar.classList.contains('is-adding') || drawing()));
     if (!status.textContent || /^(Tap|Drag)/.test(status.textContent)) status.textContent = type === 'Point' ? 'Drag the point, tap the map where it goes, or use Here.'
-      : drawing() ? 'Tap the map to put each point.' : bar.classList.contains('is-adding') ? 'Tap the map to add points at the end.' : 'Drag a point to move it; + adds one; tap a point, then Delete point.';
+      : drawing() ? 'Tap the map to put each vertex.' : bar.classList.contains('is-adding') ? 'Tap the map to add vertices at the end.' : 'Drag a vertex to move it; + adds one; tap a vertex, then Delete vertex.';
   };
   document.body.append(bar);
   document.body.classList.add('is-editing-shape');   // on a phone the bottom sheets fold away while editing (they come back after)

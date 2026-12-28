@@ -288,7 +288,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
     row = data?.[0];
     if (row && entity === 'gis_feature') {   // an imported GIS feature: its own fields, then which layer it is in
       const src = SOURCES[row.layer_key];
-      row = { id: row.id, ...Object.fromEntries(Object.entries(row.properties || {}).filter(([, v]) => v == null || typeof v !== 'object')), layer: src?.label || row.layer_key, 'Global ID': row.global_id };
+      row = { id: row.id, ...Object.fromEntries(Object.entries(row.properties || {}).filter(([, v]) => v == null || typeof v !== 'object')), layer: src?.label || row.layer_key, GlobalID: row.global_id };
       if (src?.title?.startsWith('p_')) row.title = row[src.fields.find(f => f.key === src.title)?.col.split('->>')[1]];
     }
     if (row && entity === 'asset') {   // the asset's own type fields (from an import) and its notes
