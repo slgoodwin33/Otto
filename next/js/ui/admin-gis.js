@@ -96,13 +96,14 @@ async function saveBatch(rows, onProgress) {
     catch (err) { if (tries >= 3 || /permission|violates|invalid/i.test(err.message)) throw err; onProgress(`Connection hiccup, trying again (${tries})…`); await new Promise(r => setTimeout(r, 1500 * tries)); }
   }
 }
-// Every imported feature has an ID field (Samuel, Dec 28: "every layer should get an ID field"): a file's own gis_id is kept;
-// a feature without one gets a new UUID, and a feature replacing a matched one keeps that one's gis_id, so the ID never changes.
+// Every imported feature has an ID (Samuel, Dec 28: "every layer should get an ID field"): the database gives each one a
+// permanent global_id (C3, migration 20261228110000); a file's own gis_id is kept as the source's ID, and a feature that
+// replaces a matched one keeps that one's gis_id when the new file has none. Otto no longer makes up a gis_id itself.
 export const ID_FIELD = 'gis_id';
-const withId = (props, keep) => { const p = { ...(props || {}) }; if (p[ID_FIELD] == null || p[ID_FIELD] === '') p[ID_FIELD] = keep || crypto.randomUUID(); return p; };
-const idFirst = list => {   // the ID field first in the layer's field list (the file's own, or a new one)
+const withId = (props, keep) => { const p = { ...(props || {}) }; if ((p[ID_FIELD] == null || p[ID_FIELD] === '') && keep) p[ID_FIELD] = keep; return p; };
+const idFirst = list => {   // the file's own ID field first in the layer's field list
   const own = list.find(p => p.key === ID_FIELD);
-  return [{ type: 'text', ...own, key: ID_FIELD, label: own?.label && own.label !== ID_FIELD.replace(/_/g, ' ') ? own.label : 'GIS ID' }, ...list.filter(p => p.key !== ID_FIELD)];
+  return own ? [{ ...own, label: own.label && own.label !== ID_FIELD.replace(/_/g, ' ') ? own.label : 'GIS ID' }, ...list.filter(p => p !== own)] : list;
 };
 export async function importLayer({ file, parsed, name, folder, title, featureClass = null, append = null, onProgress = () => {}, turnOn = true }) {
   const total = parsed.features.length;

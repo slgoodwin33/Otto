@@ -311,7 +311,7 @@ async function fakeSupabase(route) {
   }
   const table = p.slice('/rest/v1/'.length);
   if (p.startsWith('/rest/v1/') && req.method() === 'POST') {
-    const rows = (Array.isArray(body) ? body : [body]).map(r => ({ id: nextId++, code: `ZZ-${nextId}`, created_at: new Date().toISOString(), ...r }));
+    const rows = (Array.isArray(body) ? body : [body]).map(r => ({ id: nextId++, code: `ZZ-${nextId}`, created_at: new Date().toISOString(), ...(table === 'gis_features' ? { global_id: crypto.randomUUID() } : {}), ...r }));
     (fixtures[table] ||= []).push(...rows);
     return json(/return=representation/.test(req.headers().prefer || '') ? rows : null, 201);
   }

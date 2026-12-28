@@ -35,9 +35,9 @@ try {
   ok(made.length === 2 && made.every(r => r.feature_class === 'parcels'), `two layers made, both Land › Parcels; the bad file didn't stop them (${made.map(r => r.label).join(', ')})`);
   const bev = made.find(r => /beverly/.test(r.label));
   ok(fixtures.gis_features.filter(f => f.layer_key === bev.key).length === 5, 'Beverly has its 5 lots');
-  const bevIds = new Map(fixtures.gis_features.filter(f => f.layer_key === bev.key).map(f => [f.properties.parcel_id, f.properties.gis_id]));
-  ok([...bevIds.values()].every(v => /^[0-9a-f-]{36}$/.test(v)) && new Set(bevIds.values()).size === 5 && bev.definition.properties[0].key === 'gis_id',
-    'a file without an ID field: every feature gets its own gis_id (listed first in the fields)');
+  const bevIds = new Map(fixtures.gis_features.filter(f => f.layer_key === bev.key).map(f => [f.properties.parcel_id, f.global_id]));
+  ok([...bevIds.values()].every(v => /^[0-9a-f-]{36}$/.test(v)) && new Set(bevIds.values()).size === 5 && fixtures.gis_features.filter(f => f.layer_key === bev.key).every(f => !('gis_id' in f.properties)),
+    'a file without an ID field: every feature has its own permanent global_id from the database (no made-up gis_id)');
   ok(fixtures.gis_features.some(f => f.properties.gis_id === 'ZZ-STR-1'), 'a file with its own gis_id keeps it');
 
   // the Layers panel groups them under Land
@@ -62,8 +62,8 @@ try {
   const lots = fixtures.gis_features.filter(f => f.layer_key === bev.key);
   ok(lots.length === 6 && lots.some(f => f.properties.address === 'ZZ 2 Main St (corrected)') && new Set(lots.map(f => f.properties.parcel_id)).size === 6,
     `the same town again: 1 added, 1 corrected, none doubled (${lots.length} lots)`);
-  ok(lots.filter(f => bevIds.has(f.properties.parcel_id)).every(f => f.properties.gis_id === bevIds.get(f.properties.parcel_id)) && lots.every(f => f.properties.gis_id),
-    'a replaced lot keeps its gis_id; the new one gets one');
+  ok(lots.filter(f => bevIds.has(f.properties.parcel_id)).every(f => f.global_id === bevIds.get(f.properties.parcel_id)) && lots.every(f => f.global_id),
+    'a replaced lot keeps its global_id (the same row, updated); the new one gets its own');
   ok(/1 added, 1 replaced/.test(await page.textContent('.lu-item')), 'it says how many were added and replaced');
 
   // the feature class on the layers table

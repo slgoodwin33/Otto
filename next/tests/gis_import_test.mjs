@@ -49,7 +49,7 @@ try {
   await page.click('.gis-import button[type=submit]');
   await page.waitForFunction(() => /Done/.test(document.querySelector('.gis-import p[role=status]')?.textContent || ''), null, { timeout: 15000 });
   const ls = fixtures.layer_sources.find(r => r.kind === 'gis');
-  ok(ls?.label === 'zz hydrants' && ls.definition.properties.length === 4 && ls.definition.properties[0].key === 'gis_id' && ls.definition.title === 'NAME', 'a gis layer source with its fields, a GIS ID first');
+  ok(ls?.label === 'zz hydrants' && ls.definition.properties.length === 3 && ls.definition.title === 'NAME', 'a gis layer source with its fields');
   ok(fixtures.gis_features.filter(f => f.layer_key === ls?.key).length === 3 && fixtures.gis_features[0].properties.FLOW_GPM === 900, 'its features are saved with all their fields');
   const ms = fixtures.map_sets.find(m => m.definition?.source === ls?.key);
   ok(ms && ms.source_key === ls.key, 'a map layer is made from it, pointing at its source');

@@ -48,7 +48,7 @@ export const ENTITIES = {
   asset_type:  { table: 'asset_types',    title: 'name',  module: 'admin',   page: 'asset-types', label: 'Asset type', select: '*,group:asset_groups(name,class:asset_classes(name))' },
   model:       { table: 'models',         title: 'name',  module: 'admin',   page: 'models', select: '*,asset:assets(item)', label: '3D model' },
   parcel:      { table: 'v_parcels_visited', title: 'address', fallbackTitle: 'source_id', module: 'map', page: 'layers', label: 'Parcel', select: 'id,source,source_id,address,town,state,use_code,lot_acres,visit_count,confirmed_count,first_visit,last_visit,place_name' },
-  gis_feature: { table: 'gis_features', title: 'title', fallbackTitle: 'id', module: 'map', page: 'layers', label: 'Feature', select: 'id,layer_key,properties,created_at' },
+  gis_feature: { table: 'gis_features', title: 'title', fallbackTitle: 'id', module: 'map', page: 'layers', label: 'Feature', select: 'id,global_id,layer_key,properties,created_at' },
   import_batch: { table: 'import_batches', title: 'code', module: 'admin',   page: 'history', label: 'Import' }
 };
 

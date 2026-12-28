@@ -1,6 +1,6 @@
 # Loading a layer: check, load log, global key (design C)
 
-**Status (Dec 28):** a design only. Nothing here is applied, and every database step waits for Samuel's yes. Every step adds: nothing is dropped, renamed or deleted.
+**Status (Dec 28):** C3 applied on Samuel's yes ("Yes, add it"; migration `20261228110000_c3_gis_global_id`, app in build next-2026-12-28.3). C1 and C2 are a design only and wait for his yes. Every step adds: nothing is dropped, renamed or deleted.
 
 What he asked for (Dec 28): "every layer should get an ID field and maybe a global key for the database too", and "Maybe that's a step in administration when loading a layer, like making sure a layer is good to be uploaded. Open gov has like load logs you can look at from each import."
 
