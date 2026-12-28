@@ -105,7 +105,7 @@ const idFirst = list => {   // the file's own ID field first in the layer's fiel
   const own = list.find(p => p.key === ID_FIELD);
   return own ? [{ ...own, label: own.label && own.label !== ID_FIELD.replace(/_/g, ' ') ? own.label : 'GIS ID' }, ...list.filter(p => p !== own)] : list;
 };
-export async function importLayer({ file, parsed, name, folder, title, featureClass = null, append = null, onProgress = () => {}, turnOn = true }) {
+export async function importLayer({ file, parsed, name, folder, title, featureClass = null, layerType = null, append = null, onProgress = () => {}, turnOn = true }) {
   const total = parsed.features.length;
   if (append) {
     const { key, match } = append;
@@ -128,7 +128,7 @@ export async function importLayer({ file, parsed, name, folder, title, featureCl
     const { data: [src] } = await select('layer_sources', { select: 'id,definition', key: `eq.${key}` });
     const props = new Map((src?.definition?.properties || []).map(p => [p.key, p]));
     for (const p of idFirst(parsed.properties)) if (!props.has(p.key)) props.set(p.key, p);
-    if (src) await update('layer_sources', src.id, { definition: { ...src.definition, properties: [...props.values()], features: Number(src.definition?.features || 0) + fresh.length }, updated_at: new Date().toISOString() });
+    if (src) await update('layer_sources', src.id, { definition: { ...src.definition, ...(layerType && !src.definition?.layer_type ? { layer_type: layerType } : {}), properties: [...props.values()], features: Number(src.definition?.features || 0) + fresh.length }, updated_at: new Date().toISOString() });
     await M.loadCatalog();
     onProgress(`Done: ${fresh.length.toLocaleString()} added, ${replace.length.toLocaleString()} replaced, ${(total - fresh.length - replace.length).toLocaleString()} already the same.`);
     return fresh.length + replace.length;
@@ -136,7 +136,7 @@ export async function importLayer({ file, parsed, name, folder, title, featureCl
   const key = `gis_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   await insert('layer_sources', { key, label: name, folder: folder || 'Imported', kind: 'gis', spatial: true, sort: 1000, feature_class: featureClass || 'imported',
     min_zoom: total > BY_VIEW_OVER ? BY_VIEW_ZOOM : total > 5000 ? 12 : null,   // a big layer draws from about town size; one over 20,000 is read by view from zoom 13
-    definition: { properties: idFirst(parsed.properties).map(p => ({ ...p })), title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
+    definition: { properties: idFirst(parsed.properties).map(p => ({ ...p })), layer_type: layerType || 'reference', title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
   onProgress('Keeping the original file…');
   const [ext, mime] = KIND_OF(file.name);
   try { await uploadFile('gis', `${key}/${gisKey(file.name.replace(/\.[^.]+$/, ''))}.${ext}`, file, mime); }

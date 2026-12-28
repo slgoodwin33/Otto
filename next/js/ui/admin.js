@@ -36,6 +36,7 @@ export function renderAdmin(mod, page, nav) {
     case 'activities': return activitiesPage();
     case 'layouts': return layoutsPage();
     case 'structure': return structurePage();
+    case 'gis': return layersAdminPage({ part: 'integration' });
     case 'layers': return layersAdminPage();
     case 'libraries': return librariesPage();
     case 'automations': return automationsPage(nav);

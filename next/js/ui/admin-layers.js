@@ -2,6 +2,7 @@
 // (table layer_sources): what it is, where its data comes from, its folder in Add layer, zoom range, order, and whether it
 // is offered. The map layers made from it (map_sets) keep their own style and filter; this page is about the sources.
 // Nothing is deleted: a source is hidden instead (layers already made from it keep working).
+import { TYPE_LABEL } from './admin-structure.js';
 import { newClassForm, NEW_CLASS } from './new-class.js';
 import { h, clear, toast, icon } from '../util.js';
 import { select, update, insert } from '../api.js';
@@ -25,7 +26,16 @@ const classLabels = () => valuesOf('feature_classes', { all: true }).map(v => v.
 const KIND = { table: 'Otto table', gis: 'Imported file', xyz: 'Tiles (XYZ)', wms: 'WMS', arcgis: 'ArcGIS REST', geojson: 'GeoJSON address' };
 const where = (r, src) => r.kind === 'table' ? (src?.table || r.definition?.table || '') : r.kind === 'gis' ? 'gis_features' : r.url || '';
 
-export function layersAdminPage() {
+// Layer types (Samuel, Dec 28: "I should also be able to define the layer type like if it's an asset"). Stored on the layer
+// (layer_sources.definition.layer_type). What an asset layer does beyond that (each feature an asset with work and history)
+// waits on its design and his yes; for now it's recorded and shown.
+export const LAYER_TYPES = { reference: 'Reference (map only)', asset: 'Asset (things you own or look after)' };
+// field types offered for an uploaded file's fields (ArcGIS-like: text, integer, double, date…)
+const GIS_TYPES = ['text', 'int', 'num', 'usd', 'date', 'datetime', 'year', 'bool', 'url', 'note'];
+
+// Two Admin pages share this: "GIS integration" (part 'integration': upload layers made outside OTTO, set their name, feature
+// class, layer type and field types) and "Layers" (every layer source: outside services, names, zooms, feature class, hide).
+export function layersAdminPage({ part = 'layers' } = {}) {
   const body = h('div', h('p.muted', 'Loading…'));
   let rows = [], uses = new Map();
   const load = async () => {
@@ -189,11 +199,23 @@ export function layersAdminPage() {
       const into = h('select', { id: `${id}-into`, onChange: e => { it.appendTo = e.target.value || null; matchBox.hidden = !it.appendTo; nameBox.hidden = !!it.appendTo; } },
         h('option', { value: '' }, 'A new layer'), gisLayers().map(r => h('option', { value: r.key, selected: r.key === it.appendTo }, `Add to ${r.label}`)));
       const nameBox = h('div.form-field', { hidden: !!it.appendTo }, h('label', { for: name.id }, 'Layer name'), name);
+      const ltype = h('select', { id: `${id}-type`, onChange: e => { it.layerType = e.target.value; } },
+        Object.entries(LAYER_TYPES).map(([k, l]) => h('option', { value: k, selected: k === (it.layerType || 'reference') }, l)));
+      const fieldsBox = h('details.lu-fields', { open: !!it.fieldsOpen, onToggle: e => { it.fieldsOpen = e.target.open; } },
+        h('summary', `Fields (${p.properties.length}): alias and type`),
+        p.properties.length ? h('div.table-wrap', h('table.data.dense', { 'aria-label': `Fields of ${it.file.name}` },
+          h('thead', h('tr', h('th', { scope: 'col' }, 'Field'), h('th', { scope: 'col' }, 'Alias'), h('th', { scope: 'col' }, 'Type'))),
+          h('tbody', p.properties.map((f, k) => h('tr',
+            h('td', h('code', f.key)),
+            h('td', h('input', { value: f.label || '', 'aria-label': `Alias of ${f.key}`, onInput: e => { f.label = e.target.value; } })),
+            h('td', h('select', { 'aria-label': `Type of ${f.key}`, onChange: e => { f.type = e.target.value; } },
+              [...new Set([...GIS_TYPES, f.type || 'text'])].map(t => h('option', { value: t, selected: t === (f.type || 'text') }, TYPE_LABEL[t] || t))))))))) : h('p.muted', 'No fields.'));
       return h('li.lu-item', { dataset: { file: it.file.name } },
         h('p.lu-head', h('strong', it.file.name), h('span.muted', ` · ${p.features.length.toLocaleString()} features · ${p.geometry} · ${p.properties.length} fields${p.note ? ` · ${p.note}` : ''}`)),
         h('div.form-grid', h('div.form-field', h('label', { for: into.id }, 'Goes into'), into), nameBox),
         h('div.form-grid', it.adding ? h('div.form-field', h('p.form-label', 'Feature class'), fc) : h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Display field'), title)),
-        matchBox, it.out ? h('p', { class: it.failed ? 'form-msg' : 'muted', role: 'status' }, it.out) : null);
+        h('div.form-grid', h('div.form-field', h('label', { for: ltype.id }, 'Layer type'), ltype)),
+        fieldsBox, matchBox, it.out ? h('p', { class: it.failed ? 'form-msg' : 'muted', role: 'status' }, it.out) : null);
     };
     const drawList = () => { clear(offerSlot, offerBox()); clear(list, items.map(itemRow)); go.hidden = !items.some(it => it.parsed && !it.done); };
     files.addEventListener('change', async () => {
@@ -218,7 +240,7 @@ export function layersAdminPage() {
         if (!it.parsed || it.done) continue;
         if (!it.appendTo && !it.name.trim()) { it.out = 'Give it a layer name.'; it.failed = true; bad++; drawList(); continue; }
         try {
-          const n = await importLayer({ file: it.file, parsed: it.parsed, name: it.name.trim(), folder: 'Imported', title: it.title, featureClass: it.featureClass,
+          const n = await importLayer({ file: it.file, parsed: it.parsed, name: it.name.trim(), folder: 'Imported', title: it.title, featureClass: it.featureClass, layerType: it.layerType || 'reference',
             append: it.appendTo ? { key: it.appendTo, match: it.match || null } : null,
             onProgress: t => { it.out = t; it.failed = false; const el = list.querySelector(`[data-file="${CSS.escape(it.file.name)}"] [role=status]`); if (el) el.textContent = t; else drawList(); } });
           if (it.appendTo && it.featureClass) { const r = rows.find(x => x.key === it.appendTo); if (r && !r.feature_class) await update('layer_sources', r.id, { feature_class: it.featureClass }); }
@@ -235,11 +257,13 @@ export function layersAdminPage() {
       h('div.form-field', h('label', { for: 'lu-files' }, 'Files'), files), status, offerSlot, list, go);
   };
   let upload = null;   // made once: its review and results stay when the list below reloads
-  const draw = () => clear(body, upload ||= uploadForm(), addForm(),
+  const draw = () => part === 'integration' ? clear(body, upload ||= uploadForm()) : clear(body, addForm(),
     h('datalist#ls-folders', folders().map(f => h('option', { value: f }))),
     rows.length ? h('ul.st-list', { 'aria-label': 'Layer sources' }, rows.map(item))
       : h('p.empty-note', 'No layer sources in the database yet. The app uses the ones built in.'));
   load();
+  if (part === 'integration') return h('div.page', h('h2.page-title', 'GIS integration'),
+    h('p.muted', 'Bring in layers you put together outside OTTO. For each file: the layer name, its feature class, the layer type, and each field\'s alias and type. The Layers panel groups layers by feature class.'), body);
   return h('div.page', h('h2.page-title', 'Layers'),
-    h('p.muted', 'Every layer Otto can draw: what it is, its feature class, where its data comes from. Upload GIS files here (several at once), add an outside service, or tap a layer to rename it, change its folder or zooms, or hide it.'), body);
+    h('p.muted', 'Every layer OTTO can draw: what it is, its feature class, where its data comes from. Add an outside service, or tap a layer to rename it, change its folder or zooms, or hide it. Files are uploaded in GIS integration.'), body);
 }

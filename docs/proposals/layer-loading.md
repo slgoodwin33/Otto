@@ -90,3 +90,30 @@ Since build next-2026-12-28.4, a class made while importing assets is written to
 4. Later, if wanted: give assets and saved layers the class **code** instead of the name, so a rename touches nothing else. That is a bigger change, with its own design.
 
 Borrowed from ArcGIS (one coded-value domain, with subtypes holding per-type details) and Paperless-ngx (document types as one managed list referenced everywhere).
+
+## D. Asset layers: one record per feature (design only; needs its own yes)
+
+Samuel, Dec 28: "I should also be able to define the layer type like if it's an asset", "I'll re upload all my assets as layers".
+
+Since build next-2026-12-28.6, GIS integration records a **layer type** on each upload (`layer_sources.definition.layer_type`: `reference`, the default, or `asset`), but nothing else changes yet. This design is what `asset` would do.
+
+- **Reference layer:** map only, as now. Features in `gis_features`, a pop-up, attribute table, edit vertices.
+- **Asset layer:** each feature is also something he owns or looks after, with Work (tasks), History, value and status. It is still **one record per feature, loaded once**:
+  - the shape and the file's fields stay in `gis_features` (geometry, properties, GlobalID);
+  - one new link column, `assets.gis_feature_id bigint unique references gis_features(id)`, holds the asset-only facts (status, value, tasks…) on the `assets` row. The file's fields are not copied into `assets.attributes`;
+  - the asset's location comes from its feature (a point, or the centroid of a polygon) in `v_asset_inventory`, instead of a second copy in `location_lat` / `location_lng`;
+  - the asset's feature class, group and type come from the upload (feature class, then a group and type named after the layer, made as the asset import does now);
+  - the pop-up and record show one thing, the feature's fields and the asset's tabs.
+- **Today's two copies of the parcels:** IB-00001 (34,442 assets, points only) and layer `gis_my7lv02c6op` (34,442 features with shapes) match one to one on `gis_id`. With D they can be **linked, not loaded again**: set each asset's `gis_feature_id` by `gis_id`, and the asset points are drawn from the shapes. Nothing is deleted. Whether he keeps both is his call.
+- **Migration:** one additive migration (the column, a unique index, and the view reading the feature's location). Nothing is dropped.
+
+## Doubled feature classes found Dec 28 (fixed in the app in build next-2026-12-28.6; data not touched yet)
+
+- `land_2` (id 27) was made when the asset import's "New class" named a class Land. The form compared only with asset classes, not the Feature classes list. It is linked to the new asset class Land (asset_classes id 10, the 34,442 parcel assets).
+- `parcels_2` (id 26, under Land) was most likely added on Admin › Libraries, which had no duplicate check. Nothing uses it.
+- The fix: every path now refuses a name that is already a class under the same parent. A new asset class named like an existing feature class links to that value instead of making a second one.
+- **Merge proposal (waits for his OK; nothing deleted):**
+  1. Set `land` (id 10) `asset_class_id = 10` and retire `land_2` (active false).
+  2. Retire `parcels_2`.
+
+  No layer or map uses either code (checked: `layer_sources` and `map_sets` use `land` and `parcels`). Retired values keep their rows and leave the pickers.

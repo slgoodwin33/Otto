@@ -17,7 +17,7 @@ const server = await serve(8765);
 const { browser, page, errors } = await launch({ signedIn: true, ...(WIDE ? { viewport: { width: 1440, height: 900 }, mobile: false } : {}) });
 try {
   console.log(`Otto new class test (${tag})`);
-  await page.goto('http://localhost:8765/index.html#/admin/layers');
+  await page.goto('http://localhost:8765/index.html#/admin/gis');
   await page.waitForSelector('#lu-files');
   await page.setInputFiles('#lu-files', [line('zz_acworth_soils.geojson', -72.2), line('zz_acworth_walls.geojson', -72.1)]);
   await page.waitForSelector('#lu-0-fc');
@@ -26,6 +26,11 @@ try {
   ok(await page.evaluate(() => document.activeElement?.id) === 'lu-0-fc-newname', 'New feature class… opens a name box, ready to type');
   await page.fill('#lu-0-fc-newname', 'Parcel');
   ok(/Close to “Parcels”/.test(await page.textContent('#lu-0-fc-newwarn')), 'a name close to a class already there gets a warning');
+  await page.fill('#lu-0-fc-newname', 'Parcels');
+  await page.selectOption('#lu-0-fc-newparent', 'land');
+  await page.click('.new-class button:has-text("Add class")');
+  await page.waitForFunction(() => /already a feature class/.test(document.querySelector('#lu-0-fc-newwarn')?.textContent || ''));
+  ok(fixtures.library_values.filter(x => x.label === 'Parcels').length === 1, 'the same name under the same parent is refused (no second Parcels)');
   await page.fill('#lu-0-fc-newname', 'Soils');
   await page.selectOption('#lu-0-fc-newparent', 'land');
   let v = await axe(page); if (v) ok(v.length === 0, `axe new class form: ${v.length ? JSON.stringify(v) : 'no violations'}`);
@@ -48,6 +53,19 @@ try {
   await page.waitForSelector('#imp-class-newname');
   await page.fill('#imp-class-newname', 'Vehicles');
   ok(/Close to “Vehicle”/.test(await page.textContent('#imp-class-newwarn')), 'the asset import warns too (Vehicles ~ Vehicle)');
+  // Land is a feature class nothing is owned in yet: making it a class links that one instead of making Land twice
+  await page.fill('#imp-class-newname', 'Land');
+  await page.click('.new-class button:has-text("Add class")');
+  await page.waitForFunction(() => [...document.querySelectorAll('select')].some(s => s.selectedOptions[0]?.textContent === 'Land'));
+  const land = fixtures.asset_classes.find(c => c.name === 'Land');
+  ok(land && fixtures.library_values.filter(x => x.label === 'Land').length === 1 && fixtures.library_values.find(x => x.code === 'land').asset_class_id === land.id,
+    'a class named like a feature class links to it: one Land, not land_2');
+  await page.getByLabel('Feature class', { exact: true }).selectOption('__new__');
+  await page.waitForSelector('#imp-class-newname');
+  await page.fill('#imp-class-newname', 'Vehicle');
+  await page.click('.new-class button:has-text("Add class")');
+  await page.waitForFunction(() => /already a class/.test(document.querySelector('#imp-class-newwarn')?.textContent || ''));
+  ok(fixtures.asset_classes.filter(c => c.name === 'Vehicle').length === 1, 'a class that is already there is refused');
   await page.fill('#imp-class-newname', 'ZZ Tools');
   await page.click('.new-class button:has-text("Add class")');
   await page.waitForSelector('.import-file');

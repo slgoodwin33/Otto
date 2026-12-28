@@ -31,8 +31,8 @@ try {
   ok(s.layers && !s.page && s.exp === 'layers:true', `Map opens with the Layers panel: ${JSON.stringify(s)}`);
   ok(await page.isVisible('#mapSearchInput') && !(await page.isVisible('#globalSearch')), 'the map has its own search; the header search is hidden on the map');
   const txt = await page.textContent('#layersPanel');
-  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0 && (await page.$$('#layersPanel .base-row')).length > 5, 'every base layer is listed (unticked) before any layer is made');
-  ok(/Places/.test(txt) && (await page.$$('#layersPanel .group-icon svg')).length > 3, 'grouped by layer type, each group with an icon');
+  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0 && (await page.$$('#layersPanel .base-row')).length > 2 && (await page.$$('#layersPanel section.layer-group .base-row')).length === (await page.$$('#layersPanel .base-row')).length, 'before any layer is made: only the Work layers suggestions are listed');
+  ok(!/Places/.test(txt) && (await page.$$('#layersPanel .group-icon svg')).length >= 2, 'no map layer suggestions; each group has an icon');
   ok(calls.some(c => c.path.endsWith('/map_sets')), 'layers come from map_sets');
   const v1 = await axe(page); ok(!v1 || v1.length === 0, `axe layers panel: ${JSON.stringify(v1)}`);
   await shot('1-layers');

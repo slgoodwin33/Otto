@@ -12,6 +12,7 @@ import * as M from '../map.js';
 import { SOURCES, OPS, opsFor, valueOf, ageDays, isRelDate, relDateWords } from '../sources.js';
 import { openAttributeTable } from './attribute-table.js';
 import { openAddPage, kindFor, GROUP_ORDER } from './addlayer.js';
+import { valuesOf } from '../libraries.js';
 
 let seq = 0;
 const uid = p => `${p}${++seq}`;
@@ -329,16 +330,22 @@ export function layerPanel({ nav, title = 'Layers' }) {
   const picker = setPicker();
   let editing = null, classes = [];
   assetClasses().then(c => { classes = c; draw(); });
-  const SECTIONS = [['assets', 'Assets'], ['map', 'Map layers'], ['work', 'Work layers']];
-  const sectionOf = l => (l.kind === 'work_layer' ? 'work' : l.assetLayer ? 'assets' : 'map');
-  const rankOf = (sec, g) => sec === 'assets' ? (classes.find(c => c.name === g)?.sort ?? 999) : (GROUP_ORDER.indexOf(g) + 1 || 999);
+  // Samuel, Dec 28: "on the layer panel everything is organized by the feature class", and only what he has uploaded:
+  // one Layers section grouped by feature class (in the Feature classes list's order); the Work layers below stay as they were
+  const SECTIONS = [['map', 'Layers'], ['work', 'Work layers']];
+  const sectionOf = l => (l.kind === 'work_layer' ? 'work' : 'map');
+  const rankOf = (sec, g) => {
+    if (sec === 'work') return GROUP_ORDER.indexOf(g) + 1 || 999;
+    const v = valuesOf('feature_classes', { all: true }).find(x => x.label === g && !x.parent_id);
+    return v ? Number(v.sort) || 0 : 1000 + (GROUP_ORDER.indexOf(g) + 1 || 999);
+  };
   const draw = () => {
     const layers = M.getCatalog();
     const on = layers.filter(l => M.isEnabled(l.key)).length;
     const groups = new Map();   // "section|group" → layers and base layers not made yet
     const put = (k, x) => (groups.get(k) || groups.set(k, []).get(k)).push(x);
     for (const l of layers) put(`${sectionOf(l)}|${l.group}`, l);
-    for (const b of baseLayers(classes, layers)) put(`${b.section}|${b.group}`, { base: b });
+    for (const b of baseLayers(classes, layers)) if (b.section === 'work') put(`${b.section}|${b.group}`, { base: b });   // built-in suggestions: Work only (Add layer has the rest)
     const order = [...groups.keys()].sort((a, b) => { const [sa, ga] = a.split('|'), [sb, gb] = b.split('|'); return rankOf(sa, ga) - rankOf(sb, gb) || ga.localeCompare(gb); });
     const sorted = new Map(order.map(k => [k, groups.get(k)]));
     groups.clear(); for (const [k, v] of sorted) groups.set(k, v);

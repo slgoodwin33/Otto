@@ -69,6 +69,8 @@ export function librariesPage() {
     return h('form.st-add', { onSubmit: async e => {
       e.preventDefault();
       const l = label.value.trim(); if (!l) { msg.textContent = 'Give the value a label.'; return label.focus(); }
+      const twin = vals.find(x => x.label.trim().toLowerCase() === l.toLowerCase() && (x.parent_id || null) === (Number(under.value) || null));
+      if (twin) { msg.textContent = `“${twin.label}” is already in this library${twin.active ? '' : ' (retired: offer it again instead)'}.`; return label.focus(); }
       let code = codeFor(l); for (let i = 2; vals.some(x => x.code === code); i++) code = `${codeFor(l)}_${i}`;
       try { await insert('library_values', { library_id: cur.id, code, label: l, active: true, parent_id: Number(under.value) || null, sort: (Math.max(0, ...vals.map(x => x.sort)) + 10) });
         toast(`${l} added to ${cur.name}`); await load(); loadFieldDefs(true); }

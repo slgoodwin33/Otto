@@ -3,7 +3,7 @@
 // such as Water) and by Admin › Import of assets (a class you own things in: an asset_classes row plus its Feature classes
 // value, so the two lists stay in step). It warns when the name is close to a class that's already there.
 import { h, toast } from '../util.js';
-import { insert, select } from '../api.js';
+import { insert, select, update } from '../api.js';
 import { loadLibraries, libraryOf, valuesOf, codeFor } from '../libraries.js';
 
 export const NEW_CLASS = '__new__';
@@ -29,6 +29,11 @@ export function closeTo(name, labels) {
   return null;
 }
 
+// the Feature classes value with this name under this parent (null: at the top), if there is one
+export function sameClass(label, parentId = null) {
+  const n = norm(label);
+  return valuesOf('feature_classes', { all: true }).find(v => norm(v.label) === n && (v.parent_id || null) === (parentId || null)) || null;
+}
 // a code not used yet in the Feature classes library
 function freeCode(label) {
   const used = new Set(valuesOf('feature_classes', { all: true }).map(v => v.code));
@@ -46,6 +51,8 @@ export async function saveFeatureClass(label, parentCode = null) {
   const parent = parentCode ? vals.find(v => v.code === parentCode) : null;
   const siblings = vals.filter(v => (v.parent_id || null) === (parent?.id || null));
   const sort = Math.max(0, ...siblings.map(v => Number(v.sort) || 0), Number(parent?.sort) || 0) + 1;
+  const twin = sameClass(label, parent?.id);
+  if (twin) throw new Error(`“${twin.label}” is already a feature class${parent ? ` under ${parent.label}` : ''}: pick it from the list`);
   const code = freeCode(label);
   await insert('library_values', { library_id: lib.id, code, label: label.trim(), sort, active: true, parent_id: parent?.id || null });
   await loadLibraries(true);
@@ -54,7 +61,12 @@ export async function saveFeatureClass(label, parentCode = null) {
 
 // Save a new class to own things in (an asset class) and its Feature classes value; returns the new asset_classes row.
 export async function saveAssetClass(name) {
+  await loadLibraries(true);
   const { data: classes } = await select('asset_classes', { select: 'id,name,sort,portfolio_id', order: 'sort.asc' });
+  if ((classes || []).some(c => norm(c.name) === norm(name))) throw new Error(`“${name.trim()}” is already a class: pick it from the list`);
+  // a feature class of that name (top level) that nothing is owned in yet: that one becomes the class, no second value
+  const twin = sameClass(name, null);
+  if (twin?.asset_class_id) throw new Error(`“${twin.label}” is already a class: pick it from the list`);
   const portfolio = classes?.[0]?.portfolio_id;
   if (!portfolio) throw new Error('no portfolio to put it in');
   const sort = Math.max(0, ...(classes || []).map(c => Number(c.sort) || 0)) + 10;
@@ -62,7 +74,8 @@ export async function saveAssetClass(name) {
   try {
     await loadLibraries(true);
     const lib = libraryOf('feature_classes');
-    if (lib) await insert('library_values', { library_id: lib.id, code: freeCode(name), label: name.trim(), sort, active: true, asset_class_id: row.id });
+    if (twin) await update('library_values', twin.id, { asset_class_id: row.id });
+    else if (lib) await insert('library_values', { library_id: lib.id, code: freeCode(name), label: name.trim(), sort, active: true, asset_class_id: row.id });
     await loadLibraries(true);
   } catch (e) { toast(`${name} was added, but not to the Feature classes list: ${e.message}`, { error: true }); }
   return row;
@@ -78,8 +91,10 @@ export function newClassForm({ kind = 'feature', id, existing = [], onSaved, onC
   const warn = h('p.form-hint', { id: `${id}-newwarn`, 'aria-live': 'polite' });
   const save = h('button.btn.primary.sm', { type: 'button' }, 'Add class');
   const cancel = h('button.btn.ghost.sm', { type: 'button', onClick: () => onCancel?.() }, 'Cancel');
+  const names = () => [...new Set([...existing, ...valuesOf('feature_classes', { all: true }).map(v => v.label)])];
+  loadLibraries();
   const check = () => {
-    const near = closeTo(name.value, existing);
+    const near = closeTo(name.value, names());
     warn.textContent = near ? `Close to “${near}”, which is already a class. Pick that one instead unless this is different.` : '';
     warn.classList.toggle('form-msg', !!near);
   };
@@ -88,7 +103,7 @@ export function newClassForm({ kind = 'feature', id, existing = [], onSaved, onC
   save.addEventListener('click', async () => {
     const label = name.value.trim();
     if (!label) { warn.textContent = 'Give the class a name.'; warn.classList.add('form-msg'); name.focus(); return; }
-    if (existing.some(x => norm(x) === norm(label))) { warn.textContent = `“${label}” is already a class: pick it from the list.`; warn.classList.add('form-msg'); return; }
+    // the save refuses a name that's already a class (sameClass / asset_classes), with the reason shown here
     save.disabled = true; save.textContent = 'Adding…';
     try {
       const out = kind === 'feature' ? await saveFeatureClass(label, parent.value || null) : await saveAssetClass(label);

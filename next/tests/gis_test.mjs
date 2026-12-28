@@ -54,7 +54,7 @@ try {
   await page.goto('http://localhost:8765/index.html#/map/layers');
   await page.waitForFunction(() => window.__ottoMap?.isStyleLoaded?.() !== undefined && document.querySelector('.maplibregl-canvas'));
   await page.waitForTimeout(800);
-  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0, 'no layers made yet (fresh start; the base layers are listed unticked)');
+  ok((await page.$$('#layersPanel .layer-row:not(.base-row)')).length === 0, 'no layers made yet (fresh start)');
   await scan('layers-empty');
   await shot('1-empty');
 
@@ -65,8 +65,8 @@ try {
   await openLayers();
   await page.waitForSelector('#layersPanel .layer-row:has-text("Purchases")');
   const groups = await page.$$eval('#layersPanel .group-name', l => l.map(x => x.textContent));
-  ok(groups.slice(0, 2).join(',') === 'Vehicle,Furniture' && groups.indexOf('Places') > groups.indexOf('Clothing') && groups.includes('Money'), `groups: asset classes first, then the layer types: ${groups.join(', ')}`);
-  ok((await text('#layersPanel h3.layer-head')).includes('Assets'), 'asset layers sit under "Assets"');
+  ok(groups.slice(0, 2).join(',') === 'Vehicle,Furniture' && groups.includes('Money') && !groups.includes('Clothing') && !groups.includes('Places'), `groups by feature class, only layers that were made (no suggestions outside Work): ${groups.join(', ')}`);
+  ok((await page.$eval('#layersPanel h3.layer-head', e => e.firstChild.textContent)) === 'Layers', 'asset and other layers sit together under "Layers"');
   const saved = fixtures.map_sets.filter(r => r.kind === 'layer');
   ok(saved.length === 3 && saved[0].definition.source === 'assets' && saved[0].definition.where[0].value === 'Vehicle', 'layers are saved in map_sets with source + condition');
   await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row:not(.base-row)')].every(r => r.querySelector('.layer-n')?.textContent !== ''));
@@ -210,7 +210,7 @@ try {
   await addLayer('bills', 'ZZ Bills due');
   await page.waitForSelector('#layersPanel .layer-row:has-text("ZZ Bills due") .swatch.table-only');
   ok(true, 'a record type with no location is a table-only work layer');
-  ok((await page.$$eval('#layersPanel h3.layer-head', l => l.map(x => x.firstChild.textContent))).join(',') === 'Assets,Map layers,Work layers', 'one panel: Assets, Map layers, Work layers');
+  ok((await page.$$eval('#layersPanel h3.layer-head', l => l.map(x => x.firstChild.textContent))).join(',') === 'Layers,Work layers', 'one panel: Layers, Work layers');
   ok((await text('#layersPanel .layer-row:has-text("ZZ Jetta repairs") .layer-sub')) === 'Tasks where Activity is Repair and Asset is ZZ Jetta', 'each work layer says what it shows');
   await saveSet('#layersPanel', 'ZZ Acworth projects');
   const ws2 = fixtures.map_sets.find(r => r.kind === 'workspace' && r.name === 'ZZ Acworth projects');
@@ -315,7 +315,7 @@ try {
   await page.click('#layersPanel .layer-editor button:has-text("Remove layer")');
   await page.waitForSelector('#layersPanel .layer-row:not(.base-row):has-text("Furniture")', { state: 'detached' });
   ok(fixtures.v_asset_inventory.length === 4, 'removing a layer keeps the records');
-  ok(!!(await page.$('#layersPanel .base-row:has-text("Furniture")')), 'the class is still listed, unticked, ready to add again');
+  ok(!(await page.$('#layersPanel .layer-row:has-text("Furniture")')), 'the layer is gone from the panel (Add layer can make it again)');
 
   // reload: layers come back from the database, the on/off choice per device
   await page.reload();

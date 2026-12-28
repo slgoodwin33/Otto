@@ -241,6 +241,7 @@ export const MODULES = [
       { key: 'activities', label: 'Activities', kind: 'admin', view: 'activities' },
       { key: 'structure', label: 'Structure', kind: 'admin', view: 'structure' },
       { key: 'layouts', label: 'Layouts', kind: 'admin', view: 'layouts' },
+      { key: 'gis', label: 'GIS integration', kind: 'admin', view: 'gis' },
       { key: 'layers', label: 'Layers', kind: 'admin', view: 'layers' },
       { key: 'libraries', label: 'Libraries', kind: 'admin', view: 'libraries' },
       { key: 'automations', label: 'Automations', kind: 'admin', view: 'automations' },
