@@ -2,6 +2,7 @@
 // (table layer_sources): what it is, where its data comes from, its folder in Add layer, zoom range, order, and whether it
 // is offered. The map layers made from it (map_sets) keep their own style and filter; this page is about the sources.
 // Nothing is deleted: a source is hidden instead (layers already made from it keep working).
+import { newClassForm, NEW_CLASS } from './new-class.js';
 import { h, clear, toast, icon } from '../util.js';
 import { select, update, insert } from '../api.js';
 import { describeArcgis, arcgisLayerUrl } from '../remote.js';
@@ -11,13 +12,15 @@ import { exportSource, readGISFile, importLayer } from './admin-gis.js';
 import { loadLibraries, valuesOf, pathLabel } from '../libraries.js';
 
 // The Feature classes library as a dropdown: top values, children indented under them (Land › Parcels)
-export function featureClassSelect(attrs, current) {
+export function featureClassSelect(attrs, current, { allowNew = false } = {}) {
   const vals = valuesOf('feature_classes', { all: true }).filter(v => v.active || v.code === current);
   const tops = vals.filter(v => !v.parent_id);
   return h('select', attrs, h('option', { value: '' }, '— none —'),
     tops.flatMap(t => [h('option', { value: t.code, selected: t.code === current }, t.label),
-      ...vals.filter(c => c.parent_id === t.id).map(c => h('option', { value: c.code, selected: c.code === current }, `${t.label} › ${c.label}`))]));
+      ...vals.filter(c => c.parent_id === t.id).map(c => h('option', { value: c.code, selected: c.code === current }, `${t.label} › ${c.label}`))]),
+    allowNew ? h('option', { value: NEW_CLASS }, 'New feature class…') : null);
 }
+const classLabels = () => valuesOf('feature_classes', { all: true }).map(v => v.label);
 
 const KIND = { table: 'Otto table', gis: 'Imported file', xyz: 'Tiles (XYZ)', wms: 'WMS', arcgis: 'ArcGIS REST', geojson: 'GeoJSON address' };
 const where = (r, src) => r.kind === 'table' ? (src?.table || r.definition?.table || '') : r.kind === 'gis' ? 'gis_features' : r.url || '';
@@ -157,14 +160,27 @@ export function layersAdminPage() {
     const files = h('input#lu-files', { type: 'file', multiple: true, accept: '.geojson,.json,.zip,.kml,application/geo+json,application/json,application/zip,application/vnd.google-earth.kml+xml' });
     const list = h('ul.lu-list', { 'aria-label': 'Files to upload' }), status = h('p.muted', { role: 'status' });
     const go = h('button.btn.primary', { type: 'button', hidden: true }, icon('layers', 16), 'Upload all');
-    let items = [];
+    const offerSlot = h('div');
+    let items = [], offer = null;   // offer: a class just made, to use for the other files too
+    const offerBox = () => {
+      const others = offer ? items.filter(x => x.parsed && !x.done && x !== offer.from && x.featureClass !== offer.code) : [];
+      if (!others.length) return null;
+      return h('div.lu-offer', { role: 'status' }, h('span', `Use ${pathLabel('feature_classes', offer.code)} for the other ${others.length === 1 ? 'file' : `${others.length} files`} too?`),
+        h('button.btn.sm', { type: 'button', onClick: () => { others.forEach(x => { x.featureClass = offer.code; }); offer = null; drawList(); } }, 'Use for all'),
+        h('button.btn.ghost.sm', { type: 'button', onClick: () => { offer = null; drawList(); } }, 'No'));
+    };
     const gisLayers = () => rows.filter(r => r.kind === 'gis' && !r.hidden);
     const itemRow = (it, i) => {
       const id = `lu-${i}`;
       if (it.error) return h('li.lu-item.is-bad', h('strong', it.file.name), h('span.form-msg', ` Can't be read: ${it.error}`));
       const p = it.parsed;
       const name = h('input', { id: `${id}-name`, value: it.name, onInput: e => { it.name = e.target.value; } });
-      const fc = featureClassSelect({ id: `${id}-fc`, onChange: e => { it.featureClass = e.target.value || null; } }, it.featureClass);
+      // a new feature class can be made right here (the picked files stay); it's then offered to the other files
+      const fc = it.adding
+        ? newClassForm({ kind: 'feature', id: `${id}-fc`, existing: classLabels(),
+            onSaved: code => { it.adding = false; it.featureClass = code; offer = { code, from: it }; drawList(); list.querySelector(`#${id}-fc`)?.focus(); },
+            onCancel: () => { it.adding = false; drawList(); list.querySelector(`#${id}-fc`)?.focus(); } })
+        : featureClassSelect({ id: `${id}-fc`, onChange: e => { if (e.target.value === NEW_CLASS) { it.adding = true; drawList(); } else it.featureClass = e.target.value || null; } }, it.featureClass, { allowNew: true });
       const title = h('select', { id: `${id}-title`, onChange: e => { it.title = e.target.value; } }, h('option', { value: '' }, '(number only)'),
         p.properties.map(x => h('option', { value: x.key, selected: x.key === it.title }, x.key)));
       const match = h('select', { id: `${id}-match`, onChange: e => { it.match = e.target.value; } }, h('option', { value: '' }, '(add every feature)'),
@@ -176,12 +192,12 @@ export function layersAdminPage() {
       return h('li.lu-item', { dataset: { file: it.file.name } },
         h('p.lu-head', h('strong', it.file.name), h('span.muted', ` · ${p.features.length.toLocaleString()} features · ${p.geometry} · ${p.properties.length} fields${p.note ? ` · ${p.note}` : ''}`)),
         h('div.form-grid', h('div.form-field', h('label', { for: into.id }, 'Goes into'), into), nameBox),
-        h('div.form-grid', h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Name features by'), title)),
+        h('div.form-grid', it.adding ? h('div.form-field', h('p.form-label', 'Feature class'), fc) : h('div.form-field', h('label', { for: fc.id }, 'Feature class'), fc), h('div.form-field', h('label', { for: title.id }, 'Name features by'), title)),
         matchBox, it.out ? h('p', { class: it.failed ? 'form-msg' : 'muted', role: 'status' }, it.out) : null);
     };
-    const drawList = () => { clear(list, items.map(itemRow)); go.hidden = !items.some(it => it.parsed && !it.done); };
+    const drawList = () => { clear(offerSlot, offerBox()); clear(list, items.map(itemRow)); go.hidden = !items.some(it => it.parsed && !it.done); };
     files.addEventListener('change', async () => {
-      items = []; status.textContent = 'Reading…';
+      items = []; offer = null; status.textContent = 'Reading…';
       for (const f of files.files) {
         try {
           const parsed = await readGISFile(f);
@@ -216,7 +232,7 @@ export function layersAdminPage() {
     });
     return h('section.block.lu', h('h3', 'Upload layers'),
       h('p.muted', 'GeoJSON (WGS 84), a zipped shapefile or KML: one file or several at once. Each is checked before anything is saved.'),
-      h('div.form-field', h('label', { for: 'lu-files' }, 'Files'), files), status, list, go);
+      h('div.form-field', h('label', { for: 'lu-files' }, 'Files'), files), status, offerSlot, list, go);
   };
   let upload = null;   // made once: its review and results stay when the list below reloads
   const draw = () => clear(body, upload ||= uploadForm(), addForm(),

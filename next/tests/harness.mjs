@@ -54,10 +54,10 @@ export const fixtures = {
     asset_type: { name: a.asset_type, layout: null, field_defs: a.id === 3 ? [{ key: 'body_wood', label: 'Body wood', type: 'text' }, { key: 'frets', label: 'Frets', type: 'number' }] : [] } })),
   asset_portfolios: [{ id: 1, code: 'PF-00001', name: 'ZZ Personal' }],
   // layout null = the starter layout in js/layouts.js; Furniture has one saved in the database (it wins)
-  asset_classes: [{ id: 1, name: 'Vehicle', sort: 1, side_table: 'asset_vehicles', layout: null },
-    { id: 2, name: 'Furniture', sort: 2, side_table: null, layout: { title: 'ZZ Furniture', sections: [{ title: 'ZZ Stored section', fields: [{ path: 'asset.brand', label: 'Maker' },
+  asset_classes: [{ id: 1, name: 'Vehicle', sort: 1, portfolio_id: 1, side_table: 'asset_vehicles', layout: null },
+    { id: 2, name: 'Furniture', sort: 2, portfolio_id: 1, side_table: null, layout: { title: 'ZZ Furniture', sections: [{ title: 'ZZ Stored section', fields: [{ path: 'asset.brand', label: 'Maker' },
       { path: 'asset.purchase_price', label: 'Paid' }, { path: 'asset.condition' }] }] } },   // stored as it is since Dec 26: paths; type and choices come from fields
-    { id: 3, name: 'Musical Instrument', sort: 3, side_table: 'asset_instruments', layout: null }, { id: 4, name: 'Clothing', sort: 4, side_table: 'asset_clothing', layout: null }],
+    { id: 3, name: 'Musical Instrument', sort: 3, portfolio_id: 1, side_table: 'asset_instruments', layout: null }, { id: 4, name: 'Clothing', sort: 4, portfolio_id: 1, side_table: 'asset_clothing', layout: null }],
   // one row per field (Dec 26): what a stored layout's paths mean. Fields not here fall back to js/layouts.js
   fields: [{ id: 1, key: 'asset.brand', label: 'Brand', type: 'text', unit: null, digits: null, options: {}, hidden: false, sort: 1, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null },
     { id: 2, key: 'asset.purchase_price', label: 'Price paid', type: 'usd', unit: null, digits: null, options: {}, hidden: false, sort: 2, scope: 'record', entity: 'asset', asset_class_id: null, asset_type_id: null, activity_id: null, help: null },

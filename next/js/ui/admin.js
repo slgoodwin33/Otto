@@ -17,6 +17,7 @@ export { newFieldRow };
 import { structurePage } from './admin-structure.js';
 import { layersAdminPage } from './admin-layers.js';
 import { librariesPage } from './admin-libraries.js';
+import { newClassForm, NEW_CLASS } from './new-class.js';
 import { gisImportSection, gisHistorySection, exportEverythingSection } from './admin-gis.js';
 
 const BATCH = 400;
@@ -233,7 +234,7 @@ function importPage(nav) {
   async function run() {
     if (st.busy) return;
     const { good, errors, fields } = build();
-    if (!st.classId) return toast('Pick the asset class first', { error: true });
+    if (!st.classId) return toast('Pick the feature class first', { error: true });
     if (!st.groupId && !st.groupNew.trim()) return toast('Pick an asset group or name a new one', { error: true });
     if (!st.typeName.trim()) return toast('Name the new asset type', { error: true });
     if (!good.length) return toast('No rows can be imported. Fix the errors first.', { error: true });
@@ -276,8 +277,14 @@ function importPage(nav) {
           parsed.geometries ? h('p.muted.small', 'Location: from each feature\'s geometry.') : [field('Latitude', sel('lat', true)), field('Longitude', sel('lng', true))])),
       h('section.block', h('h3', '2. Where it belongs'),
         h('div.form-grid',
-          field('Asset class', h('select', { onChange: e => { st.classId = e.target.value; st.groupId = ''; draw(); } },
-            h('option', { value: '' }, 'Choose…'), classes.map(c => h('option', { value: c.id, selected: String(c.id) === String(st.classId) }, c.name)))),
+          // a new class can be made here (Samuel, Dec 28); the file stays picked
+          st.addingClass
+            ? h('div.form-field', h('p.form-label', 'Feature class'), newClassForm({ kind: 'asset', id: 'imp-class', existing: classes.map(c => c.name),
+                onSaved: row => { classes = [...classes, row]; st.classId = String(row.id); st.groupId = ''; st.addingClass = false; draw(); },
+                onCancel: () => { st.addingClass = false; draw(); } }))
+            : field('Feature class', h('select', { onChange: e => { if (e.target.value === NEW_CLASS) { st.addingClass = true; draw(); return; } st.classId = e.target.value; st.groupId = ''; draw(); } },
+              h('option', { value: '' }, 'Choose…'), classes.map(c => h('option', { value: c.id, selected: String(c.id) === String(st.classId) }, c.name)),
+              h('option', { value: NEW_CLASS }, 'New class…'))),
           st.classId ? field('Asset group', h('select', { onChange: e => { st.groupId = e.target.value; draw(); } },
             h('option', { value: '' }, 'New group…'), classGroups.map(g => h('option', { value: g.id, selected: String(g.id) === String(st.groupId) }, g.name)))) : null,
           st.classId && !st.groupId ? field('New group name', h('input', { value: st.groupNew, onInput: e => { st.groupNew = e.target.value; } })) : null,
@@ -332,7 +339,7 @@ function activitiesPage() {
       try { await insert('activities', { name, default_every_months: monthsIn.value ? Number(monthsIn.value) : null, sort: acts.length }); nameIn.value = ''; monthsIn.value = ''; load(); }
       catch (err) { toast(err.message, { error: true }); }
     } }, nameIn, monthsIn, h('button.btn.sm', { type: 'submit' }, icon('plus', 14), 'Add activity')),
-    acts.length ? h('div.table-wrap.matrix', h('table.data.dense', { 'aria-label': 'Activities by asset class' },
+    acts.length ? h('div.table-wrap.matrix', h('table.data.dense', { 'aria-label': 'Activities by feature class' },
       h('thead', h('tr', h('th', { scope: 'col' }, 'Activity'), h('th', { scope: 'col' }, 'Every (months)'),
         classes.map(c => h('th.center', { scope: 'col' }, c.name)))),
       h('tbody', acts.map(a => h('tr',
@@ -345,10 +352,10 @@ function activitiesPage() {
             l ? h('input.tiny', { type: 'number', min: 1, value: l.every_months ?? '', placeholder: a.default_every_months ?? '–', title: 'Every N months for this class',
               'aria-label': `${a.name} for ${c.name}: every N months`,
               onChange: async e => { try { await updateWhereLink(a, c, e.target.value); load(); } catch (err) { toast(err.message, { error: true }); } } }) : null);
-        })))))) : h('p.empty-note', 'No activities yet. Add the kinds of work you do (Oil change, Repair, Inspection), then tick the asset classes each applies to.'));
+        })))))) : h('p.empty-note', 'No activities yet. Add the kinds of work you do (Oil change, Repair, Inspection), then tick the feature classes each applies to.'));
   load();
   return h('div.page', h('h2.page-title', 'Activities'),
-    h('p.muted', 'Tick an activity for an asset class to say it applies there. The months are its default schedule; Automations use them.'), body);
+    h('p.muted', 'Tick an activity for a feature class to say it applies there. The months are its default schedule; Automations use them.'), body);
 }
 function updateWhereLink(a, c, months) {
   return updateWhere('activity_asset_classes', { activity_id: `eq.${a.id}`, asset_class_id: `eq.${c.id}` }, { every_months: months ? Number(months) : null });
@@ -433,7 +440,7 @@ function automationsPage(nav) {
           h('label.radio', h('input', { type: 'radio', name: 'akind', value: k, checked: st.kind === k, onChange: () => { st.kind = k; fill(); } }), l))),
       h('div.form-grid',
         field('Name', h('input', { value: st.name, onInput: e => { st.name = e.target.value; } })),
-        field('Asset class', h('select', { onChange: e => { st.classId = e.target.value; } }, h('option', { value: '' }, 'All classes'),
+        field('Feature class', h('select', { onChange: e => { st.classId = e.target.value; } }, h('option', { value: '' }, 'All classes'),
           classes.map(c => h('option', { value: c.id, selected: String(c.id) === st.classId }, c.name))))),
       h('p.form-label', 'Only assets where'), conditionEditor(SOURCES.assets, st.conditions, w => { st.conditions = w; }),
       st.kind === 'schedule' ? h('div.form-grid',

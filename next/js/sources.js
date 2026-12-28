@@ -21,7 +21,7 @@ export const SOURCES = {
     label: 'Assets', group: 'Assets', entity: 'asset', table: 'v_asset_inventory', title: 'item',
     select: 'id,code,item,portfolio,asset_class,asset_group,asset_type,asset_type_id,status,brand,model,color,condition,place,estimated_value,purchase_price,acquired_date,lat,lng',
     order: 'asset_class.asc,item.asc', lat: 'lat', lng: 'lng', classField: 'asset_class', sub: r => [r.asset_type, r.place].filter(Boolean).join(' · '),
-    fields: [F('item', 'Name'), F('asset_class', 'Asset class', 'choice'), F('asset_group', 'Asset group', 'choice'), F('asset_type', 'Asset type', 'choice'),
+    fields: [F('item', 'Name'), F('asset_class', 'Feature class', 'choice'), F('asset_group', 'Asset group', 'choice'), F('asset_type', 'Asset type', 'choice'),
       F('status', 'Status', 'choice', { values: ['owned', 'sold', 'lost', 'disposed'] }), F('brand', 'Brand'), F('model', 'Model'), F('color', 'Color'),
       F('condition', 'Condition'), F('place', 'Place'), F('estimated_value', 'Estimated value', 'num'), F('acquired_date', 'Acquired', 'date')]
   },

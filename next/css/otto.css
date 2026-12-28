@@ -1050,3 +1050,6 @@ body.record-open:not(.record-floating) .basemap-panel { right: calc(var(--record
 .edit-undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: var(--space-3);
   background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); padding: var(--space-2) var(--space-3); }
 @media (max-width: 640px) { body.is-editing-shape #layersPanel, body.is-editing-shape .record-panel { display: none; } }
+/* A new class while importing (Dec 28): the name form in place of the class picker, and the offer to use it for the other files */
+.new-class { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg-surface); }
+.lu-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--accent-soft); margin-bottom: var(--space-3); }

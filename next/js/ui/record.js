@@ -313,7 +313,7 @@ export async function openRecord(panel, entity, id, nav, closeHref) {
   const layout = entity === 'asset' ? layoutForAsset(row, { classLayout: cls?.layout, typeLayout: row.type_def?.layout }) : null;
   const owned = new Set(layout ? layout.sections.flatMap(s => s.fields.map(f => label(f.path.split('.')[1]))) : []);
   if (owned.has('Make')) owned.add('Brand');
-  const fields = recordFields(entity, row).filter(([k]) => !(entity === 'asset' && ['Type def', 'Asset class', 'Asset group', 'Asset type', ...owned].includes(k))
+  const fields = recordFields(entity, row).filter(([k]) => !(entity === 'asset' && ['Type def', 'Feature class', 'Asset class', 'Asset group', 'Asset type', ...owned].includes(k))
     && !(entity === 'task' && k === 'Activity'));
   const layoutBlock = async () => {
     if (!layout) return null;

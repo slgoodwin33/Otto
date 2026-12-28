@@ -37,7 +37,7 @@ export async function openAddPage(nav) {
   const draw = () => {
     const tiles = [];
     // Assets: one tile per class
-    tiles.push(section('Assets', 'Things you own, one layer per asset class', classes.map(c => tile({
+    tiles.push(section('Assets', 'Things you own, one layer per feature class', classes.map(c => tile({
       title: c.name, sub: `${c.n} ${c.n === 1 ? 'item' : 'items'}${c.located < c.n ? ` · ${c.located} on the map` : ''}`,
       layers: M.getCatalog('layer').filter(l => l.source === 'assets' && (l.where || []).some(w => w.field === 'asset_class' && w.op === 'eq' && w.value === c.name)),
       onNew: () => form({ source: 'assets', cls: c.name, name: c.name, color: c.color })

@@ -53,7 +53,7 @@ export function structurePage() {
         { id: 'record:asset', kind: 'record', entity: 'asset', name: 'Every asset', group: 'Records', match: f => f.scope === 'record' && f.entity === 'asset' },
         { id: 'record:task', kind: 'record', entity: 'task', name: 'Every task', group: 'Records', match: f => f.scope === 'record' && f.entity === 'task' },
         ...classes.flatMap(c => [
-          { id: `class:${c.id}`, kind: 'asset_class', classId: c.id, side: c.side_table, name: c.name, group: 'Asset classes', match: f => f.scope === 'asset_class' && f.asset_class_id === c.id },
+          { id: `class:${c.id}`, kind: 'asset_class', classId: c.id, side: c.side_table, name: c.name, group: 'Feature classes', match: f => f.scope === 'asset_class' && f.asset_class_id === c.id },
           ...groups.filter(g => g.class_id === c.id).flatMap(g => types.filter(t => t.group_id === g.id).map(t => ({
             id: `type:${t.id}`, kind: 'asset_type', typeId: t.id, name: `${c.name} › ${g.name} › ${t.name}`, group: 'Asset types', match: f => f.scope === 'asset_type' && f.asset_type_id === t.id })))]),
         ...acts.map(a => ({ id: `act:${a.id}`, kind: 'activity', actId: a.id, name: a.name, group: 'Activities', match: f => f.scope === 'activity' && f.activity_id === a.id }))];
@@ -149,7 +149,7 @@ export function structurePage() {
   };
 
   const addForm = () => {
-    if (current.kind === 'record') return h('p.muted', 'Every asset and every task have the columns their tables have. Add a field to an asset class, a type or an activity.');
+    if (current.kind === 'record') return h('p.muted', 'Every asset and every task have the columns their tables have. Add a field to a feature class, a type or an activity.');
     const msg = h('p.form-msg', { role: 'alert' });
     const label = h('input', { id: 'st-new-label', placeholder: 'e.g. Tire brand', required: true });
     const type = h('select', { id: 'st-new-type' }, typeOptions('text'));

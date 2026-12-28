@@ -46,7 +46,10 @@ export function dateTime(v) {
 export function localToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
 }
+// a few keys read differently than their column names (Samuel, Dec 28: "Feature class", not "Asset class", everywhere)
+const SAID = { asset_class: 'Feature class', asset_class_id: 'Feature class', asset_classes: 'Feature classes' };
 export function humanize(key) {
+  if (SAID[key]) return SAID[key];
   return String(key).replace(/_cents$|_id$|_on$|_at$/, m => ({ _on: '', _at: '', _cents: '', _id: '' })[m] ?? '')
     .replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 }

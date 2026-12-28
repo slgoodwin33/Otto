@@ -50,7 +50,7 @@ try {
     'column types guessed: number, date, yes/no');
   const sec4 = await page.textContent('section.block:has(h3:has-text("4."))');
   ok(sec4.includes('2 rows ready') && sec4.includes('Row 4: Latitude'), `preview flags the bad row: ${sec4.replace(/\s+/g, ' ')}`);
-  await page.getByLabel('Asset class', { exact: true }).selectOption({ label: 'Vehicle' });
+  await page.getByLabel('Feature class', { exact: true }).selectOption({ label: 'Vehicle' });
   await page.getByLabel('Asset group', { exact: true }).selectOption('');
   await page.getByLabel('New group name').fill('ZZ Workshop');
   await page.getByLabel('New asset type', { exact: true }).fill('ZZ Tool');
@@ -70,7 +70,7 @@ try {
 
   // ── Activities matrix
   await page.goto('http://localhost:8765/index.html#/admin/activities');
-  await page.waitForSelector('table[aria-label="Activities by asset class"]');
+  await page.waitForSelector('table[aria-label="Activities by feature class"]');
   await page.fill('input[aria-label="New activity name"]', 'ZZ Sharpening');
   await page.fill('input[aria-label^="Default schedule"]', '12');
   await page.click('button:has-text("Add activity")');
@@ -91,7 +91,7 @@ try {
   await page.waitForSelector('button:has-text("New automation")');
   await page.click('button:has-text("New automation")');
   await page.getByLabel('Name', { exact: true }).fill('ZZ Oil change');
-  await page.getByLabel('Asset class', { exact: true }).selectOption({ label: 'Vehicle' });
+  await page.getByLabel('Feature class', { exact: true }).selectOption({ label: 'Vehicle' });
   await page.getByLabel('Every (months)').fill('5');
   await page.getByLabel('Task title').fill('Oil change');
   await scan('automation-form');

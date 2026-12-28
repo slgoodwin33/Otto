@@ -60,7 +60,7 @@ export function layoutsPage() {
       ({ data: allFields } = await select('fields', { select: 'key,label,scope,entity,asset_class_id,asset_type_id,activity_id,hidden', order: 'sort.asc' }).catch(() => ({ data: [] })));
       allFields ||= [];
       items = [
-        ...classes.map(r => ({ ...r, table: 'asset_classes', group: 'Asset classes', starter: CLASS_LAYOUTS[r.name] })),
+        ...classes.map(r => ({ ...r, table: 'asset_classes', group: 'Feature classes', starter: CLASS_LAYOUTS[r.name] })),
         ...(types.data || []).map(r => ({ ...r, table: 'asset_types', group: 'Asset types (adds to its class)', starter: null, classId: r.group?.class_id })),
         ...(acts.data || []).map(r => ({ ...r, table: 'activities', group: 'Activities', starter: ACTIVITIES.find(a => a.name === r.name)?.layout }))];
       relabel = () => [...pick.options].forEach(o => { const x = items[Number(o.value)]; o.textContent = `${x.name}${x.layout ? '' : ' (starter)'}`; });

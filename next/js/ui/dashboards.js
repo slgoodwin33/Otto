@@ -51,7 +51,7 @@ function kitchenDash() {
 
 // ───────────── Assets ─────────────
 function assetsDash(nav) {
-  const { root, body } = shell('Assets', 'Portfolio › Asset class › Asset group › Asset type › Asset');
+  const { root, body } = shell('Assets', 'Portfolio › Feature class › Asset group › Asset type › Asset');
   Promise.all([
     select('v_asset_inventory', { select: 'id,asset_class,asset_type,estimated_value', status: 'eq.owned', limit: 5000 })
       .then(r => ({ data: r.data.map(a => ({ ...a, asset_group: a.asset_class, estimated_value_cents: Math.round(Number(a.estimated_value || 0) * 100) })) })),
@@ -62,7 +62,7 @@ function assetsDash(nav) {
     const value = assets.reduce((s, a) => s + (a.estimated_value_cents || 0), 0);
     clear(body,
       kpis([{ label: 'Assets', value: n0(assets.length) }, { label: 'Estimated value', value: cents0(value) },
-        { label: 'Asset classes', value: n0(new Set(assets.map(a => a.asset_group)).size) }, { label: 'Portfolios', value: n0(portfolios) }]),
+        { label: 'Feature classes', value: n0(new Set(assets.map(a => a.asset_group)).size) }, { label: 'Portfolios', value: n0(portfolios) }]),
       h('div.dash-grid',
         card(null, hbars('Assets per class', by('asset_group', () => 1), { onPick: () => nav('#/assets/all') })),
         card(null, hbars('Value per class', by('asset_group', a => a.estimated_value_cents || 0), { fmt: cents0 })),

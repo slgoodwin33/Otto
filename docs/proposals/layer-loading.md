@@ -74,3 +74,19 @@ One log for every import, assets and GIS alike, kept in the table that's already
 2. C2 and C3 are one migration each, applied on his yes, with their app parts in the same build.
 
 To approve, the words could be: "yes, add C2 (load log) and C3 (global_id on gis_features) as designed in docs/proposals/layer-loading.md". C1 alone needs only "go ahead with the check step".
+
+## C4. One list of classes (recommendation only; needs its own yes)
+
+**Today** the 9 classes you own things in are stored twice:
+- `asset_classes` holds name, code CL-, portfolio, side table, layout and sort. `asset_groups.class_id`, `fields.asset_class_id` and `activity_asset_classes` point at it, and assets, 7 saved layers and code find a class by its **name**.
+- The Feature classes library (`library_values`) has the same 9 as values linked by `asset_class_id`, plus the GIS-only classes (Land › Parcels / Boundaries, Landmarks, Historic, Trails and roads, Water, Imported).
+
+Since build next-2026-12-28.4, a class made while importing assets is written to both, linked. Renaming one copy still leaves the other behind.
+
+**Recommendation:** the Feature classes library becomes the one list of class names. `asset_classes` stays as the details of the classes you can own things in.
+1. `library_values.label` is the name, edited only in Admin › Libraries. A trigger copies a renamed label one way into `asset_classes.name`, and into the saved layers and assets that use it by name, in the same transaction. Nobody edits `asset_classes.name` directly any more. This is the pattern already used for a car's make and model (`asset_vehicles_name_to_asset`).
+2. Every `asset_classes` row has exactly one Feature classes value (a unique `asset_class_id`). A new asset class is always made through the library, as the import form now does.
+3. Nothing is dropped or renamed. The table names (`asset_classes`) and field keys (`asset_class`) stay as they are, and only the screen says "Feature class".
+4. Later, if wanted: give assets and saved layers the class **code** instead of the name, so a rename touches nothing else. That is a bigger change, with its own design.
+
+Borrowed from ArcGIS (one coded-value domain, with subtypes holding per-type details) and Paperless-ngx (document types as one managed list referenced everywhere).
