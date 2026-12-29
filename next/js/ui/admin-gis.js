@@ -135,7 +135,7 @@ export async function importLayer({ file, parsed, name, folder, title, featureCl
   }
   const key = `gis_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   await insert('layer_sources', { key, label: name, folder: folder || 'Imported', kind: 'gis', spatial: true, sort: 1000, feature_class: featureClass || 'imported',
-    min_zoom: total > BY_VIEW_OVER ? BY_VIEW_ZOOM : total > 5000 ? 12 : null,   // a big layer draws from about town size; one over 20,000 is read by view from zoom 13
+    min_zoom: total > BY_VIEW_OVER ? BY_VIEW_ZOOM : null,   // Dec 28: every layer draws at every zoom; only one too big for a phone is read by view
     definition: { properties: idFirst(parsed.properties).map(p => ({ ...p })), layer_type: layerType || 'reference', title: title || null, geometry: parsed.geometry, file_name: file.name, features: total } });
   onProgress('Keeping the original file…');
   const [ext, mime] = KIND_OF(file.name);

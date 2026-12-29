@@ -26,6 +26,7 @@ import { legendPanel } from './ui/legend.js';
 
 applyTheme();
 import { makeMovable } from './ui/panel.js';
+import { movable as placeable } from './ui/movable.js';
 import { BASEMAP_LIST } from './config.js';
 
 const $ = sel => document.querySelector(sel);
@@ -222,6 +223,11 @@ async function boot() {
   setSheet('half');
   const movable = makeMovable(els.record);
   els.record.addEventListener('panel:dock', () => movable.dock());
+  // Samuel, Dec 28: "the table and panels and everything should be dragable" (js/ui/movable.js; the table: attribute-table.js)
+  placeable(els.layers, { key: 'layers', handle: '.lp-bar', name: 'Layers panel', docked: 'left', widthVar: '--panel-w', floatClass: 'layers-floating', phone: 'sheet', minW: 300 });
+  placeable($('#chatPanel'), { key: 'chat', handle: '.chat-head', name: 'Ask Otto panel', docked: 'right', floatClass: 'chat-floating', phone: 'none', minW: 320 });
+  placeable(els.legend, { key: 'legend', handle: '.bm-head', name: 'legend', phone: 'move', minW: 200, minH: 120 });
+  placeable(els.basemaps, { key: 'basemaps', handle: '.bm-head', name: 'basemap chooser', phone: 'move', minW: 200, minH: 120 });
   document.addEventListener('pointerdown', e => {
     if (!els.basemaps.hidden && !e.target.closest('#basemapPanel, [aria-controls=basemapPanel]')) toggleBasemaps(els.tools.querySelector('[aria-controls=basemapPanel]'), false);
   });

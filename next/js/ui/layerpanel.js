@@ -293,6 +293,14 @@ function describe(l) {
   return (conds.length ? `${src.label} where ${conds.join(' and ')}` : src.label) + (src.spatial ? '' : ' · table only');
 }
 
+// a map layer's own conditions ("where Town is Beverly"), leaving out the feature class its heading already names
+function conditionsOf(l) {
+  const src = SOURCES[l.source];
+  const where = (l.where || []).filter(c => !(c.field === 'asset_class' && c.op === 'eq'));
+  if (!src || !where.length) return src && !src.spatial ? 'table only' : '';
+  return describe({ ...l, where }).replace(/^.*? where /, 'where ');
+}
+
 // ───────────── the panel ─────────────
 // One panel for map layers and work layers (Samuel, Dec 21: "merge Layers and Work into one Layers button").
 const LS_COLLAPSED = 'otto.next.collapsed';
@@ -334,17 +342,29 @@ export function layerPanel({ nav, title = 'Layers' }) {
   // one Layers section grouped by feature class (in the Feature classes list's order); the Work layers below stay as they were
   const SECTIONS = [['map', 'Layers'], ['work', 'Work layers']];
   const sectionOf = l => (l.kind === 'work_layer' ? 'work' : 'map');
+  // Samuel, Dec 28: "they should all be called layers but be separated clearly by feature class": each map layer sits under
+  // its own feature class (Land › Parcels under its own heading, not folded into Land), in the Feature classes list's order
+  const ranks = new Map();
+  const headingOf = l => {
+    const vals = valuesOf('feature_classes', { all: true }), v = l.featureClass && vals.find(x => x.code === l.featureClass);
+    if (!v || l.featureClass === 'imported') return l.group;
+    const p = v.parent_id && vals.find(x => x.id === v.parent_id);
+    const head = p ? `${p.label} › ${v.label}` : v.label;
+    ranks.set(head, p ? (Number(p.sort) || 0) * 1000 + (Number(v.sort) || 0) + 1 : (Number(v.sort) || 0) * 1000);
+    return head;
+  };
   const rankOf = (sec, g) => {
     if (sec === 'work') return GROUP_ORDER.indexOf(g) + 1 || 999;
+    if (ranks.has(g)) return ranks.get(g);
     const v = valuesOf('feature_classes', { all: true }).find(x => x.label === g && !x.parent_id);
-    return v ? Number(v.sort) || 0 : 1000 + (GROUP_ORDER.indexOf(g) + 1 || 999);
+    return v ? (Number(v.sort) || 0) * 1000 : 1e6 + (GROUP_ORDER.indexOf(g) + 1 || 999);
   };
   const draw = () => {
     const layers = M.getCatalog();
     const on = layers.filter(l => M.isEnabled(l.key)).length;
     const groups = new Map();   // "section|group" → layers and base layers not made yet
     const put = (k, x) => (groups.get(k) || groups.set(k, []).get(k)).push(x);
-    for (const l of layers) put(`${sectionOf(l)}|${l.group}`, l);
+    for (const l of layers) put(`${sectionOf(l)}|${sectionOf(l) === 'map' ? headingOf(l) : l.group}`, l);
     for (const b of baseLayers(classes, layers)) if (b.section === 'work') put(`${b.section}|${b.group}`, { base: b });   // built-in suggestions: Work only (Add layer has the rest)
     const order = [...groups.keys()].sort((a, b) => { const [sa, ga] = a.split('|'), [sb, gb] = b.split('|'); return rankOf(sa, ga) - rankOf(sb, gb) || ga.localeCompare(gb); });
     const sorted = new Map(order.map(k => [k, groups.get(k)]));
@@ -387,7 +407,9 @@ export function layerPanel({ nav, title = 'Layers' }) {
       h('div.layer-class', box,
         h('button.group-toggle', { type: 'button', 'aria-expanded': String(open), 'aria-controls': gid,
           onClick: () => { if (open) collapsed.add(key); else collapsed.delete(key); saveCollapsed(); draw(); } },
-          h('span.group-icon', icon(groupIcon(g), 16)), h('span.group-name', g), h('span.group-n', `${n}/${items.length}`), icon(open ? 'down' : 'right', 16))),
+          h('span.group-icon', icon(groupIcon(g.split(' › ')[0]), 16)),
+          h('span.group-name', g.includes(' › ') ? [h('span.group-parent', `${g.split(' › ')[0]} › `), g.split(' › ').slice(1).join(' › ')] : g),
+          h('span.group-n', `${n}/${items.length}`), icon(open ? 'down' : 'right', 16))),
       h('div.group-list', { id: gid, hidden: !open }, items.map(x => x.base ? baseRow(x.base) : row(x))));
   };
   // a base layer not made yet: ticking it saves it as a layer (map_sets) and turns it on
@@ -410,7 +432,7 @@ export function layerPanel({ nav, title = 'Layers' }) {
     const n = M.isEnabled(l.key) ? (l.spatial && l.kind !== 'work_layer' ? fc?.features?.length : fc?.rows?.length) : null;   // work layers count every matching record
     const id = uid('lyr');
     const open = editing === l.key;
-    const sub = describe(l);
+    const sub = l.kind === 'work_layer' ? describe(l) : conditionsOf(l);
     return [h('div.layer-row', { dataset: { layer: l.key } },
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
       h('label', { for: id }, !l.spatial ? h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)) : l.style.by ? rampSwatch(l.style.by) : M.symbolSwatch(l.style.symbol, l.style.color, 16),

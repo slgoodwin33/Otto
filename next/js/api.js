@@ -144,7 +144,7 @@ export async function select(table, query = {}, { count = false, signal } = {}) 
 // Every row a query asks for, past the API's limit of 1,000 rows a request: the first page says how many there are, the rest
 // are read a few pages at a time (in order, so the pages don't overlap). `limit` in the query is the most wanted.
 export const PAGE_ROWS = 1000;
-export async function selectAll(table, query = {}, { signal, onProgress, parallel = 4 } = {}) {
+export async function selectAll(table, query = {}, { signal, onProgress, onRows, parallel = 4 } = {}) {
   const want = Number(query.limit) || Infinity;
   const q = { ...query, order: query.order || 'id.asc' };
   const first = await request('GET', table, { query: { ...q, limit: Math.min(want, PAGE_ROWS), offset: 0 }, prefer: 'count=exact', signal });
@@ -161,6 +161,7 @@ export async function selectAll(table, query = {}, { signal, onProgress, paralle
       const i = next++, off = offsets[i];
       const r = await request('GET', table, { query: { ...q, limit: Math.min(PAGE_ROWS, total - off), offset: off }, signal });
       pages[i] = r.data || []; got += pages[i].length; onProgress?.(got, total);
+      onRows?.(rows.concat(...pages.filter(Boolean)));   // what has arrived so far, for drawing early
     }
   };
   await Promise.all(Array.from({ length: Math.min(parallel, offsets.length) }, worker));

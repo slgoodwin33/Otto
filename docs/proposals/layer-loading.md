@@ -117,3 +117,34 @@ Since build next-2026-12-28.6, GIS integration records a **layer type** on each 
   2. Retire `parcels_2`.
 
   No layer or map uses either code (checked: `layer_sources` and `map_sets` use `land` and `parcels`). Retired values keep their rows and leave the pickers.
+
+## E. Layers at any zoom (Dec 28; E1 shipped in build next-2026-12-28.8, E2 is a design waiting for his yes)
+
+Samuel, Dec 28, 8:56 PM: "I want layers to load well at any zoom by default. It should be able to load a ton of features and layers at once and zoom quickly."
+
+**Measured** (`next/tests/perf_layers.mjs`, iPhone size 390×844). The test uses 34,442 lots like the real Parcels (9 points each, about 280 bytes of fields), 18.8 MB as JSON, plus 20 more layers (3,700 features), all on at once. The test browser draws with its software renderer, so a phone's GPU should be faster. The fake API answers locally, so download time over the phone network is not included.
+
+| | Before: by view (B5) | E1: whole, kept on the phone |
+|---|---|---|
+| Lots drawn at zoom 10 | 0 (nothing below zoom 13) | all 34,442 |
+| Jump to zoom 10 / 13 / 16 / 18 | ~1.0 / 1.5 / 0.3 / 0.3 s, plus a server call after each move | ~1.0 / 1.2 / 0.3 / 0.2 s, no server call |
+| Second visit (from the phone's cache) | a server call per move | the lots back in ~0.2 s (IndexedDB read 130 ms + 40 ms to build) |
+| First download | about 1 MB per view | 18.8 MB once, in 35 pages, 6 at a time, drawn as they arrive |
+
+**E1 (shipped, no database change):**
+- every imported layer is read whole, kept on the phone and drawn at every zoom by the map's own tiling;
+- reading by view is now only for a layer that asks for it (`definition.by_view`) or one over 250,000 features;
+- new uploads get no minimum zoom;
+- a big layer's map tiles are cut to zoom 16 with less overlap;
+- the map draws pages as they arrive (every 0.7 s);
+- Parcels' `min_zoom` 13 was cleared (one `layer_sources` field, can be put back).
+
+**What E1 doesn't fix:** the first download of a big layer on a phone network (18.8 MB for Parcels: roughly 8 to 15 s on LTE, once per change), and memory on the phone (about 90 to 240 MB in the test with everything on).
+
+**E2: vector tiles from the database (design only, needs his yes):**
+- one function `gis_layer_tile(p_layer text, z int, x int, y int) returns bytea`, `security invoker` so RLS still applies;
+- it uses `ST_AsMVT` / `ST_AsMVTGeom` over `gis_features` (geometry already in `geom`, indexed), with `ST_Simplify` for the zoom and only the display and style fields in the tile;
+- the map asks for tiles through a MapLibre `addProtocol` handler that calls it with his sign-in, and keeps tiles in IndexedDB;
+- **effect:** the first view of any layer is a few small tiles instead of the whole file, any size of layer works, and memory stays low;
+- **trade-offs:** each new area needs a call to the database (cached afterwards); tapping a feature reads its full fields by `id`.
+- **database change:** one function. The GIST index it needs is already there (`gis_features_geom_idx`, checked Dec 28). No table or column changes, and nothing dropped.

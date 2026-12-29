@@ -210,7 +210,13 @@ function condParam(source, c) {
 // ───── Layer sources from the database (table layer_sources, Dec 26; Admin › Layers) ─────
 // A source in this file keeps its query and code (sub…); the database says its name, folder, zoom range, order and whether it
 // is offered. An imported GIS file (kind gis) is a source only the database knows: its features are rows of gis_features.
-export const BY_VIEW_OVER = 20000, BY_VIEW_ZOOM = 13;
+// Samuel, Dec 28: "I want layers to load well at any zoom by default … a ton of features and layers at once and zoom quickly".
+// Measured at iPhone size with 34,442 lots + 20 layers (tests/perf_layers.mjs): read whole once and kept on the phone, the
+// map tiles a layer itself and draws it at every zoom (about a second for a zoom 10 ↔ 18 jump; from the phone's cache the
+// lots are back in ~0.2 s). So every imported layer is read whole; reading by view (B5) is only for a layer that asks for
+// it (definition.by_view) or one too big for a phone (over 250,000 features).
+export const BY_VIEW_OVER = 250000, BY_VIEW_ZOOM = 13;
+export const BIG_LAYER = 5000;   // over this, the map's own tiling is made lighter (map.js addMapLayer)
 export const gisKey = s => String(s).replace(/[^\w]/g, '_').slice(0, 40) || 'field';
 export function gisSource(r) {
   const d = r.definition || {};
@@ -219,6 +225,7 @@ export function gisSource(r) {
     select: ['id', 'global_id', 'geojson', ...props.map(p => `${p.alias}:properties->>${p.key}`)].join(','), order: 'id.asc', limit: 250000,   // every feature (read in pages; a town of parcels is ~10,000)
     fixed: { layer_key: `eq.${r.key}` }, geojson: 'geojson', title: props.find(p => p.key === d.title)?.alias || 'id', spatial: true,
     geometry: d.geometry || 'point',
+    features: Number(d.features) || 0,
     // a big layer (the combined parcels) is read for the view only (gis_features_in_view, B5); a smaller one whole, kept on the phone
     byView: d.by_view ?? (Number(d.features) > BY_VIEW_OVER),
     fields: [...props.map(p => ({ key: p.alias, label: p.label || p.key, type: p.type || 'text', col: `properties->>${p.key}`, prop: p.key })),

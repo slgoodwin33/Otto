@@ -571,7 +571,28 @@ button.hbar:focus-visible { outline: 2px solid var(--accent); }
 .show-all input, .layer-class input, .layer-row input { width: 20px; height: 20px; flex: none; }
 .lp .layer-head { display: flex; align-items: baseline; gap: var(--space-3); margin: var(--space-5) 0 var(--space-1); }
 .head-n { font-weight: var(--weight-medium); letter-spacing: 0; }
+/* Moving and resizing panels (js/ui/movable.js, Samuel, Dec 28: "the table and panels and everything should be dragable") */
+.lp-bar, .chat-head, .basemap-panel .bm-head { cursor: grab; touch-action: none; user-select: none; }
+.dragging, .dragging * { transition: none !important; }
+.dragging .lp-bar, .dragging .chat-head, .dragging .bm-head { cursor: grabbing; }
+.mv-resize { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; padding: 0; border: 0; cursor: nwse-resize; touch-action: none; z-index: 3;
+  background: linear-gradient(135deg, transparent 0 55%, var(--muted) 55% 62%, transparent 62% 72%, var(--muted) 72% 79%, transparent 79%); opacity: .7; }
+.mv-resize:focus-visible { outline: 2px solid var(--accent); opacity: 1; }
+.mv-edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; touch-action: none; z-index: 3; display: none; place-items: center; }
+.mv-edge-right { right: -4px; } .mv-edge-left { left: -4px; }
+.mv-edge span { display: block; width: 4px; height: 44px; border-radius: var(--radius-xs); background: var(--border-strong); opacity: 0; transition: opacity var(--duration-fast); }
+.layers-panel:hover .mv-edge span, .chat-panel:hover .mv-edge span, .mv-edge:focus-visible span, .dragging .mv-edge span { opacity: 1; }
+.mv-edge:hover span, .mv-edge:focus-visible span { background: var(--accent); }
+@media (min-width: 900px) { .layers-panel:not(.is-floating) .mv-edge, .chat-panel:not(.is-floating) .mv-edge { display: grid; } }
+@media (max-width: 899px) { .mv-resize, .mv-edge { display: none; } }
+/* a panel taken off its edge floats over the map: the map and its buttons get the whole width back */
+body.layers-floating[data-side] .stage { --side-w: 0px; }
+.layers-panel.is-floating, .chat-panel.is-floating { border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); overflow: hidden; }
+.layers-panel.is-floating { z-index: 9; }
 .layer-group { border-bottom: 1px solid var(--line); }
+/* feature class headings (Samuel, Dec 28: "separated clearly by feature class"): a sunken band above each class's layers */
+.lp-scroll .layer-group > .layer-class { background: var(--bg-sunken); border-top: 1px solid var(--line); }
+.group-parent { color: var(--text-secondary); font-weight: var(--weight-regular); }
 .layer-class { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; min-height: 48px; }
 .group-toggle { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; min-width: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: inherit; font-weight: var(--weight-semibold); text-align: left; cursor: pointer; }
 .group-toggle:hover { background: var(--bg-hover); }

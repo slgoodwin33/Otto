@@ -5,7 +5,7 @@
 import { BASEMAPS, DEFAULT_VIEW } from './config.js';
 import { select, selectAll, PAGE_ROWS, rpc, insert, update, remove } from './api.js';
 import { cacheGet, cachePut } from './cache.js';
-import { SOURCES, buildQuery, toFeatures, applyLayerSources, matchRow, BY_VIEW_ZOOM } from './sources.js';
+import { SOURCES, buildQuery, toFeatures, applyLayerSources, matchRow, BY_VIEW_ZOOM, BIG_LAYER } from './sources.js';
 import { debounce, toast } from './util.js';
 import { arcgisQueryBox } from './remote.js';
 import { loadLibraries, groupOfClass, valuesOf } from './libraries.js';
@@ -471,7 +471,11 @@ function addMapLayer(l) {
       layout: { visibility: vis0 }, paint: { 'raster-opacity': Number(l.definition?.style?.opacity ?? 0.85) } }, under);
     return;
   }
-  if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
+  // a big layer (thousands of lots): the map's own tiles are made a little lighter (the default simplifying is kept: more drops small lots at zoom 10)
+  // less overlap between tiles, and tiles cut down to zoom 16 then scaled (0.1 m at 4096)
+  const big = SOURCES[l.source]?.gis && Number(SOURCES[l.source]?.features || data.get(l.key)?.features?.length || 0) > BIG_LAYER;
+  if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: data.get(l.key) || { type: 'FeatureCollection', features: [] }, promoteId: 'id',
+    ...(big ? { buffer: 48, maxzoom: 16 } : {}) });
   const vis = enabled.has(l.key) ? 'visible' : 'none';
   const dark = basemap !== 'light' && basemap !== 'streets';
   const halo = token(dark ? '--map-halo-dark' : '--map-halo-light');   // the halo follows the basemap
@@ -590,8 +594,17 @@ async function readRows(key, src, l, q, signal) {
     const hit = await cacheGet(`layer:${src.key}`);
     if (hit?.sig === sig) return hit.rows;
   }
+  // draw what has arrived while the rest downloads (a first load of a big layer is many pages)
+  let last = 0;
+  const partial = rows => {
+    if (Date.now() - last < 700 || !src.spatial) return;
+    last = Date.now();
+    const fc = toFeatures(src, rows); fc.rows = rows; fc.partial = true;
+    data.set(key, fc);
+    if (map && styleReady) { if (!map.getSource(srcId(key))) addMapLayer(l); map.getSource(srcId(key))?.setData(fc); }
+  };
   try {
-    const { data } = await selectAll(src.table, q, { signal, onProgress: progress });
+    const { data } = await selectAll(src.table, q, { signal, onProgress: progress, onRows: partial, parallel: 6 });
     if (cacheable) cachePut(`layer:${src.key}`, { sig, rows: data, at: Date.now() });
     return data;
   } finally { if (loading.delete(key)) emit(); }
