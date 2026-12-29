@@ -70,7 +70,7 @@ export async function initMap(container) {
   map.on('rotate', () => bearingListeners.forEach(fn => fn(map.getBearing())));
   if (location.hostname === 'localhost') window.__ottoMap = map;   // tests click features through it
   map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
-  map.on('style.load', () => { styleReady = true; addSymbols(); addRelief(); addAll(); styleHooks.forEach(fn => fn()); });
+  map.on('style.load', () => { styleReady = true; tuneBasemap(); addSymbols(); addRelief(); addAll(); styleHooks.forEach(fn => fn()); });
   map.on('moveend', debounce(() => {
     const c = map.getCenter();
     try { localStorage.setItem(LS_VIEW, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch { /* ignore */ }
@@ -196,6 +196,25 @@ export function setBasemap(name, remember = true) {
   map.setStyle(BASEMAPS[name]);   // style.load re-adds our layers
   document.documentElement.dataset.basemap = ['light', 'streets'].includes(name) ? 'light' : 'dark';   // tokens.css: halo follows the basemap
   emit();
+}
+// Dark gray, made readable (Samuel, Dec 28: "better quality base maps"): OpenFreeMap's dark style draws streets a few
+// shades off black, so at street zooms they all but vanish on a phone. Lift land, buildings, roads and labels to the
+// --map-dark-* tokens (like Esri's Dark Gray Canvas), keeping it a quiet grey canvas under his layers.
+const DARK_TUNE = [
+  ['background', 'background-color', 'bg'], ['landuse_residential', 'fill-color', 'bg'], ['building', 'fill-color', 'building'],
+  ['landcover_wood', 'fill-color', 'green'], ['landuse_park', 'fill-color', 'green'], ['water', 'fill-color', 'water'], ['waterway', 'line-color', 'water'],
+  ['highway_path', 'line-color', 'path'], ['highway_minor', 'line-color', 'road'], ['highway_major_inner', 'line-color', 'road-major'],
+  ['highway_major_subtle', 'line-color', 'road-major'], ['highway_major_casing', 'line-color', 'casing'], ['highway_motorway_casing', 'line-color', 'casing'],
+  ['highway_motorway_subtle', 'line-color', 'road-major'], ['railway', 'line-color', 'path'], ['railway_minor', 'line-color', 'path'], ['railway_transit', 'line-color', 'path'],
+  ['highway_name_other', 'text-color', 'label'], ['highway_name_motorway', 'text-color', 'label'],
+];
+function tuneBasemap() {
+  if (basemap !== 'dark') return;
+  for (const [id, prop, t] of DARK_TUNE) {
+    if (!map.getLayer(id)) continue;
+    try { map.setPaintProperty(id, prop, token(`--map-dark-${t}`)); } catch { /* a style without this paint property */ }
+  }
+  for (const l of map.getStyle().layers) if (/^place_/.test(l.id) && l.type === 'symbol') try { map.setPaintProperty(l.id, 'text-color', token('--map-dark-place')); } catch { /* ignore */ }
 }
 // ───────────── terrain (Samuel, Dec 21: keep the 3D terrain feel; imagery draped on terrain like Google Earth) ─────────────
 // Elevation: the public Terrarium tiles (AWS Open Data, Mapzen). Light and dark gray always get a soft hillshade;

@@ -280,6 +280,10 @@
   --map-relief-highlight-dark: #3A4049; --map-relief-highlight-light: #FFFFFF;
   --map-relief-accent-dark: #111418;    --map-relief-accent-light: #5E656E;
   --map-building-dark: #2B3039;  --map-building-light: #DADDE2;   /* 3D buildings (map.js addBuildings) */
+  /* Dark gray basemap, lifted so streets read on a phone (map.js tuneBasemap; like Esri Dark Gray Canvas) */
+  --map-dark-bg: #1E1F21;  --map-dark-building: #2C2E31;  --map-dark-green: #222724;  --map-dark-water: #15191F;
+  --map-dark-path: #34363A;  --map-dark-road: #3E4045;  --map-dark-road-major: #55585E;  --map-dark-casing: #2A2C30;
+  --map-dark-label: #A3A6AB;  --map-dark-place: #C2C5CA;
   --map-sky-dark: #0E1A2B;     --map-sky-light: #BFD7EE;
   --map-horizon-dark: #1C2633; --map-horizon-light: #E8EEF4;
   --map-label-dark: var(--grey-d-900); --map-label-light: var(--grey-l-900);
