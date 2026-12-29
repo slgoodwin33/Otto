@@ -97,7 +97,7 @@ function fromRow(r) {
   return {
     key: `ms_${r.id}`, id: r.id, code: r.code, kind: r.kind, title: r.name, source: d.source, where: d.where || [],
     style: { color: d.style?.color || PALETTE[r.id % PALETTE.length], symbol: d.style?.symbol || 'circle', size: d.style?.size || 1, ...(d.style?.by ? { by: d.style.by } : {}) },
-    featureClass: r.feature_class || src?.featureClass || null, group: groupFor(d, src, r.feature_class || src?.featureClass), assetLayer: src?.key === 'assets', entity: src?.entity, spatial: !!src?.spatial,
+    featureClass: r.feature_class || src?.featureClass || null, group: groupFor(d, src, r.feature_class || src?.featureClass), assetLayer: src?.key === 'assets', layerType: src?.key === 'assets' ? 'asset' : src?.layerType || 'reference', entity: src?.entity, spatial: !!src?.spatial,
     geometry_type: src?.raster ? 'raster' : src?.geometry === 'point' ? 'point' : src?.geojson || src?.geometry === 'polygon' ? 'polygon' : 'point', sort: r.sort ?? 0, definition: d
   };
 }
@@ -112,7 +112,8 @@ export async function loadCatalog() {
     ({ data: rows } = await select('map_sets', { select: 'id,code,kind,name,definition,sort,feature_class', kind: 'in.(layer,work_layer)', order: 'sort.asc,id.asc' }));
   } catch (e) { console.warn('map_sets', e); }
   // an archived layer (definition.archived, Samuel, Dec 27: "clear the layers") is kept in the database, off the panel; its records stay
-  catalog = (rows || []).filter(r => !r.definition?.archived).map(fromRow).filter(l => SOURCES[l.source]);
+  catalog = (rows || []).filter(r => !r.definition?.archived).sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.id - b.id)   // the order set in Admin › Layers
+    .map(fromRow).filter(l => SOURCES[l.source]);
   try { const s = JSON.parse(localStorage.getItem(LS_ON)); if (s && Array.isArray(s.on)) { enabled = new Set(s.on); knownKeys = new Set(s.known || []); } } catch { /* ignore */ }
   for (const l of catalog) if (!knownKeys?.has(l.key) && !l.definition.preset) enabled.add(l.key);   // a new layer starts on (ready-made presets start off)
   knownKeys = new Set(catalog.map(l => l.key));
@@ -567,7 +568,7 @@ export async function loadLayer(key) {
     if (src.byView) return await loadByView(key, l, src, ctl);
     if (src.parcels) findParcels(key);   // new visits' parcels, looked up in the background; the layer reloads when some are found
     const extra = src.live ? viewFilter() : {};   // live layers (planes): only what's in view
-    const q = buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer', extra });
+    const q = buildQuery(src, l.where, { spatialOnly: src.spatial && l.kind !== 'work_layer' && src.key !== 'assets', extra });
     const rows = await readRows(key, src, l, q, ctl.signal);
     const fc = src.spatial ? toFeatures(src, rows) : { type: 'FeatureCollection', features: [] };
     fc.rows = rows || [];

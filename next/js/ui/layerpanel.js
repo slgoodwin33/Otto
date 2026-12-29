@@ -429,14 +429,15 @@ export function layerPanel({ nav, title = 'Layers' }) {
   };
   const row = l => {
     const fc = M.layerData(l.key);
-    const n = M.isEnabled(l.key) ? (l.spatial && l.kind !== 'work_layer' ? fc?.features?.length : fc?.rows?.length) : null;   // work layers count every matching record
+    const n = M.isEnabled(l.key) ? (l.spatial && l.kind !== 'work_layer' && !l.assetLayer ? fc?.features?.length : fc?.rows?.length) : null;   // work and asset layers count every matching record
+    const noLoc = l.assetLayer && fc?.rows ? fc.rows.length - (fc.features?.length || 0) : 0;
     const id = uid('lyr');
     const open = editing === l.key;
-    const sub = l.kind === 'work_layer' ? describe(l) : conditionsOf(l);
+    const sub = l.kind === 'work_layer' ? describe(l) : [conditionsOf(l), noLoc ? `${noLoc} with no location` : ''].filter(Boolean).join(' · ');
     return [h('div.layer-row', { dataset: { layer: l.key } },
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
       h('label', { for: id }, !l.spatial ? h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)) : l.style.by ? rampSwatch(l.style.by) : M.symbolSwatch(l.style.symbol, l.style.color, 16),
-        h('span.layer-text', h('span.layer-name', l.title), sub ? h('span.layer-sub', { title: sub }, sub) : null)),
+        h('span.layer-text', h('span.layer-name', l.title, l.layerType === 'asset' && l.kind !== 'work_layer' ? h('span.badge.layer-type', 'Asset') : null), sub ? h('span.layer-sub', { title: sub }, sub) : null)),
       h('span.layer-n', fc?.zoomIn && M.isEnabled(l.key) ? { title: `Zoom in to see it (from zoom ${fc.zoomIn})` } : {}, fc?.error ? '!' : fc?.zoomIn && M.isEnabled(l.key) ? h('span.small', `zoom ${fc.zoomIn}+`) : n != null ? String(n) + (fc?.more ? '+' : '') : ''),
       h('button.icon-btn.sm.disclose', { type: 'button', 'aria-expanded': String(open), 'aria-label': `${l.title}: style and filter`, title: 'Style and filter',
         onClick: () => { editing = open ? null : l.key; draw(); } }, icon('sliders', 18)),

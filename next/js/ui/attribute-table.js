@@ -195,9 +195,10 @@ function draw(drawer, nav) {
     return h('button.attr-tab', { type: 'button', role: 'tab', id: `tab-${k}`, dataset: { tab: k }, 'aria-selected': String(on), 'aria-controls': 'attrPanel', tabindex: on ? '0' : '-1',
       onClick: () => { if (!on) openAttributeTable(k, nav); } }, t.fixed ? icon(k === 'all:tasks' ? 'work' : 'layers', 14) : null, t.title); }));
   const total = all.length;
+  const noLoc = layer.spatial ? all.filter(r => !geoms.has(String(r.id))).length : 0;   // asset layers list things with no location too
   const count = fc?.error ? `Could not load: ${fc.error}` : !fc ? 'Loading…'
     : [extentOnly && layer.spatial ? `${rows.length} of ${total} in the map extent` : `${total} ${total === 1 ? 'row' : 'rows'}${total >= 2000 ? ' (first 2,000)' : ''}`,
-      selected.size ? `${selected.size} selected` : null].filter(Boolean).join(' · ');
+      noLoc && !extentOnly ? `${noLoc} with no location` : null, selected.size ? `${selected.size} selected` : null].filter(Boolean).join(' · ');
   const selGeoms = [...selected].map(id => geoms.get(id)).filter(Boolean);
   const extId = 'attrExtent', selOnlyId = 'attrSelOnly';
   clear(drawer,
@@ -224,7 +225,7 @@ function draw(drawer, nav) {
               h('td.sel-col', h('input', { type: 'checkbox', checked: on, 'aria-label': `Select ${name}`,
                 onClick: e => e.stopPropagation(),
                 onChange: e => { if (e.target.checked) selected.add(id); else selected.delete(id); anchor = id; redraw(); } })),
-              cols.map(c => h('td', { class: c.type === 'money' ? (layer.entity === 'transaction' ? `num ${amountClass(valueOf(r, c.key))}` : 'num') : c.type === 'num' ? 'num' : '' }, c.title ? name : fmt(c.type, valueOf(r, c.key)))),
+              cols.map(c => h('td', { class: c.type === 'money' ? (layer.entity === 'transaction' ? `num ${amountClass(valueOf(r, c.key))}` : 'num') : c.type === 'num' ? 'num' : '' }, c.title ? [name, layer.spatial && !geoms.has(id) ? h('span.badge.no-loc', 'No location') : null] : fmt(c.type, valueOf(r, c.key)))),
               h('td.open-col', h('button.icon-btn.sm', { type: 'button', 'aria-label': `Open ${name}`, title: 'Open record',
                 onClick: e => { e.stopPropagation(); open(r); } }, icon('right', 16))));
             tr.addEventListener('click', e => pick(id, e));

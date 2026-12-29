@@ -235,7 +235,7 @@ export function applyLayerSources(rows) {
   for (const r of rows || []) {
     const base = r.kind === 'gis' ? gisSource(r) : ['xyz', 'wms', 'arcgis'].includes(r.kind) ? remoteSource(r) : SOURCES[r.key];
     if (!base) continue;
-    SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: groupOfClass(r.feature_class) || r.folder || base.group, hidden: !!r.hidden, featureClass: r.feature_class || null,
+    SOURCES[r.key] = Object.assign(base, { key: r.key, label: r.label || base.label, group: groupOfClass(r.feature_class) || r.folder || base.group, hidden: !!r.hidden, featureClass: r.feature_class || null, layerType: r.definition?.layer_type || base.layerType || null,
       minZoom: r.min_zoom ?? base.minZoom ?? undefined, maxZoom: r.max_zoom ?? undefined, rank: r.sort ?? 0 });
   }
 }

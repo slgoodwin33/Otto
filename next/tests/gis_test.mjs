@@ -70,7 +70,7 @@ try {
   const saved = fixtures.map_sets.filter(r => r.kind === 'layer');
   ok(saved.length === 3 && saved[0].definition.source === 'assets' && saved[0].definition.where[0].value === 'Vehicle', 'layers are saved in map_sets with source + condition');
   await page.waitForFunction(() => [...document.querySelectorAll('#layersPanel .layer-row:not(.base-row)')].every(r => r.querySelector('.layer-n')?.textContent !== ''));
-  const counts = await page.$$eval('#layersPanel .layer-row:not(.base-row)', r => r.map(x => `${x.querySelector('.layer-name').textContent}=${x.querySelector('.layer-n').textContent}`));
+  const counts = await page.$$eval('#layersPanel .layer-row:not(.base-row)', r => r.map(x => `${x.querySelector('.layer-name').firstChild.textContent}=${x.querySelector('.layer-n').textContent}`));
   ok(counts.join(',') === 'Vehicle=1,Furniture=1,Purchases=1', `features per layer: ${counts.join(', ')}`);
   const tx = calls.filter(c => c.path.endsWith('/transactions') && c.query.location_lat === 'not.is.null');
   ok(tx.length > 0 && tx[0].query.removed_at === 'is.null', 'a map layer asks only for rows with a location');

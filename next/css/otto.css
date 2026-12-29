@@ -1074,3 +1074,21 @@ body.record-open:not(.record-floating) .basemap-panel { right: calc(var(--record
 /* A new class while importing (Dec 28): the name form in place of the class picker, and the offer to use it for the other files */
 .new-class { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg-surface); }
 .lu-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--accent-soft); margin-bottom: var(--space-3); }
+/* layer type and no-location tags (Dec 28) */
+.layer-name .badge.layer-type { margin-left: var(--space-2); padding: 0 var(--space-2); text-transform: none; vertical-align: middle; color: var(--muted); }
+td .badge.no-loc { margin-left: var(--space-2); padding: 0 var(--space-2); text-transform: none; color: var(--muted); }
+/* Admin › Layers › On the Layers panel (admin-panel-layers.js, Dec 28) */
+.pl-group + .pl-group { margin-top: var(--space-4); }
+.pl-head { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); background: var(--bg-sunken); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.pl-list { list-style: none; margin: 0; padding: 0; }
+.pl-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
+.pl-row.is-hidden .pl-name { font-style: italic; }
+.pl-on { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }
+.pl-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.pl-name { width: 100%; }
+.pl-fc, .pl-type { max-width: 180px; }
+.pl-type-fixed { min-width: 80px; font-size: var(--text-sm); color: var(--muted); }
+.pl-row .ls-order { flex-direction: row; margin-left: auto; }
+.pl-row .pl-fc, .pl-row .pl-type { flex: 1 1 120px; }
+.pl-color { flex: none; width: 44px; height: 36px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; }
+.ls-sources-head { margin-top: var(--space-6); }

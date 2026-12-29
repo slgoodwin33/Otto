@@ -11,6 +11,7 @@ import { SOURCES } from '../sources.js';
 import * as M from '../map.js';
 import { exportSource, readGISFile, importLayer } from './admin-gis.js';
 import { loadLibraries, valuesOf, pathLabel } from '../libraries.js';
+import { panelLayersSection } from './admin-panel-layers.js';
 
 // The Feature classes library as a dropdown: top values, children indented under them (Land › Parcels)
 export function featureClassSelect(attrs, current, { allowNew = false } = {}) {
@@ -256,8 +257,9 @@ export function layersAdminPage({ part = 'layers' } = {}) {
       h('p.muted', 'GeoJSON (WGS 84), a zipped shapefile or KML: one file or several at once. Each is checked before anything is saved.'),
       h('div.form-field', h('label', { for: 'lu-files' }, 'Files'), files), status, offerSlot, list, go);
   };
+  let panel = null;    // the panel's layers (made once; it loads its own rows)
   let upload = null;   // made once: its review and results stay when the list below reloads
-  const draw = () => part === 'integration' ? clear(body, upload ||= uploadForm()) : clear(body, addForm(),
+  const draw = () => part === 'integration' ? clear(body, upload ||= uploadForm()) : clear(body, panel ||= panelLayersSection(), h('h3.ls-sources-head', 'Layer sources'), addForm(),
     h('datalist#ls-folders', folders().map(f => h('option', { value: f }))),
     rows.length ? h('ul.st-list', { 'aria-label': 'Layer sources' }, rows.map(item))
       : h('p.empty-note', 'No layer sources in the database yet. The app uses the ones built in.'));
@@ -265,5 +267,5 @@ export function layersAdminPage({ part = 'layers' } = {}) {
   if (part === 'integration') return h('div.page', h('h2.page-title', 'GIS integration'),
     h('p.muted', 'Bring in layers you put together outside OTTO. For each file: the layer name, its feature class, the layer type, and each field\'s alias and type. The Layers panel groups layers by feature class.'), body);
   return h('div.page', h('h2.page-title', 'Layers'),
-    h('p.muted', 'Every layer OTTO can draw: what it is, its feature class, where its data comes from. Add an outside service, or tap a layer to rename it, change its folder or zooms, or hide it. Files are uploaded in GIS integration.'), body);
+    h('p.muted', 'First the layers on your Layers panel: show or hide each, rename it, set its feature class, layer type, colour and order. Below, every layer source OTTO can draw from: add an outside service, or tap one to rename it, change its folder or zooms, or hide it. Files are uploaded in GIS integration.'), body);
 }
