@@ -32,7 +32,7 @@ export function serve(port = 8765) {
 }
 
 // ───────────── fake data (tests only), shaped like Personal Database ─────────────
-const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };   // New York days, like the app
 const A = (id, item, cls, group, type, typeId, lat, lng, extra = {}) => ({ id, code: `AS-${String(id).padStart(5, '0')}`, item, portfolio: 'ZZ Personal',
   asset_class: cls, asset_group: group, asset_type: type, asset_type_id: typeId, status: 'owned', brand: 'ZZ', model: null, color: null, condition: 'good',
   owner: 'Samuel', purchase_price: null, estimated_value: 500, acquired_date: null, notes: null, location_id: 1, place: 'ZZ Home', lat, lng,

@@ -12,7 +12,7 @@ let failures = 0;
 const ok = (c, m) => { console.log(`${c ? '  ✓' : '  ✗'} ${m}`); if (!c) failures++; };
 
 // shaped like the real data on Dec 22: one hand-logged workout weeks ago, watch workouts without sets, watch readings that stop, no recent sleep
-const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };   // the app's days are New York days (config.js TIME_ZONE)
 const ex = (name, primary_muscle, secondary_muscles) => ({ name, primary_muscle, secondary_muscles });
 const S = (n, e, id) => [...Array(n)].map((_, i) => ({ id: id + i, workout_id: 60, performed_on: day(43), is_warmup: false, exercise: e }));
 fixtures.workout_sets = [...S(8, ex('ZZ Leg raise', 'core', []), 1), ...S(4, ex('ZZ Pulldown', 'back', ['biceps']), 20), ...S(4, ex('ZZ Shoulder press', 'shoulders', ['triceps']), 30)];
