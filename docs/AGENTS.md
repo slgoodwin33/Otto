@@ -48,3 +48,25 @@ hand off to the lead session when tests pass."
 
 ## Words on screen
 Every session uses the ArcGIS Pro / ArcGIS Online terms in `docs/DESIGN.md` §2.5 (feature, feature class, layer, field, pop-up, vertex…). This is wording only: table and column names stay unless Samuel approves a change.
+
+## 7. Backup engineers (Samuel, Dec 31)
+Samuel brings OTTO development to the lead session directly ("in the future … I'll just go to Claude Code and talk to my lead"). The lead runs **backup engineers** as its own helpers:
+- **One job each** (one todo, its spec in `todos.notes`), started by the lead in **its own git worktree on a short local branch**.
+- They **never push and never touch `main`**. The lead reviews the branch, merges it locally, runs the full suite, numbers the build, pushes `main` and checks Pages. Then the branch and worktree are deleted, so **no branch is left on GitHub** (Samuel: no leftover branches to clean up).
+- Every rule in CLAUDE.md, this file and `docs/DESIGN.md` applies: tokens only, axe-clean tests at both sizes, ZZ test data, no model identifiers, never the owner's email in the repo.
+- **Database:** helpers read with `execute_sql` selects only. The lead applies every change. Samuel's limits (Dec 31): **additions to the database are fine; nothing of his data is deleted without asking him first**; Edge Function deploys still need his OK.
+- Claims: `todos.claimed_by = 'OTTO: Lead (backup N)'` while a helper has it; cleared when it ships.
+
+## 8. Who owns which file (after the Dec 31 split, TD-00198)
+| Area | Files | Owner |
+|---|---|---|
+| Map core: start-up, basemaps, 3D, camera, view | `js/map/core.js` | Lead |
+| Layers: catalog, on/off, symbols, styles, drawing | `js/map/layers.js` | GIS work (lead or a backup engineer) |
+| Reading rows: pages, cache, by view, outside services | `js/map/load.js` | GIS work |
+| Taps, highlight, focus, stacks | `js/map/select.js` | GIS work |
+| Locate (blue dot, heading cone) | `js/map/locate.js` | GIS work |
+| `js/map.js` | re-exports the five files above (`import * as M from './map.js'` keeps working) | Lead |
+| Admin router and shared import helpers (`parseCSV`, `parseGeoJSON`, `coerce`, `slug`) | `js/ui/admin.js` | Lead |
+| Admin pages | `admin-overview.js`, `admin-import.js`, `admin-activities.js`, `admin-automations.js`, `admin-history.js`, plus `admin-structure.js`, `admin-types.js`, `admin-layouts.js`, `admin-libraries.js`, `admin-layers.js`, `admin-panel-layers.js`, `admin-gis.js` | Admin work |
+| Calendar | `js/ui/calendar.js`, `css/calendar.css` | Calendar work |
+| Shell, `modules.js` / `sources.js` collectors, `tokens.css`, `DESIGN.md`, `api.js`, `cache.js`, the test harness, every database change, merging and builds | | Lead |

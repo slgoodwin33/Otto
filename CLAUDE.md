@@ -5,7 +5,7 @@ Frontend: **Otto is the app in `next/`** (Samuel, Dec 20: one version only; "Ott
 Backend: Supabase project **"Personal Database"**, ref **`qqsexwiqhaaimxuswsei`** (Postgres + RLS, Storage, Edge Functions, pg_cron).
 Owner: Samuel, GIS analyst for the City of Beverly, MA. He uses it daily on an iPhone as a home-screen web app.
 
-Current build: **next-2026-12-28.10** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
+Current build: **next-2026-12-31.1** (`APP_BUILD` in `next/js/config.js`). Bump it on every change: `next-YYYY-MM-DD.N` (`tools/next-build.sh`).
 
 ## Workflow (agreed Nov 10)
 - **Chat is the assistant** (research, planning, data entry in Supabase). **Code sessions do all code** and app-affecting schema work.
@@ -13,6 +13,7 @@ Current build: **next-2026-12-28.10** (`APP_BUILD` in `next/js/config.js`). Bump
 - **Files uploaded from another conversation:** check their `APP_BUILD` against `main` first. If older, port only their changes (diff against the commit they were based on) — never overwrite newer work.
 - **Don't rename the `todos` table** or the `TD-` prefix (the UI says "task" since .90; edge functions and SQL use `todos`).
 - **Several code sessions at once (Dec 22):** one **lead** session (map, shell, shared design, every database change, merging) and one session per module (`OTTO: Money`, …) on branches `otto/<module>`; follow `docs/AGENTS.md` (claims via `todos.claimed_by` / `v_agent_board`, hand-offs, `tools/next-build.sh`).
+- **Backup engineers (Samuel, Dec 31):** he brings OTTO work to the lead session directly; the lead runs helpers, one job each, each in its own git worktree on a short local branch, never pushed; the lead reviews, merges, numbers the build and pushes, then deletes the branch (no leftover branches on GitHub). Rules and the file-ownership table after the Dec 31 split (`js/map/` core · layers · load · select · locate; Admin pages one file each): `docs/AGENTS.md` §7–8. **His limits (Dec 31): additions to the database are fine; nothing of his data is deleted without asking him first.**
 - After pushing, check the "pages build and deployment" run for the last commit actually succeeded before saying it's live (GitHub's queue stalled .81–.85).
 
 ## How to work with Samuel
