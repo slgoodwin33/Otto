@@ -13,6 +13,7 @@ import { SOURCES, OPS, opsFor, valueOf, ageDays, isRelDate, relDateWords } from 
 import { openAttributeTable } from './attribute-table.js';
 import { openAddPage, kindFor, GROUP_ORDER } from './addlayer.js';
 import { valuesOf } from '../libraries.js';
+import { liveNote } from '../live.js';
 
 let seq = 0;
 const uid = p => `${p}${++seq}`;
@@ -429,11 +430,11 @@ export function layerPanel({ nav, title = 'Layers' }) {
   };
   const row = l => {
     const fc = M.layerData(l.key);
-    const n = M.isEnabled(l.key) ? (l.spatial && l.kind !== 'work_layer' && !l.assetLayer ? fc?.features?.length : fc?.rows?.length) : null;   // work and asset layers count every matching record
+    const n = M.isEnabled(l.key) && l.geometry_type !== 'raster' ? (l.spatial && l.kind !== 'work_layer' && !l.assetLayer ? fc?.features?.length : fc?.rows?.length) : null;   // work and asset layers count every matching record
     const noLoc = l.assetLayer && fc?.rows ? fc.rows.length - (fc.features?.length || 0) : 0;
     const id = uid('lyr');
     const open = editing === l.key;
-    const sub = l.kind === 'work_layer' ? describe(l) : [conditionsOf(l), noLoc ? `${noLoc} with no location` : ''].filter(Boolean).join(' · ');
+    const sub = l.kind === 'work_layer' ? describe(l) : [conditionsOf(l), noLoc ? `${noLoc} with no location` : '', M.isEnabled(l.key) ? liveNote(l.key) : ''].filter(Boolean).join(' · ');
     return [h('div.layer-row', { dataset: { layer: l.key } },
       h('input', { type: 'checkbox', id, checked: M.isEnabled(l.key), onChange: e => M.setLayer(l.key, e.target.checked) }),
       h('label', { for: id }, !l.spatial ? h('span.swatch.table-only', { 'aria-hidden': 'true' }, icon('table', 14)) : l.style.by ? rampSwatch(l.style.by) : M.symbolSwatch(l.style.symbol, l.style.color, 16),

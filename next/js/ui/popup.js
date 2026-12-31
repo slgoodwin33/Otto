@@ -53,7 +53,7 @@ export function showPopup(map, hits, lngLat, openRecord) {
     const hit = list[i];
     focusHit(hit);   // the tapped feature in the accent colour; paging changes the symbol to this one's
     const meta = ENTITIES[hit.entity];
-    const titleId = `pop-${hit.entity}-${hit.id}`;
+    const titleId = `pop-${hit.entity}-${hit.id}`.replace(/[^\w-]/g, '_');
     const fieldsEl = h('dl.pop-fields', h('dt.sr-only', 'Status'), h('dd.muted', 'Loading…'));
     const title = h('h2.pop-title', { id: titleId }, String(hit.props.title || hit.props.code || `#${hit.id}`));
     const code = h('p.pop-code', [hit.layerTitle, hit.props.code].filter(Boolean).join(' · '));
@@ -73,6 +73,27 @@ export function showPopup(map, hits, lngLat, openRecord) {
     clear(box, title, code, fieldsEl, h('div.pop-foot', actions, pager));
     (focusSel ? box.querySelector(focusSel) : actions.querySelector('button'))?.focus({ preventScroll: true });
     fit();
+    if (hit.live) {   // a live layer (radar, warnings, snow depth: js/live.js): ask the service what is at this spot
+      try {
+        const r = hit.loaded || await (hit.pending ||= hit.load());
+        if (popup !== p || mine !== seq) return;
+        if (r.pages) {   // several warnings here: a page each
+          list.splice(i, 1, ...r.pages.map(pg => ({ ...hit, loaded: pg, pending: null })));
+          return show(focusSel);
+        }
+        hit.loaded = r;
+        title.textContent = r.title || hit.layerTitle;
+        const rows = (r.rows || []).filter(([, v]) => v != null && v !== '');
+        clear(fieldsEl, rows.length ? rows.flatMap(([k, v]) => [h('dt', k), h('dd', String(v))]) : [h('dt.sr-only', 'Fields'), h('dd.muted', 'No values here.')]);
+        if (r.text) fieldsEl.after(h('details.pop-text', { onToggle: fit }, h('summary', 'NWS text'), h('p', { tabindex: '0' }, r.text)));
+        else if (r.textNote) fieldsEl.after(h('p.pop-code', r.textNote));
+      } catch (e) {
+        if (popup !== p || mine !== seq) return;
+        hit.pending = null;
+        clear(fieldsEl, h('dt.sr-only', 'Status'), h('dd.muted', `Could not read the service: ${e.message}`));
+      }
+      fit(); return;
+    }
     if (remote) {
       const lab = hit.labels || {};
       const rows = Object.entries(hit.props).filter(([k, v]) => !['id', 'title'].includes(k) && v != null && v !== '' && !/^(shape|st_|objectid$|fid$|globalid$)/i.test(k));
