@@ -65,7 +65,7 @@ function toggleMenu(open = els.menu.hidden, focusBtn = false) {
 function buildHeader() {
   clear(els.menuBtn, wordmark(), h('span.crumb'), icon('down', 16));
   els.menuBtn.addEventListener('click', () => toggleMenu());
-  clear(els.menu, h('ul', MODULES.map(m => h('li', h('a.modtab', { href: `#/${m.key}`, dataset: { mod: m.key }, onClick: () => toggleMenu(false) }, m.label)))));
+  clear(els.menu, h('ul', MODULES.filter(m => m.menu !== false).map(m => h('li', h('a.modtab', { href: `#/${m.key}`, dataset: { mod: m.key }, onClick: () => toggleMenu(false) }, m.label)))));
   els.menu.addEventListener('keydown', e => {
     const links = [...els.menu.querySelectorAll('a')], i = links.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); toggleMenu(false, true); }
@@ -250,7 +250,7 @@ async function boot() {
   });
 
   let recovering = takeRecoveryFromHash();   // came back from a "reset your password" email
-  if (!location.hash) history.replaceState(null, '', '#/map/layers');
+  if (!location.hash) history.replaceState(null, '', '#/home');   // OTTO opens on Home (Dec 31, TD-00208)
   const gate = () => {
     if (recovering) { showSignIn(els.signin, { recovering: true, onPasswordSet: () => { recovering = false; gate(); toast('New password saved'); } }); document.body.classList.add('signed-out'); }
     else if (signedIn()) { hideSignIn(els.signin); document.body.classList.remove('signed-out'); }

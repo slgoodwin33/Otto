@@ -18,17 +18,24 @@ const cache = path.join(here, '.cache');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
+// the app's file for a request path, or null (outside next/ or missing)
+function fileFor(pathname) {
+  let file = path.join(root, decodeURIComponent(pathname));
+  if (!file.startsWith(root)) return null;
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  return fs.existsSync(file) ? file : null;
+}
+// PORT=8766 node next/tests/run.mjs … runs beside another run: the server listens on PORT, and the browser's requests to
+// localhost:8765 (written into every test) are answered from the files directly, so two runs never share a port.
+const RUN_PORT = Number(process.env.PORT || 8765);
 export function serve(port = 8765) {
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://x');
-    let file = path.join(root, decodeURIComponent(url.pathname));
-    if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    if (!fs.existsSync(file)) { res.writeHead(404).end('not found'); return; }
+    const file = fileFor(new URL(req.url, 'http://x').pathname);
+    if (!file) { res.writeHead(404).end('not found'); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
-  return new Promise(r => server.listen(port, () => r(server)));
+  return new Promise(r => server.listen(port === 8765 ? RUN_PORT : port, () => r(server)));
 }
 
 // ───────────── fake data (tests only), shaped like Personal Database ─────────────
@@ -347,6 +354,10 @@ export async function launch(opts = {}) {
   if (!fs.existsSync(ml)) throw new Error('Run next/tests/setup.sh first (downloads MapLibre into tests/.cache)');
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+  if (RUN_PORT !== 8765) await context.route('http://localhost:8765/**', r => {
+    const file = fileFor(new URL(r.request().url()).pathname);
+    return file ? r.fulfill({ path: file, contentType: TYPES[path.extname(file)] || 'application/octet-stream' }) : r.fulfill({ status: 404, body: 'not found' });
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));

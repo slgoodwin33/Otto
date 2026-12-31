@@ -1092,3 +1092,24 @@ td .badge.no-loc { margin-left: var(--space-2); padding: 0 var(--space-2); text-
 .pl-row .pl-fc, .pl-row .pl-type { flex: 1 1 120px; }
 .pl-color { flex: none; width: 44px; height: 36px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; }
 .ls-sources-head { margin-top: var(--space-6); }
+/* Home (js/ui/home.js, Dec 31) */
+.home-grid { align-items: start; }
+.home-head { display: inline-flex; align-items: center; min-height: var(--control-height-touch); color: var(--ink); text-decoration: none; }
+.home-head:hover { color: var(--accent); }
+.home-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-3); }
+.home-stat { display: flex; flex-direction: column; gap: var(--space-1); }
+.home-stat-label, .home-stat-sub { font-size: var(--text-xs); color: var(--muted); }
+.home-stat-value { font-size: var(--text-xl); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.home-stat.pos .home-stat-value { color: var(--pos); }
+.home-stat.warn .home-stat-value { color: var(--warn); }
+.home-line { margin: var(--space-3) 0 var(--space-1); font-size: var(--text-sm); }
+.home-line-label { color: var(--muted); margin-right: var(--space-2); }
+.home-list { list-style: none; margin: 0; padding: 0; }
+.home-item, .home-car { display: grid; grid-template-columns: 72px 1fr; column-gap: var(--space-3); align-items: baseline; padding: var(--space-2) 0; min-height: var(--control-height-touch); border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.home-car { grid-template-columns: 1fr; }
+.home-item:hover .home-item-title { color: var(--accent); }
+.home-item-time { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-item-time.late { color: var(--warn); }
+.home-item-sub { grid-column: 2; font-size: var(--text-xs); color: var(--muted); }
+.home-car .home-item-sub { grid-column: 1; }
+.home-sub { margin: var(--space-4) 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); font-weight: var(--weight-semibold); }

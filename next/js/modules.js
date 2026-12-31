@@ -67,18 +67,13 @@ const TX = { key: 'transactions', label: 'Transactions', kind: 'table', entity: 
 
 export const MODULES = [
   {
-    // The map is the home screen: Otto opens here.
-    key: 'map', label: 'Map',
-    pages: [{ key: 'layers', label: 'Layers', kind: 'layers' }]   // the map: Layers panel (map + work layers)
+    // Home (Samuel, Dec 31, TD-00208): the dashboard OTTO opens on: money, today, health, the car (js/ui/home.js)
+    key: 'home', label: 'Home',
+    pages: [{ key: 'overview', label: 'Home', kind: 'home' }]
   },
   {
-    // Recurring is gone (Samuel, Dec 19): bills and subscriptions are a card on the Overview.
-    key: 'money', label: 'Money',
-    pages: [dash('money'), TX, { key: 'accounts', label: 'Accounts', kind: 'accounts', tx: TX },
-      { key: 'cards', label: 'Cards', kind: 'cards' }, { key: 'credit', label: 'Credit', kind: 'credit' }]
-  },
-  {
-    key: 'plan', label: 'Plan',
+    // Calendar (Samuel, Dec 31: Plan becomes Calendar: tasks, meetings and work together, TD-00161). The key stays 'plan' so links keep working.
+    key: 'plan', label: 'Calendar',
     pages: [
       { key: 'today', label: 'Today', kind: 'today' },
       { key: 'tasks', label: 'Tasks', kind: 'table', entity: 'task', table: 'todos',
@@ -97,23 +92,14 @@ export const MODULES = [
     ]
   },
   {
-    key: 'body', label: 'Body',
-    pages: [
-      { key: 'overview', label: 'Overview', kind: 'body' },   // the 3D body, latest numbers, trends (js/ui/body.js)
-      { key: 'workouts', label: 'Workouts', kind: 'table', entity: 'workout', table: 'workouts',
-        select: 'id,code,activity_type,start_time,duration_seconds,active_energy_kcal,distance_qty,distance_unit,avg_heart_rate', order: 'start_time.desc', search: ['activity_type'],
-        columns: [T('start_time', 'When', 'datetime'), T('activity_type', 'Workout', 'badge'), T('duration_seconds', 'Time', 'seconds'),
-          T('distance_qty', 'Distance', 'num'), T('distance_unit', 'Unit'), T('active_energy_kcal', 'kcal', 'num'), T('avg_heart_rate', 'Avg HR', 'num')] },
-      { key: 'sleep', label: 'Sleep', kind: 'table', entity: 'sleep', table: 'sleep_nights', above: 'sleep',
-        select: 'id,sleep_date,bedtime,wake_time,in_bed_min,asleep_min,deep_min,rem_min,core_min,awake_min', order: 'sleep_date.desc',
-        columns: [T('sleep_date', 'Night of', 'date'), T('bedtime', 'Bed', 'time'), T('wake_time', 'Up', 'time'), T('asleep_min', 'Asleep', 'minutes'),
-          T('in_bed_min', 'In bed', 'minutes'), T('deep_min', 'Deep', 'minutes'), T('rem_min', 'REM', 'minutes'), T('core_min', 'Core', 'minutes'),
-          T('awake_min', 'Awake', 'minutes')] },
-      { key: 'daily', label: 'Daily', kind: 'table', entity: 'daily', table: 'daily_activity',
-        select: 'id,activity_date,steps,active_energy_kcal,distance_walking_running_qty,distance_unit,resting_hr_bpm,hrv_ms', order: 'activity_date.desc',
-        columns: [T('activity_date', 'Day', 'date'), T('steps', 'Steps', 'num'), T('distance_walking_running_qty', 'Distance', 'num'), T('distance_unit', 'Unit'),
-          T('active_energy_kcal', 'Active kcal', 'num'), T('resting_hr_bpm', 'Resting HR', 'num'), T('hrv_ms', 'HRV ms', 'num')] }
-    ]
+    key: 'map', label: 'Map',
+    pages: [{ key: 'layers', label: 'Layers', kind: 'layers' }]   // the map: Layers panel (map + work layers)
+  },
+  {
+    // Recurring is gone (Samuel, Dec 19): bills and subscriptions are a card on the Overview.
+    key: 'money', label: 'Money',
+    pages: [dash('money'), TX, { key: 'accounts', label: 'Accounts', kind: 'accounts', tx: TX },
+      { key: 'cards', label: 'Cards', kind: 'cards' }, { key: 'credit', label: 'Credit', kind: 'credit' }]
   },
   {
     // Like Body: an Overview (the 3D car and key numbers), then a page per kind of record (Samuel, Dec 21). Every page is about
@@ -135,7 +121,29 @@ export const MODULES = [
     ]
   },
   {
-    key: 'kitchen', label: 'Kitchen',
+    // Health (Samuel, Dec 31: Body is renamed Health). The key stays 'body'.
+    key: 'body', label: 'Health',
+    pages: [
+      { key: 'overview', label: 'Overview', kind: 'body' },   // the 3D body, latest numbers, trends (js/ui/body.js)
+      { key: 'workouts', label: 'Workouts', kind: 'table', entity: 'workout', table: 'workouts',
+        select: 'id,code,activity_type,start_time,duration_seconds,active_energy_kcal,distance_qty,distance_unit,avg_heart_rate', order: 'start_time.desc', search: ['activity_type'],
+        columns: [T('start_time', 'When', 'datetime'), T('activity_type', 'Workout', 'badge'), T('duration_seconds', 'Time', 'seconds'),
+          T('distance_qty', 'Distance', 'num'), T('distance_unit', 'Unit'), T('active_energy_kcal', 'kcal', 'num'), T('avg_heart_rate', 'Avg HR', 'num')] },
+      { key: 'sleep', label: 'Sleep', kind: 'table', entity: 'sleep', table: 'sleep_nights', above: 'sleep',
+        select: 'id,sleep_date,bedtime,wake_time,in_bed_min,asleep_min,deep_min,rem_min,core_min,awake_min', order: 'sleep_date.desc',
+        columns: [T('sleep_date', 'Night of', 'date'), T('bedtime', 'Bed', 'time'), T('wake_time', 'Up', 'time'), T('asleep_min', 'Asleep', 'minutes'),
+          T('in_bed_min', 'In bed', 'minutes'), T('deep_min', 'Deep', 'minutes'), T('rem_min', 'REM', 'minutes'), T('core_min', 'Core', 'minutes'),
+          T('awake_min', 'Awake', 'minutes')] },
+      { key: 'daily', label: 'Daily', kind: 'table', entity: 'daily', table: 'daily_activity',
+        select: 'id,activity_date,steps,active_energy_kcal,distance_walking_running_qty,distance_unit,resting_hr_bpm,hrv_ms', order: 'activity_date.desc',
+        columns: [T('activity_date', 'Day', 'date'), T('steps', 'Steps', 'num'), T('distance_walking_running_qty', 'Distance', 'num'), T('distance_unit', 'Unit'),
+          T('active_energy_kcal', 'Active kcal', 'num'), T('resting_hr_bpm', 'Resting HR', 'num'), T('hrv_ms', 'HRV ms', 'num')] }
+    ]
+  },
+  // Off the OTTO menu (Samuel, Dec 31: only Home, Calendar, Map, Money, Vehicle, Health). Nothing is deleted: their pages and
+  // records still open from links, search and the record panel; Admin is under the account icon.
+  {
+    key: 'kitchen', label: 'Kitchen', menu: false,
     pages: [
       dash('kitchen'),
       { key: 'pantry', label: 'Pantry', kind: 'table', entity: 'pantry', table: 'pantry_items',
@@ -160,7 +168,7 @@ export const MODULES = [
   },
   {
     // One asset inventory (Dec 19): Portfolio › Asset class › Asset group › Asset type › Asset.
-    key: 'assets', label: 'Assets',
+    key: 'assets', label: 'Assets', menu: false,
     pages: [
       dash('assets'),
       { key: 'all', label: 'Assets', kind: 'table', entity: 'asset', table: 'v_asset_inventory',
@@ -177,7 +185,7 @@ export const MODULES = [
     ]
   },
   {
-    key: 'people', label: 'People',
+    key: 'people', label: 'People', menu: false,
     pages: [
       { key: 'people', label: 'Contacts', kind: 'table', entity: 'person', table: 'people', avatar: 'name',
         select: 'id,code,name,relationship,category,phone,phone_office,email,birthday,last_seen_on', order: 'name.asc',
@@ -194,7 +202,7 @@ export const MODULES = [
     ]
   },
   {
-    key: 'docs', label: 'Docs',
+    key: 'docs', label: 'Docs', menu: false,
     pages: [
       { key: 'documents', label: 'Documents', kind: 'table', entity: 'document', table: 'documents',
         select: 'id,name,kind,issuer,expires_on,tags', order: 'name.asc', search: ['name', 'issuer'],
@@ -202,7 +210,7 @@ export const MODULES = [
     ]
   },
   {
-    key: 'more', label: 'More',
+    key: 'more', label: 'More', menu: false,
     pages: [
       { key: 'places', label: 'Places', kind: 'table', entity: 'place', table: 'locations',
         select: 'id,code,name,address,lat,lng,radius_m', order: 'name.asc', search: ['name', 'address'],
@@ -234,7 +242,7 @@ export const MODULES = [
   },
   {
     // Administration (like OpenGov's asset administration; one user, so no users or roles).
-    key: 'admin', label: 'Admin',
+    key: 'admin', label: 'Admin', menu: false,
     pages: [
       { key: 'overview', label: 'Overview', kind: 'admin', view: 'overview' },
       { key: 'import', label: 'Import', kind: 'admin', view: 'import' },

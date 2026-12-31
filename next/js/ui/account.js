@@ -30,6 +30,7 @@ export function toggleAccountCard(btn, nav) {
       h('button.ac-dot', { type: 'button', role: 'radio', 'aria-checked': String(getAccent() === k), 'aria-label': l, title: l,
         'data-accent': k, onClick: () => { setAccent(k); draw(); } }))),
     h('div.ac-links',
+      h('a.ac-link', { href: '#/admin/overview', onClick: () => close() }, icon('sliders', 18), 'Administration', icon('right', 16)),
       h('a.ac-link', { href: '#/admin/settings', onClick: () => close() }, icon('settings', 18), 'All settings', icon('right', 16)),
       h('button.ac-link', { type: 'button', onClick: () => { close(); signOut(); toast('Signed out'); } }, icon('left', 18), 'Sign out')),
     h('p.ac-build', APP_BUILD));

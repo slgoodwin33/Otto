@@ -39,17 +39,23 @@ try {
   ok(calls.some(c => c.path.startsWith('/auth/v1/token')), 'sign-in goes to Supabase auth');
 
   // Header + tabs
-  ok((await text('#ottoMenuBtn')).replace(/\s/g, '') === 'TTOMap', 'header: OTTO wordmark + current module');
-  ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Map. Show all modules', 'the menu button names the module');
+  ok((await text('#ottoMenuBtn')).replace(/\s/g, '') === 'TTOHome', 'header: OTTO wordmark + current module (OTTO opens on Home)');
+  // Home (Dec 31, TD-00208): four cards that open their modules
+  await page.waitForSelector('.home-card[data-card=money] .home-stat');
+  const homeCards = await page.$$eval('.home-card h3', l => l.map(x => x.textContent));
+  ok(homeCards.join(',') === 'Money,Today,Health,Vehicle', `Home cards: ${homeCards.join(' · ')}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('.home-body')].every(b => !/Loading/.test(b.textContent)));
+  await scan('home'); await shot('01b-home');
+  ok(await page.getAttribute('#ottoMenuBtn', 'aria-label') === 'Otto: Home. Show all modules', 'the menu button names the module');
   await page.click('#ottoMenuBtn');
   const mods = await page.$$eval('#modMenu .modtab', a => a.map(x => x.textContent));
-  ok(mods.join(',') === 'Map,Money,Plan,Body,Vehicle,Kitchen,Assets,People,Docs,More,Admin', `module menu: ${mods.join(' · ')}`);
-  ok(await page.getAttribute('#modMenu .modtab[data-mod=map]', 'aria-current') === 'page', 'Map is current');
-  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'map', 'opening the menu focuses the current module');
+  ok(mods.join(',') === 'Home,Calendar,Map,Money,Vehicle,Health', `module menu: ${mods.join(' · ')}`);
+  ok(await page.getAttribute('#modMenu .modtab[data-mod=home]', 'aria-current') === 'page', 'Home is current');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'home', 'opening the menu focuses the current module');
   await page.keyboard.press('ArrowDown');
-  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'money', 'arrow keys move through the modules');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'plan', 'arrow keys move through the modules');
   await page.keyboard.press('End');
-  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'admin', 'End jumps to the last module');
+  ok(await page.evaluate(() => document.activeElement?.dataset.mod) === 'body', 'End jumps to the last module');
   if (WIDE) await scan('module-menu');   // on iPhone the open menu covers the button panel, which axe reads as too-small targets
   await shot('02a-module-menu');
   await page.keyboard.press('Escape');

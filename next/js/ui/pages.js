@@ -15,11 +15,13 @@ import { cardsPage, creditPage } from './cards.js';
 import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
 import { renderBody, sleepAbove } from './body.js';
+import { renderHome } from './home.js';
 import { getSetting, setSetting } from '../settings.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
 export function renderPage(mod, page, nav) {
   switch (page.kind) {
+    case 'home': return renderHome(nav);
     case 'overview': return overviewPage(mod, nav);
     case 'dashboard': return page.dash === 'money' ? moneyDash(nav) : renderDashboard(page.dash, nav);
     case 'today': return renderToday();
@@ -310,7 +312,7 @@ function settingsPage() {
       h('dt', 'Signed in as'), h('dd', u?.email || '—'),
       h('dt', 'Database'), h('dd', `Personal Database (${host})`),
       h('dt', 'Build'), h('dd', APP_BUILD),
-      h('dt', 'Modules'), h('dd', MODULES.map(m => m.label).join(' · ')),
+      h('dt', 'Modules'), h('dd', MODULES.filter(m => m.menu !== false).map(m => m.label).join(' · ')),
       h('dt', 'Record types'), h('dd', String(Object.keys(ENTITIES).length))),
     h('button.btn', { type: 'button', onClick: () => { signOut(); toast('Signed out'); } }, 'Sign out'));
 }
