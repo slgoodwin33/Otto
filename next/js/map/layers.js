@@ -6,6 +6,7 @@ import { token, tokens } from '../tokens.js';
 import { LS_ON, basemap, emit, map, styleReady } from './core.js';
 import { loadLayer } from './load.js';
 import { addFocusLayers, highlight } from './select.js';
+import { addRadar, forgetRadar, initLive } from '../live.js';
 
 // The 8 map layer colours and the selection colour from css/tokens.css (--layer-1…8, --map-select = his accent since Dec 27): readable on light and dark basemaps.
 export const PALETTE = tokens(...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `--layer-${i}`));
@@ -193,7 +194,7 @@ export function legendFor(l, fmtValue = v => String(v)) {
 
 // ───────────── layers on the map ─────────────
 export const srcId = key => `L-${key}`;
-export const SUBS = ['raster', 'fill', 'line', 'pt', 'label'];
+export const SUBS = ['raster', 'raster-a', 'raster-b', 'fill', 'line', 'pt', 'label'];   // raster-a / -b: the live radar's two slots
 export const clickable = () => catalog.flatMap(l => ['fill', 'line', 'pt'].map(s => `${srcId(l.key)}-${s}`)).filter(id => map.getLayer(id));
 
 export function addAll() {
@@ -207,6 +208,7 @@ export function addAll() {
       paint: { 'circle-radius': 14, 'circle-color': SELECT_COLOR, 'circle-opacity': 0.18, 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
   }
   addFocusLayers();
+  initLive();   // the live radar's refresh loop (once)
   for (const key of enabled) if (!data.has(key)) loadLayer(key);
 }
 
@@ -219,6 +221,8 @@ export function addMapLayer(l) {
   if (rs?.raster) {   // an outside service's tiles (XYZ, WMS, ArcGIS MapServer): a picture over the base map, under our features
     if (!map.getSource(id)) map.addSource(id, { type: 'raster', tiles: rs.tiles, tileSize: 256, ...(rs.attribution ? { attribution: rs.attribution } : {}) });
     const under = catalog.map(c => `${srcId(c.key)}-fill`).find(x => map.getLayer(x)) || catalog.map(c => `${srcId(c.key)}-pt`).find(x => map.getLayer(x)) || (map.getLayer('highlight-fill') ? 'highlight-fill' : undefined);
+    // the live radar (js/live.js): its own two slots, so a newer scan replaces the picture without a gap
+    if (rs.liveKind === 'radar') return addRadar(l, rs, under, Number(l.definition?.style?.opacity ?? 0.85));
     map.addLayer({ id: `${id}-raster`, type: 'raster', source: id, ...(rs.minZoom != null ? { minzoom: Number(rs.minZoom) } : {}), ...(rs.maxZoom != null ? { maxzoom: Number(rs.maxZoom) } : {}),
       layout: { visibility: vis0 }, paint: { 'raster-opacity': Number(l.definition?.style?.opacity ?? 0.85) } }, under);
     return;
@@ -260,7 +264,8 @@ export function addMapLayer(l) {
 export function removeMapLayers(key) {
   if (!map || !styleReady) return;
   for (const s of SUBS) { const lid = `${srcId(key)}-${s}`; if (map.getLayer(lid)) map.removeLayer(lid); }
-  if (map.getSource(srcId(key))) map.removeSource(srcId(key));
+  for (const sid of [srcId(key), `${srcId(key)}-a`, `${srcId(key)}-b`]) if (map.getSource(sid)) map.removeSource(sid);
+  forgetRadar(key);
 }
 
 export function setVisibility(key) {

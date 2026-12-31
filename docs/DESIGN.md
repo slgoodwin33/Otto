@@ -66,7 +66,7 @@ Dense GIS parts (rows, toolbars, menus) use 4–12; panels and cards 12–16; pa
 | Live flights status line (`.flights-status`) | shared tokens only: `--surface`, `--line`, `--shadow-2`, `--radius-full`, `--text-xs`, `--text-muted`; error `--danger` on `--danger-soft`. Planes use the `plane` map symbol (an SDF like the others), turned by the source's `heading` field |
 | Body › Overview (3D body) | `--muscle-0…4` (muscle colour by recent work, none → most; 0 is also every untracked muscle), `--muscle-tendon`, `--muscle-bone`; the picked muscle is `--map-select` |
 | Record panel › linked record / calculated field | `a.lv-rec` (the other record's name as a link, Change button beside it); `.lv-calc` (worked out, not tappable) |
-| Map tools | `.map-tools` / `.map-tool` (`--map-tool-size`): small icon buttons on the map, top right; Basemaps and Legend (`.legend-panel`, `--legend-w`) open to their left |
+| Map tools | `.map-tools` / `.map-tool` (`--map-tool-size`): small icon buttons on the map, top right; Basemaps and Legend (`.legend-panel`, `--legend-w`; `.lg-note`: the live radar's source and scan time) open to their left |
 | Map › tapped feature / stacks | focus layers in `map.js`: the feature in its layer colour with an accent ring, a ring that spreads and fades on the tap, a fade on close (no motion with reduced motion); `stacks` count bubble (`--ink` on `--map-halo`) |
 | Layers panel › base layers and groups | `.base-row` (a layer not made yet, unticked, quieter name), `.group-icon` (`groupIcon`) |
 | Map › my location | `.me-marker` (dot `--me-dot-size`) with `.me-cone`, the heading cone (`--me-cone-size`, `--info` fading out), shown once a heading is known (`.has-heading`); the marker turns with the map |
@@ -106,7 +106,7 @@ Older alias names (`--bg`, `--surface`, `--raised`, `--line`, `--ink`, `--muted`
 | Menus | `.pop-menu` + `.pop-item` (⋯ menus, arrow keys, Escape returns focus), `.cols-menu` | |
 | Dialogs and full pages | `<dialog>` (radius-lg), `.add-page` (Add layers) | Full screen on iPhone. |
 | Cards and charts | `.dash-grid`, `.dash-card`, `.kpis`/`.kpi`, `bars()`, `line()`, `pairs()`, `hbars()` in `js/ui/charts.js` | Each chart has a screen-reader table. Chart colours: `--chart-1…3` / layer colours. |
-| Map popup | `js/ui/popup.js`; `.feat-pop`, `.pop-pager` | Stacked points page with arrows. |
+| Map popup | `js/ui/popup.js`; `.feat-pop`, `.pop-pager`, `.pop-text` (a live layer's long text, e.g. a warning's NWS text: folded in a `<details>`, scrolls inside) | Stacked points page with arrows. Live weather layers (`js/live.js`) add a page each after the features, with the value read at the tapped spot. |
 | Search | `mountSearch()` in `js/ui/search.js` | Header search; on the map, the floating map search. |
 | Ask Otto | `js/ui/chat.js`; `.chat-panel`, `.msg` | |
 | Account card | `js/ui/account.js`; `.account-card`, `.ac-dot` (accent swatches use `data-accent`) | |

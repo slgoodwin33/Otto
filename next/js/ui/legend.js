@@ -4,6 +4,7 @@
 import { h, clear, icon } from '../util.js';
 import * as M from '../map.js';
 import { legend } from './layerpanel.js';
+import { liveNote } from '../live.js';
 
 export function legendPanel(onClose) {
   const root = h('div.legend-panel-body');
@@ -17,6 +18,7 @@ export function legendPanel(onClose) {
         return h('li.lg-layer',
           h('div.lg-row', l.style.by ? h('span.lg-sym', { 'aria-hidden': 'true' }, icon('legend', 16)) : h('span.lg-sym', M.symbolSwatch(l.style.symbol, l.style.color, 16)),
             h('span.lg-name', l.title), n != null ? h('span.lg-n', n.toLocaleString()) : null),
+          liveNote(l.key) ? h('p.lg-note', liveNote(l.key)) : null,   // the radar: which radar and the scan time
           l.style.by ? legend(l) : null);
       })) : h('p.muted.small', 'No layers are on. Turn one on in Layers.'));
   };

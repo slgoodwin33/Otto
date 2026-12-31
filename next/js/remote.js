@@ -82,13 +82,24 @@ export function rasterTiles(r) {
   return [`${url}/${img ? 'exportImage' : 'export'}?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image${d.layers ? `&layers=show:${d.layers}` : ''}`];
 }
 
+// A live weather layer (js/live.js, Dec 31): definition.live, or known by its address. A tap asks the service what is there.
+export function liveKindOf(r) {
+  const d = r.definition || {}, u = String(r.url || '');
+  if (d.live) return d.live;
+  if (/radar_base_reflectivity/i.test(u)) return 'radar';
+  if (/watch_warn_adv/i.test(u)) return 'warnings';
+  if (/NOHRSC_Snow/i.test(u)) return 'snow';
+  if (/gibs\.earthdata\.nasa\.gov/i.test(u)) return 'picture';
+  return null;
+}
+
 // A layer_sources row of an outside kind → a source in SOURCES' shape
 export function remoteSource(r) {
   const d = r.definition || {};
   const features = r.kind === 'arcgis' && arcgisLayerUrl(r.url);
   const base = { key: r.key, label: r.label, group: r.folder || 'Outside services', spatial: true, remote: true, url: trim(r.url), kind: r.kind,
     attribution: d.attribution || '', fields: (d.fields || []).map(f => ({ key: f.key, label: f.label || f.key, type: f.type || 'text' })) };
-  if (!features) return { ...base, raster: true, tiles: rasterTiles(r), geometry: 'raster' };
+  if (!features) return { ...base, raster: true, tiles: rasterTiles(r), geometry: 'raster', liveKind: liveKindOf(r), definition: d };
   return { ...base, entity: 'remote', geometry: d.geometry === 'polygon' ? 'polygon' : d.geometry === 'line' ? 'polygon' : 'point',
     minZoom: r.min_zoom ?? 14, titleField: d.title || null };
 }

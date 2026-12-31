@@ -3,6 +3,7 @@ import { SOURCES } from '../sources.js';
 import { token } from '../tokens.js';
 import { eachCoord, featureHandler, map, viewPadding } from './core.js';
 import { catalog, clickable, data, enabled, getLayer } from './layers.js';
+import { liveHits } from '../live.js';
 
 // Every feature under the tap (several layers, stacked points): the popup pages through them.
 // while a shape is being edited (js/ui/edit-shape.js), taps on the map belong to the editor, not to the popups
@@ -11,9 +12,8 @@ export function setEditing(on) { editingShape = !!on; }
 export function onClick(e) {
   if (editingShape) return;
   const ids = clickable();
-  if (!ids.length) return;
   const pad = 6;
-  const hits = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: ids });
+  const hits = ids.length ? map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: ids }) : [];
   const seen = new Set(), out = [];
   for (const f of hits) {
     const key = f.layer.id.replace(/^L-/, '').replace(/-(fill|line|pt)$/, '');
@@ -25,6 +25,8 @@ export function onClick(e) {
     const rs = SOURCES[l.source];
     out.push({ entity: l.entity, id, layerKey: key, layerTitle: l.title, props: f.properties || {}, ...(rs?.remote ? { labels: Object.fromEntries(rs.fields.map(x => [x.key, x.label])) } : {}) });
   }
+  // live layers that are on (radar, warnings, snow depth: js/live.js) add a page each, after the features (TD-00203)
+  out.push(...liveHits(e.lngLat, { alone: !out.length }));
   if (out.length) featureHandler(out, e.lngLat);
 }
 
@@ -102,6 +104,7 @@ export function focusFeature(geometry, { color } = {}) {
 // the hit the popup shows → its feature and colour
 export function focusHit(hit) {
   if (!hit) return focusFeature(null);
+  if (hit.live) return focusFeature(hit.geometry);   // a live layer's page: the spot that was asked about
   const l = getLayer(hit.layerKey);
   const f = data.get(hit.layerKey)?.features?.find(x => String(x.id) === String(hit.id) || String(x.properties?.id) === String(hit.id));
   if (!f?.geometry) return;
