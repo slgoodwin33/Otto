@@ -505,7 +505,7 @@ export function renderCalendar(nav) {
       if (untilIn.value && repIn.value !== 'none' && untilIn.value < startDate) { msg.textContent = 'The repeat ends before the event starts.'; return; }
       let recurrence = repIn.value === 'custom' ? ev.recurrence : ruleOf(repIn.value, picked, repIn.value === 'none' ? null : untilIn.value || null);
       // a repeat edited from one of its days moves as a whole, by the days the form was moved
-      if (ev?.recurrence && it) {
+      if (ev?.recurrence && recurrence && it) {   // (made a one-off: it stays on the day in the form)
         const shift = daysBetween(it.occ, startDate), first = addDays(zoned(ev.starts_at).date, shift), len = Date.parse(e) - Date.parse(s);
         s = allDay ? instant(first, 0) : instant(first, toMin(stime.value));
         e = new Date(Date.parse(s) + len).toISOString();

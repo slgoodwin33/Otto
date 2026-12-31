@@ -174,6 +174,17 @@ try {
   ok(ex.query.id === 'eq.1' && JSON.stringify(ex.body.recurrence_exceptions) === JSON.stringify([wed]) && !writes('calendar_events', 'DELETE').length, `only that day is skipped: ${JSON.stringify(ex.body)}`);
   await until(() => document.querySelectorAll('.cal-cols [data-key^="e1:"]').length === 4);
   ok(true, 'the stand-up shows on the other four days');
+  // editing a repeat from one of its days changes the whole series (its first day stays where it was)
+  await page.click(`[data-key="e1:${thu}"]`);
+  await page.waitForSelector('dialog.cal-editor[open]');
+  ok(await page.inputValue('dialog [name=start_date]') === thu && await page.inputValue('dialog [name=repeat]') === 'weekdays', 'a repeat opens on the day tapped, with its repeat');
+  await page.fill('dialog [name=start_time]', '08:30'); await page.fill('dialog [name=end_time]', '09:00');
+  await page.click('dialog button[type=submit]');
+  await page.waitForSelector('dialog.cal-editor', { state: 'detached' });
+  const series = writes('calendar_events', 'PATCH').at(-1);
+  ok(series.query.id === 'eq.1' && series.body.starts_at === at(add(mon, -7), 510) && series.body.ends_at === at(add(mon, -7), 540) && series.body.recurrence === 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+    `the series moves to 8:30 from its first day: ${JSON.stringify(series.body)}`);
+  await until(() => document.querySelectorAll('.cal-cols [data-key^="e1:"]').length === 4);
   await page.click('.cal-item:has-text("ZZ Lunch with Sam")');
   await page.click('dialog .cal-del');
   await page.click('dialog .cal-confirm button:has-text("Delete")');
