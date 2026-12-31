@@ -86,9 +86,7 @@ export const MODULES = [
         select: 'id,code,title,kind,status,target_date,parent:projects!parent_id(title)', order: 'status.asc,target_date.asc.nullslast', search: ['title', 'code'],
         columns: [T('code', 'Code'), T('title', 'Project'), T('parent.title', 'Part of', 'ref'), T('kind', 'Kind', 'badge'), T('status', 'Status', 'badge'),
           T('target_date', 'Target', 'date')] },
-      { key: 'calendar', label: 'Calendar', kind: 'table', entity: 'event', table: 'calendar_events',
-        select: 'id,code,title,starts_at,ends_at,all_day,calendar_name,location', order: 'starts_at.desc', search: ['title', 'location'],
-        columns: [T('starts_at', 'Starts', 'datetime'), T('title', 'Event'), T('calendar_name', 'Calendar', 'badge'), T('location', 'Where')] }
+      { key: 'calendar', label: 'Calendar', kind: 'calendar' }   // OTTO's own calendar: events and tasks (js/ui/calendar.js, TD-00161)
     ]
   },
   {
