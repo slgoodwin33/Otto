@@ -108,6 +108,7 @@ iPhone: header on two rows, the page panel is a bottom sheet (handle: peek · ha
 | `js/ui/admin.js` | Admin pages: overview, import, activities, automations, import history. |
 | `js/api.js` | Supabase auth (password + refresh) and PostgREST/RPC over `fetch`. |
 | `js/ui/pages.js` | Data table, Accounts (cards filter the table), Layers (assets by class), Settings pages. |
+| `js/ui/calendar.js`, `css/calendar.css` | Plan › Calendar (TD-00161): OTTO's own calendar. Day, Week (Monday to Sunday), Month and List; events made, edited and deleted here (`calendar_events`, source `otto`; repeats as an RRULE expanded for the dates shown, a skipped day in `recurrence_exceptions`); timed tasks as blocks and tasks with only a due date under Tasks due; Calendars: show / hide, rename, colour, add (`calendars`). New York time on any device. Test: `tests/calendar_test.mjs`. |
 | `js/ui/dashboards.js` | Overview dashboards (Kitchen, Assets) and Plan › Today. |
 | `js/ui/body.js`, `js/body-data.js`, `css/body.css` | Body › Overview: the 3D body (muscles coloured by logged sets, fading over 7 / 30 / 90 days; tap one for its details), the latest Apple Watch / Health numbers with their dates, trends; the chart above the Sleep table. |
 | `models/body-male.glb` | The 3D body: 13 muscle groups + other, tendon, bone, one material each. Built by `tools/build-body-model.mjs`; CC BY-SA 4.0, credits in `models/body-male.LICENSE.md` (keep the credit line on the page). |

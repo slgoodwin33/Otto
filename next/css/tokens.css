@@ -302,6 +302,15 @@
   --field-photo-max-h: 180px;
   --me-dot-size: 18px;      /* the blue dot on the map (with its border) */
   --me-cone-size: 64px;     /* how far its heading cone reaches */   /* a photo field in the side panel: the whole picture, up to this tall */
+  /* Calendar (js/ui/calendar.js, css/calendar.css): each event takes its calendar's accent colour (data-accent on .cal-c) */
+  --cal-hour-h: 48px;           /* one hour in Day and Week */
+  --cal-gutter-w: 60px;         /* the hour labels beside the grid, and the times in List */
+  --cal-item-min-h: 24px;       /* the shortest block drawn (a 24 px target) */
+  --cal-bar-w: 3px;             /* the calendar colour bar on an event */
+  --cal-tint: 18%;              /* how much of its calendar's colour fills an event */
+  --cal-now: var(--danger);     /* the current time line */
+  --cal-mday-min-h: 76px;       /* a day in Month */
+  --cal-dialog-w: 520px;        /* the event editor and Calendars on wide screens */
   /* browser bar colour (meta theme-color) */
   --chrome-light: var(--grey-l-0); --chrome-dark: var(--grey-d-100);
 }

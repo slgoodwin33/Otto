@@ -154,8 +154,19 @@ export const fixtures = {
     { id: 2, icao24: 'zz0002', callsign: 'ZZ456', origin_country: 'Canada', altitude_ft: 36000, speed_kt: 460, climb_fpm: 0, track_deg: 250, on_ground: false, squawk: null, contact_at: new Date().toISOString(), lat: 42.45, lon: -71.05 },
     { id: 3, icao24: 'zz0003', callsign: 'ZZ789', origin_country: 'United Kingdom', altitude_ft: 8000, speed_kt: 250, climb_fpm: -800, track_deg: 90, on_ground: false, squawk: null, contact_at: new Date().toISOString(), lat: 51.47, lon: -0.45 }],
   flight_pulls: [],
+  // OTTO's calendar (migration 20261231160000_otto_calendar): calendars, and events made in OTTO (source 'otto'); tests add their own events
+  calendars: [
+    { id: 1, code: 'CA-00001', name: 'ZZ Work', color: 'blue', sort: 10, visible: true, source: 'otto', external_name: null, created_at: '2026-12-31T00:00:00Z', updated_at: '2026-12-31T00:00:00Z' },
+    { id: 2, code: 'CA-00002', name: 'ZZ Home', color: 'green', sort: 20, visible: true, source: 'otto', external_name: null, created_at: '2026-12-31T00:00:00Z', updated_at: '2026-12-31T00:00:00Z' },
+    { id: 3, code: 'CA-00003', name: 'ZZ Birthdays', color: 'red', sort: 30, visible: true, source: 'otto', external_name: null, created_at: '2026-12-31T00:00:00Z', updated_at: '2026-12-31T00:00:00Z' }],
   zones: [], calendar_events: [], courses: [], drone_invoices: [], interactions: [], gifts: []
 };
+// a calendar event row as Personal Database has it (every column), for tests that add events
+export const calendarEvent = (row) => ({ id: row.id, code: `CE-${String(row.id).padStart(5, '0')}`, source: 'otto', calendar_name: null, external_uid: `zz-${row.id}`,
+  ends_at: null, all_day: false, location: null, notes: null, url: null, status: null, is_recurring: !!row.recurrence, last_seen_at: '2026-12-31T00:00:00Z',
+  created_at: '2026-12-31T00:00:00Z', calendar_id: null, recurrence: null, recurrence_exceptions: [], updated_at: '2026-12-31T00:00:00Z', ...row });
+// todos columns the calendar reads (scheduled_end, effort_minutes)
+fixtures.todos.forEach(t => { t.scheduled_end ??= null; t.effort_minutes ??= null; });
 // columns added Dec 28 (B2 fields.library_id, B3 feature_class, B6 locations.place_type / geojson)
 fixtures.fields.forEach(f => { f.library_id ??= null; });
 fixtures.layer_sources.forEach(r => { r.feature_class ??= null; });

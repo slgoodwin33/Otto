@@ -15,6 +15,7 @@ import { cardsPage, creditPage } from './cards.js';
 import { amountClass } from './amount.js';
 import { renderVehicle } from './vehicle.js';
 import { renderBody, sleepAbove } from './body.js';
+import { renderCalendar } from './calendar.js';
 import { getSetting, setSetting } from '../settings.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent, effectiveTheme } from '../theme.js';
 
@@ -29,6 +30,7 @@ export function renderPage(mod, page, nav) {
     case 'table': return tablePage(mod, page, nav, { preset: page.entity === 'transaction' ? takePreset() : null });
     case 'vehicle': return renderVehicle(mod, page, nav, tablePage);
     case 'body': return renderBody();
+    case 'calendar': return renderCalendar(nav);   // Day, Week, Month, List (js/ui/calendar.js)
     case 'layers': return h('div');   // the map: everything is in the Layers panel
     case 'settings': return settingsPage();
     case 'admin': return renderAdmin(mod, page, nav);
