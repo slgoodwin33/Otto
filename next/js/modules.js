@@ -75,6 +75,7 @@ export const MODULES = [
     // Calendar (Samuel, Dec 31: Plan becomes Calendar: tasks, meetings and work together, TD-00161). The key stays 'plan' so links keep working.
     key: 'plan', label: 'Calendar',
     pages: [
+      { key: 'calendar', label: 'Calendar', kind: 'calendar' },   // OTTO's own calendar: events and tasks (js/ui/calendar.js, TD-00161)
       { key: 'today', label: 'Today', kind: 'today' },
       { key: 'tasks', label: 'Tasks', kind: 'table', entity: 'task', table: 'todos',
         select: 'id,code,title,status,priority,due_date,category,activity:activities(name),project:projects!todos_project_id_fkey(title),asset:assets(item)',
@@ -85,8 +86,7 @@ export const MODULES = [
       { key: 'projects', label: 'Projects', kind: 'table', entity: 'project', table: 'projects',
         select: 'id,code,title,kind,status,target_date,parent:projects!parent_id(title)', order: 'status.asc,target_date.asc.nullslast', search: ['title', 'code'],
         columns: [T('code', 'Code'), T('title', 'Project'), T('parent.title', 'Part of', 'ref'), T('kind', 'Kind', 'badge'), T('status', 'Status', 'badge'),
-          T('target_date', 'Target', 'date')] },
-      { key: 'calendar', label: 'Calendar', kind: 'calendar' }   // OTTO's own calendar: events and tasks (js/ui/calendar.js, TD-00161)
+          T('target_date', 'Target', 'date')] }
     ]
   },
   {

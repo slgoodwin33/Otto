@@ -226,7 +226,7 @@ try {
   // Plan
   await page.goto('http://localhost:8765/index.html#/plan/today');
   await page.waitForSelector('.page-dash .kpi');
-  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Today,Tasks,Projects,Calendar', 'Plan tabs');
+  ok((await page.$$eval('#pagetabs .pagetab', a => a.map(x => x.textContent))).join(',') === 'Calendar,Today,Tasks,Projects', 'Calendar module tabs: the calendar first');
   await page.waitForSelector('.dash-sec tr:has-text("ZZ Restring guitar")');
   ok(true, 'Today lists the overdue task');
   await scan('today');
